@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.shortfilm.core.database.entity.MusicTrackEntity
 import com.shortfilm.core.database.entity.ProjectEntity
 import com.shortfilm.core.database.entity.ProjectFullRelation
@@ -37,7 +38,7 @@ interface TemplateDao {
     @Query("SELECT id, rawJsonHash FROM templates")
     suspend fun getTemplateHashes(): List<TemplateHashProjection>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertTemplate(template: TemplateEntity)
 
     @Query("DELETE FROM template_shots WHERE templateId = :templateId")

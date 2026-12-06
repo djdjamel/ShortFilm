@@ -374,6 +374,7 @@ fun TemplateDetailRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TemplateDetailScreen(
     state: TemplateDetailUiState,
@@ -501,7 +502,11 @@ fun TemplateDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             CinemaBadge("Durée : ${spec.targetDurationSec}s")
                             CinemaBadge("LUT : ${spec.colorGrading.labelFr}")
                             CinemaBadge(spec.defaultTransition.labelFr)

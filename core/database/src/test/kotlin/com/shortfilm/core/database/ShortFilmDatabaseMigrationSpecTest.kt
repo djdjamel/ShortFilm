@@ -1,5 +1,6 @@
 package com.shortfilm.core.database
 
+import androidx.room.EntityUpsertAdapter
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.io.File
@@ -62,5 +63,14 @@ class ShortFilmDatabaseMigrationSpecTest {
             assertThat(v2TemplatesSection).doesNotContain("\"$col\"")
             assertThat(v3TemplatesSection).contains("\"$col\"")
         }
+    }
+
+    @Test
+    fun `TemplateDao upsertTemplate uses Room EntityUpsertAdapter to avoid FK RESTRICT deletes`() {
+        val implClass = Class.forName("com.shortfilm.core.database.dao.TemplateDao_Impl")
+        val hasUpsertAdapter = implClass.declaredFields.any {
+            it.type == EntityUpsertAdapter::class.java
+        }
+        assertThat(hasUpsertAdapter).isTrue()
     }
 }
