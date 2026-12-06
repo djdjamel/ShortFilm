@@ -2,11 +2,13 @@ package com.shortfilm.core.camera
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.Surface
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
@@ -27,9 +29,17 @@ import com.shortfilm.domain.model.ShotType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+internal data class BoundCameraSpec(
+    val useFrontCamera: Boolean,
+    val prefer4K: Boolean,
+    val enableVideoStabilization: Boolean
+)
 
 sealed interface RecordingSessionState {
     data object Idle : RecordingSessionState
@@ -43,11 +53,19 @@ class GuidedCameraSessionController(
 ) {
     private val analysisExecutor = Executors.newSingleThreadExecutor()
     private val assistanceTracker = Level2AssistanceTracker(context.applicationContext)
+    private val bindMutex = Mutex()
 
     private var cameraProvider: ProcessCameraProvider? = null
     private var activeCamera: Camera? = null
+    private var previewUseCase: Preview? = null
     private var videoCapture: VideoCapture<Recorder>? = null
+    private var imageAnalysisUseCase: ImageAnalysis? = null
     private var activeRecording: Recording? = null
+
+    private var activeBoundSpec: BoundCameraSpec? = null
+    private var lastRequestedSpec: BoundCameraSpec? = null
+    private var activeLifecycleOwner: LifecycleOwner? = null
+    private var lastPreviewView: PreviewView? = null
 
     private val _recordingState = MutableStateFlow<RecordingSessionState>(RecordingSessionState.Idle)
     val recordingState: StateFlow<RecordingSessionState> = _recordingState.asStateFlow()
@@ -74,15 +92,57 @@ class GuidedCameraSessionController(
         assistanceTracker.expectedShotType = shotType
     }
 
+    fun canSwitchLens(): Boolean =
+        _recordingState.value !is RecordingSessionState.RecordingActive &&
+            _recordingState.value !is RecordingSessionState.Saving
+
+    /**
+     * Demande un basculement avant/arrière via le flux d'état unique.
+     * Refusé tant qu'un enregistrement ou une sauvegarde est en cours.
+     */
+    fun requestLensSwitch(): Boolean {
+        if (!canSwitchLens()) return false
+        _isUsingFrontCamera.value = !_isUsingFrontCamera.value
+        return true
+    }
+
     suspend fun bindToLifecycle(
         lifecycleOwner: LifecycleOwner,
         previewView: PreviewView,
         prefer4K: Boolean = false,
         enableVideoStabilization: Boolean = true,
         useFrontCamera: Boolean = _isUsingFrontCamera.value
-    ) {
+    ) = bindMutex.withLock {
+        if (!canSwitchLens()) return@withLock
+
         val provider = cameraProvider ?: DeviceCapabilityManager.awaitCameraProvider(context).also {
             cameraProvider = it
+        }
+        val spec = BoundCameraSpec(
+            useFrontCamera = useFrontCamera,
+            prefer4K = prefer4K,
+            enableVideoStabilization = enableVideoStabilization
+        )
+        val prevSpec = activeBoundSpec
+        val prevOwner = activeLifecycleOwner
+
+        lastRequestedSpec = spec
+        lastPreviewView = previewView
+        activeLifecycleOwner = lifecycleOwner
+
+        _isUsingFrontCamera.value = useFrontCamera
+        assistanceTracker.isFrontCamera = useFrontCamera
+        assistanceTracker.displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
+
+        if (prevSpec == spec &&
+            prevOwner === lifecycleOwner &&
+            activeCamera != null &&
+            previewUseCase != null &&
+            videoCapture != null &&
+            imageAnalysisUseCase != null
+        ) {
+            assistanceTracker.setPaused(false)
+            return@withLock
         }
 
         val selector = if (useFrontCamera) {
@@ -90,13 +150,70 @@ class GuidedCameraSessionController(
         } else {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
-        _isUsingFrontCamera.value = useFrontCamera
-        assistanceTracker.isFrontCamera = useFrontCamera
+
+        if (prevSpec != null &&
+            prevOwner === lifecycleOwner &&
+            prevSpec.useFrontCamera == useFrontCamera &&
+            previewUseCase != null &&
+            imageAnalysisUseCase != null
+        ) {
+            val replacementVideo = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization)
+            val selectiveOk = runCatching {
+                videoCapture?.let { provider.unbind(it) }
+                val cam = provider.bindToLifecycle(lifecycleOwner, selector, replacementVideo)
+                videoCapture = replacementVideo
+                activeCamera = cam
+                activeBoundSpec = spec
+                _currentZoomRatio.value = cam.cameraInfo.zoomState.value?.zoomRatio ?: _currentZoomRatio.value
+                assistanceTracker.setPaused(false)
+            }.isSuccess
+            if (selectiveOk) return@withLock
+        }
+
+        unbindOwnedUseCases(provider)
 
         val preview = Preview.Builder().build().also {
             it.surfaceProvider = previewView.surfaceProvider
         }
+        val videoCaptureUseCase = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization)
+        val imageAnalysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .also { it.setAnalyzer(analysisExecutor, assistanceTracker) }
 
+        val camera = try {
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                selector,
+                preview,
+                videoCaptureUseCase,
+                imageAnalysis
+            )
+        } catch (_: Exception) {
+            provider.unbindAll()
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                selector,
+                preview,
+                videoCaptureUseCase,
+                imageAnalysis
+            )
+        }
+
+        previewUseCase = preview
+        videoCapture = videoCaptureUseCase
+        imageAnalysisUseCase = imageAnalysis
+        activeCamera = camera
+        activeBoundSpec = spec
+        _currentZoomRatio.value = camera.cameraInfo.zoomState.value?.zoomRatio ?: 1.0f
+        assistanceTracker.setPaused(false)
+    }
+
+    private fun buildVideoCapture(
+        useFrontCamera: Boolean,
+        prefer4K: Boolean,
+        enableVideoStabilization: Boolean
+    ): VideoCapture<Recorder> {
         val desiredQualities = if (prefer4K && !useFrontCamera) {
             listOf(Quality.UHD, Quality.FHD, Quality.HD)
         } else {
@@ -112,27 +229,51 @@ class GuidedCameraSessionController(
             .setQualitySelector(qualitySelector)
             .build()
 
-        val videoCaptureUseCase = VideoCapture.Builder(recorder)
+        return VideoCapture.Builder(recorder)
             .setVideoStabilizationEnabled(enableVideoStabilization)
             .build()
-        videoCapture = videoCaptureUseCase
+    }
 
-        val imageAnalysis = ImageAnalysis.Builder()
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .build()
-            .also { it.setAnalyzer(analysisExecutor, assistanceTracker) }
+    private fun unbindOwnedUseCases(provider: ProcessCameraProvider) {
+        val owned = listOfNotNull<UseCase>(previewUseCase, videoCapture, imageAnalysisUseCase)
+        if (owned.isNotEmpty()) {
+            runCatching { provider.unbind(*owned.toTypedArray()) }
+        }
+        previewUseCase = null
+        videoCapture = null
+        imageAnalysisUseCase = null
+        activeCamera = null
+        activeBoundSpec = null
+    }
 
-        provider.unbindAll()
-        val camera = provider.bindToLifecycle(
-            lifecycleOwner,
-            selector,
-            preview,
-            videoCaptureUseCase,
-            imageAnalysis
-        )
-        activeCamera = camera
-        _currentZoomRatio.value = camera.cameraInfo.zoomState.value?.zoomRatio ?: 1.0f
-        assistanceTracker.startSensors()
+    fun onLifecyclePause() {
+        if (activeRecording != null) {
+            stopRecording()
+        }
+        assistanceTracker.setPaused(true)
+    }
+
+    fun onLifecycleStop() {
+        if (activeRecording != null) {
+            stopRecording()
+        }
+        assistanceTracker.setPaused(true)
+        cameraProvider?.let(::unbindOwnedUseCases)
+    }
+
+    suspend fun onLifecycleResume(lifecycleOwner: LifecycleOwner) {
+        assistanceTracker.setPaused(false)
+        val spec = lastRequestedSpec
+        val pv = lastPreviewView
+        if (activeBoundSpec == null && spec != null && pv != null) {
+            bindToLifecycle(
+                lifecycleOwner = lifecycleOwner,
+                previewView = pv,
+                prefer4K = spec.prefer4K,
+                enableVideoStabilization = spec.enableVideoStabilization,
+                useFrontCamera = spec.useFrontCamera
+            )
+        }
     }
 
     fun setZoomRatio(ratio: Float) {
@@ -209,7 +350,9 @@ class GuidedCameraSessionController(
         runCatching { activeRecording?.stop() }
         activeRecording = null
         assistanceTracker.release()
-        runCatching { cameraProvider?.unbindAll() }
+        cameraProvider?.let(::unbindOwnedUseCases)
+        lastPreviewView = null
+        activeLifecycleOwner = null
         analysisExecutor.shutdown()
     }
 }

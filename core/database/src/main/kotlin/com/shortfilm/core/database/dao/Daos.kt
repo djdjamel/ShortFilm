@@ -139,6 +139,94 @@ interface ProjectDao {
 
     @Query("DELETE FROM projects WHERE id = :projectId")
     suspend fun deleteProjectById(projectId: String)
+
+    @Transaction
+    suspend fun registerRecordedTakeTransaction(
+        projectId: String,
+        projectShotId: String,
+        take: VideoTakeEntity,
+        nowMs: Long
+    ) {
+        clearPreferredForShot(projectShotId)
+        insertVideoTake(take)
+        updateProjectShotSelection(
+            projectShotId = projectShotId,
+            selectedTakeId = take.id,
+            status = "captured"
+        )
+        updateProjectStatus(
+            projectId = projectId,
+            status = computeProjectStatusInTx(projectId),
+            updatedAtEpochMs = nowMs
+        )
+    }
+
+    @Transaction
+    suspend fun selectPreferredTakeTransaction(
+        projectId: String,
+        projectShotId: String,
+        takeId: String,
+        nowMs: Long
+    ) {
+        clearPreferredForShot(projectShotId)
+        setPreferredTake(takeId)
+        updateProjectShotSelection(
+            projectShotId = projectShotId,
+            selectedTakeId = takeId,
+            status = "captured"
+        )
+        updateProjectStatus(
+            projectId = projectId,
+            status = computeProjectStatusInTx(projectId),
+            updatedAtEpochMs = nowMs
+        )
+    }
+
+    @Transaction
+    suspend fun deleteTakeTransaction(
+        projectId: String,
+        projectShotId: String,
+        takeId: String,
+        nowMs: Long
+    ): VideoTakeEntity? {
+        val target = getTakeById(takeId)
+        deleteVideoTakeById(takeId)
+        val remaining = getTakesForShot(projectShotId)
+        if (remaining.isEmpty()) {
+            updateProjectShotSelection(
+                projectShotId = projectShotId,
+                selectedTakeId = null,
+                status = "pending"
+            )
+        } else {
+            val fallback = remaining.firstOrNull { it.isPreferred } ?: remaining.last()
+            clearPreferredForShot(projectShotId)
+            setPreferredTake(fallback.id)
+            updateProjectShotSelection(
+                projectShotId = projectShotId,
+                selectedTakeId = fallback.id,
+                status = "captured"
+            )
+        }
+        updateProjectStatus(
+            projectId = projectId,
+            status = computeProjectStatusInTx(projectId),
+            updatedAtEpochMs = nowMs
+        )
+        return target
+    }
+
+    suspend fun computeProjectStatusInTx(projectId: String): String {
+        val full = getProjectByIdOnce(projectId) ?: return "shooting"
+        if (full.project.status == "exported") return "exported"
+        val total = full.shots.size
+        val captured = full.shots.count { it.takes.isNotEmpty() }
+        return when {
+            captured == 0 -> "draft"
+            captured >= total && total > 0 -> "ready_to_render"
+            else -> "shooting"
+        }
+    }
 }
 
 @Dao

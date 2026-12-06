@@ -15,7 +15,6 @@ import com.shortfilm.domain.model.ShotType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -25,9 +24,9 @@ data class RecordingQualitySummary(
 )
 
 /**
- * Capteur d'assistance Niveaux 2 & 3 : fusionne les données inertielles (gyroscope multi-axes +
- * accélération linéaire), l'analyse de luminance/netteté sur le plan Y et la détection sujet
- * ML Kit locale à ~5 fps pour guider le cadreur et recommander une reprise en cas d'incohérence.
+ * Capteur d'assistance Niveaux 2 & 3 : fusionne les données inertielles (gyroscope remappé
+ * dans le repère d'affichage et lissé selon `dt`), l'analyse luminance/netteté sur le plan Y
+ * et la détection sujet ML Kit sécurisée par bail [ImageProxyLease] et disjoncteur.
  */
 class Level2AssistanceTracker(
     context: Context
@@ -37,7 +36,7 @@ class Level2AssistanceTracker(
     private val gyroSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val linearAccelSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val subjectDetector = Level3SubjectDetector()
-    private val mlKitInFlight = AtomicBoolean(false)
+    private val circuitBreaker = MlKitCircuitBreaker()
 
     @Volatile
     var expectedMovement: CameraMovement = CameraMovement.STATIC
@@ -50,6 +49,15 @@ class Level2AssistanceTracker(
 
     @Volatile
     var isFrontCamera: Boolean = false
+
+    @Volatile
+    var displayRotation: Int = SensorAxisRemapper.ROTATION_0
+
+    @Volatile
+    private var isPaused: Boolean = false
+
+    private var lastGyroTimestampNs: Long = 0L
+    private var lastAccelTimestampNs: Long = 0L
 
     private var smoothedAngularDegPerSec = 0f
     private var smoothedYawRadPerSec = 0f
@@ -77,11 +85,25 @@ class Level2AssistanceTracker(
 
     fun stopSensors() {
         sensorManager?.unregisterListener(this)
+        lastGyroTimestampNs = 0L
+        lastAccelTimestampNs = 0L
+    }
+
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+        if (paused) {
+            stopSensors()
+        } else {
+            startSensors()
+        }
     }
 
     fun release() {
+        isPaused = true
         stopSensors()
-        subjectDetector.close()
+        circuitBreaker.requestClose {
+            subjectDetector.close()
+        }
     }
 
     fun resetRecordingQualityAccumulator() {
@@ -105,24 +127,53 @@ class Level2AssistanceTracker(
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        if (isPaused) return
         when (event.sensor.type) {
             Sensor.TYPE_GYROSCOPE -> {
-                val wx = event.values[0]
-                val wy = event.values[1]
-                val wz = event.values[2]
-                val radPerSec = sqrt(wx * wx + wy * wy + wz * wz)
-                val degPerSec = Math.toDegrees(radPerSec.toDouble()).toFloat()
-                smoothedAngularDegPerSec = smoothedAngularDegPerSec * 0.72f + degPerSec * 0.28f
-                smoothedPitchRadPerSec = smoothedPitchRadPerSec * 0.72f + wx * 0.28f
-                smoothedYawRadPerSec = smoothedYawRadPerSec * 0.72f + wy * 0.28f
+                val dtSec = if (lastGyroTimestampNs > 0L && event.timestamp > lastGyroTimestampNs) {
+                    ((event.timestamp - lastGyroTimestampNs) * 1e-9f).coerceIn(0.001f, 0.2f)
+                } else {
+                    0.06f
+                }
+                lastGyroTimestampNs = event.timestamp
+
+                val remapped = SensorAxisRemapper.remapGyroscopeToDisplay(
+                    wx = event.values[0],
+                    wy = event.values[1],
+                    wz = event.values[2],
+                    displayRotation = displayRotation,
+                    isFrontCamera = isFrontCamera
+                )
+                smoothedAngularDegPerSec = SensorAxisRemapper.smooth(
+                    smoothedAngularDegPerSec,
+                    remapped.magnitudeDegPerSec,
+                    dtSec
+                )
+                smoothedPitchRadPerSec = SensorAxisRemapper.smooth(
+                    smoothedPitchRadPerSec,
+                    remapped.pitchRadPerSec,
+                    dtSec
+                )
+                smoothedYawRadPerSec = SensorAxisRemapper.smooth(
+                    smoothedYawRadPerSec,
+                    remapped.yawRadPerSec,
+                    dtSec
+                )
                 publishEvaluation()
             }
             Sensor.TYPE_LINEAR_ACCELERATION -> {
+                val dtSec = if (lastAccelTimestampNs > 0L && event.timestamp > lastAccelTimestampNs) {
+                    ((event.timestamp - lastAccelTimestampNs) * 1e-9f).coerceIn(0.001f, 0.2f)
+                } else {
+                    0.06f
+                }
+                lastAccelTimestampNs = event.timestamp
+
                 val ax = event.values[0]
                 val ay = event.values[1]
                 val az = event.values[2]
                 val mag = sqrt(ax * ax + ay * ay + az * az)
-                smoothedLinearAccel = smoothedLinearAccel * 0.75f + mag * 0.25f
+                smoothedLinearAccel = SensorAxisRemapper.smooth(smoothedLinearAccel, mag, dtSec)
             }
         }
     }
@@ -130,15 +181,14 @@ class Level2AssistanceTracker(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     override fun analyze(image: ImageProxy) {
-        val now = System.currentTimeMillis()
-        if (now - lastFrameAnalyzedMs < 200L) {
-            image.close()
-            return
-        }
-        lastFrameAnalyzedMs = now
-
-        var handedOffToMlKit = false
+        val lease = ImageProxyLease { image.close() }
         try {
+            val now = System.currentTimeMillis()
+            if (isPaused || now - lastFrameAnalyzedMs < 200L) {
+                return
+            }
+            lastFrameAnalyzedMs = now
+
             val plane = image.planes.firstOrNull()
             if (plane != null) {
                 val buffer = plane.buffer
@@ -193,29 +243,33 @@ class Level2AssistanceTracker(
                 }
             }
 
-            if (mlKitInFlight.compareAndSet(false, true)) {
-                handedOffToMlKit = true
-                subjectDetector.analyzeImageProxy(
-                    image = image,
-                    shotType = expectedShotType,
-                    isFrontCamera = isFrontCamera
-                ) { detected ->
-                    if (detected != null) {
-                        lastSubject = detected
-                        lastSubjectSeenMs = System.currentTimeMillis()
-                    } else if (System.currentTimeMillis() - lastSubjectSeenMs > 900L) {
-                        lastSubject = null
+            if (!isPaused && circuitBreaker.tryAcquire()) {
+                if (lease.retain()) {
+                    subjectDetector.analyzeImageProxy(
+                        image = image,
+                        lease = lease,
+                        shotType = expectedShotType,
+                        isFrontCamera = isFrontCamera
+                    ) { detected ->
+                        if (detected != null) {
+                            lastSubject = detected
+                            lastSubjectSeenMs = System.currentTimeMillis()
+                        } else if (System.currentTimeMillis() - lastSubjectSeenMs > 900L) {
+                            lastSubject = null
+                        }
+                        circuitBreaker.onTaskCompleted()
+                        if (!isPaused) {
+                            publishEvaluation(recordSample = false)
+                        }
                     }
-                    mlKitInFlight.set(false)
-                    publishEvaluation(recordSample = false)
+                } else {
+                    circuitBreaker.onTaskCompleted()
                 }
             }
         } catch (_: Exception) {
-            if (handedOffToMlKit) mlKitInFlight.set(false)
+            // Ignore transient frame buffer issues; lease.release() in finally guarantees closing
         } finally {
-            if (!handedOffToMlKit) {
-                image.close()
-            }
+            lease.release()
         }
     }
 

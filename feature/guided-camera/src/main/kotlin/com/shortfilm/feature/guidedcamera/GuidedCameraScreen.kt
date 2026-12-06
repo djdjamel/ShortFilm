@@ -59,7 +59,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -247,10 +250,30 @@ private fun GuidedCameraScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val controller = remember(context) { GuidedCameraSessionController(context.applicationContext) }
+    val lifecycleCoroutineScope = rememberCoroutineScope()
     val previewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> controller.onLifecyclePause()
+                Lifecycle.Event.ON_STOP -> controller.onLifecycleStop()
+                Lifecycle.Event.ON_RESUME -> {
+                    lifecycleCoroutineScope.launch {
+                        controller.onLifecycleResume(lifecycleOwner)
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -382,7 +405,7 @@ private fun GuidedCameraScreen(
                     shotIndex = state.activeShotIndex,
                     totalShots = project.totalShotsCount,
                     isRecording = isRecording,
-                    canSwitchLens = state.capabilities?.hasFrontCamera == true,
+                    canSwitchLens = state.capabilities?.hasFrontCamera == true && controller.canSwitchLens(),
                     onBack = {
                         if (isRecording) controller.stopRecording()
                         onBack()
@@ -391,12 +414,7 @@ private fun GuidedCameraScreen(
                     onNextShot = onNextShot,
                     onToggleReference = { showReferenceCard = !showReferenceCard },
                     isReferenceVisible = showReferenceCard,
-                    controller = controller,
-                    lifecycleOwner = lifecycleOwner,
-                    previewView = previewView,
-                    prefer4K = prefer4K,
-                    enableStab = enableStab,
-                    isFrontCamera = isFrontCamera
+                    onSwitchLens = { controller.requestLensSwitch() }
                 )
 
                 Level2TelemetryStrip(telemetry = telemetry)
@@ -584,14 +602,8 @@ private fun TopDirectorBar(
     onNextShot: () -> Unit,
     onToggleReference: () -> Unit,
     isReferenceVisible: Boolean,
-    controller: GuidedCameraSessionController,
-    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
-    previewView: PreviewView,
-    prefer4K: Boolean,
-    enableStab: Boolean,
-    isFrontCamera: Boolean
+    onSwitchLens: () -> Unit
 ) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -662,17 +674,7 @@ private fun TopDirectorBar(
             if (canSwitchLens) {
                 IconButton(
                     enabled = !isRecording,
-                    onClick = {
-                        scope.launch {
-                            controller.bindToLifecycle(
-                                lifecycleOwner = lifecycleOwner,
-                                previewView = previewView,
-                                prefer4K = prefer4K,
-                                enableVideoStabilization = enableStab,
-                                useFrontCamera = !isFrontCamera
-                            )
-                        }
-                    }
+                    onClick = onSwitchLens
                 ) {
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,

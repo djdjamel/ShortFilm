@@ -3,6 +3,7 @@ package com.shortfilm.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import androidx.core.graphics.scale
 import com.shortfilm.core.common.AppResult
 import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
@@ -234,7 +235,7 @@ class OfflineFirstProjectRepository @Inject constructor(
                     val targetW = 360
                     val ratio = frame.height.toFloat() / frame.width.coerceAtLeast(1).toFloat()
                     val targetH = (targetW * ratio).roundToInt().coerceAtLeast(200)
-                    val scaled = Bitmap.createScaledBitmap(frame, targetW, targetH, true)
+                    val scaled = frame.scale(targetW, targetH)
                     FileOutputStream(outThumb).use { fos ->
                         scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
                     }
@@ -246,7 +247,6 @@ class OfflineFirstProjectRepository @Inject constructor(
                 runCatching { retriever.release() }
             }
 
-            projectDao.clearPreferredForShot(projectShotId)
             val entity = VideoTakeEntity(
                 id = takeId,
                 projectShotId = projectShotId,
@@ -263,14 +263,17 @@ class OfflineFirstProjectRepository @Inject constructor(
                 isPreferred = true,
                 createdAtEpochMs = now
             )
-            projectDao.insertVideoTake(entity)
-            projectDao.updateProjectShotSelection(
-                projectShotId = projectShotId,
-                selectedTakeId = takeId,
-                status = ShotCaptureStatus.CAPTURED.id
-            )
-
-            refreshOverallProjectStatus(projectId, now)
+            try {
+                projectDao.registerRecordedTakeTransaction(
+                    projectId = projectId,
+                    projectShotId = projectShotId,
+                    take = entity,
+                    nowMs = now
+                )
+            } catch (dbError: Exception) {
+                thumbPath?.let { runCatching { File(it).delete() } }
+                throw dbError
+            }
 
             AppResult.Success(
                 VideoTake(
@@ -301,17 +304,11 @@ class OfflineFirstProjectRepository @Inject constructor(
         takeId: String
     ): AppResult<Unit> = withContext(ioDispatcher) {
         try {
-            projectDao.clearPreferredForShot(projectShotId)
-            projectDao.setPreferredTake(takeId)
-            projectDao.updateProjectShotSelection(
-                projectShotId = projectShotId,
-                selectedTakeId = takeId,
-                status = ShotCaptureStatus.CAPTURED.id
-            )
-            projectDao.updateProjectStatus(
+            projectDao.selectPreferredTakeTransaction(
                 projectId = projectId,
-                status = computeProjectStatusString(projectId),
-                updatedAtEpochMs = System.currentTimeMillis()
+                projectShotId = projectShotId,
+                takeId = takeId,
+                nowMs = System.currentTimeMillis()
             )
             AppResult.Success(Unit)
         } catch (e: Exception) {
@@ -325,32 +322,17 @@ class OfflineFirstProjectRepository @Inject constructor(
         takeId: String
     ): AppResult<Unit> = withContext(ioDispatcher) {
         try {
-            val target = projectDao.getTakeById(takeId)
-            projectDao.deleteVideoTakeById(takeId)
-            target?.let {
-                runCatching { File(it.localUri).delete() }
-                it.thumbnailUri?.let { tp -> runCatching { File(tp).delete() } }
-            }
-
-            val remaining = projectDao.getTakesForShot(projectShotId)
-            if (remaining.isEmpty()) {
-                projectDao.updateProjectShotSelection(
-                    projectShotId = projectShotId,
-                    selectedTakeId = null,
-                    status = ShotCaptureStatus.PENDING.id
-                )
-            } else {
-                val fallback = remaining.firstOrNull { it.isPreferred } ?: remaining.last()
-                projectDao.clearPreferredForShot(projectShotId)
-                projectDao.setPreferredTake(fallback.id)
-                projectDao.updateProjectShotSelection(
-                    projectShotId = projectShotId,
-                    selectedTakeId = fallback.id,
-                    status = ShotCaptureStatus.CAPTURED.id
-                )
-            }
-
-            refreshOverallProjectStatus(projectId, System.currentTimeMillis())
+            executeDeleteTakeWithPostCommitCleanup(
+                commitDbDeletion = {
+                    projectDao.deleteTakeTransaction(
+                        projectId = projectId,
+                        projectShotId = projectShotId,
+                        takeId = takeId,
+                        nowMs = System.currentTimeMillis()
+                    )
+                },
+                deleteFile = { path -> runCatching { File(path).delete() } }
+            )
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error("Impossible de supprimer la prise: ${e.message}", e)
@@ -384,22 +366,6 @@ class OfflineFirstProjectRepository @Inject constructor(
         }
     }
 
-    private suspend fun refreshOverallProjectStatus(projectId: String, timestampMs: Long) {
-        projectDao.updateProjectStatus(projectId, computeProjectStatusString(projectId), timestampMs)
-    }
-
-    private suspend fun computeProjectStatusString(projectId: String): String {
-        val full = projectDao.getProjectByIdOnce(projectId) ?: return ProjectStatus.SHOOTING.id
-        if (full.project.status == ProjectStatus.EXPORTED.id) return ProjectStatus.EXPORTED.id
-        val total = full.shots.size
-        val captured = full.shots.count { it.takes.isNotEmpty() }
-        return when {
-            captured == 0 -> ProjectStatus.DRAFT.id
-            captured >= total && total > 0 -> ProjectStatus.READY_TO_RENDER.id
-            else -> ProjectStatus.SHOOTING.id
-        }
-    }
-
     override suspend fun deleteProject(projectId: String): AppResult<Unit> = withContext(ioDispatcher) {
         try {
             projectDao.deleteProjectById(projectId)
@@ -410,6 +376,19 @@ class OfflineFirstProjectRepository @Inject constructor(
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error("Impossible de supprimer le projet: ${e.message}", e)
+        }
+    }
+
+    companion object {
+        internal suspend fun executeDeleteTakeWithPostCommitCleanup(
+            commitDbDeletion: suspend () -> VideoTakeEntity?,
+            deleteFile: (String) -> Unit
+        ) {
+            val deleted = commitDbDeletion()
+            deleted?.let {
+                deleteFile(it.localUri)
+                it.thumbnailUri?.let(deleteFile)
+            }
         }
     }
 }

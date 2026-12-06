@@ -11,6 +11,7 @@ import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import com.shortfilm.domain.model.NormalizedBoundingBox
 import com.shortfilm.domain.model.ShotType
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class DetectedSubject(
     val normalizedBox: NormalizedBoundingBox,
@@ -41,36 +42,51 @@ class Level3SubjectDetector {
     @OptIn(ExperimentalGetImage::class)
     fun analyzeImageProxy(
         image: ImageProxy,
+        lease: ImageProxyLease,
         shotType: ShotType,
         isFrontCamera: Boolean,
         onComplete: (DetectedSubject?) -> Unit
     ) {
+        val finished = AtomicBoolean(false)
+        fun finish(result: DetectedSubject?) {
+            if (finished.compareAndSet(false, true)) {
+                lease.release()
+                onComplete(result)
+            }
+        }
+
         val mediaImage = image.image
         if (mediaImage == null) {
-            image.close()
-            onComplete(null)
+            finish(null)
             return
         }
 
-        val rotationDegrees = image.imageInfo.rotationDegrees
-        val uprightWidth = if (rotationDegrees == 90 || rotationDegrees == 270) image.height else image.width
-        val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) image.width else image.height
-        val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
+        try {
+            val rotationDegrees = image.imageInfo.rotationDegrees
+            val uprightWidth = if (rotationDegrees == 90 || rotationDegrees == 270) image.height else image.width
+            val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) image.width else image.height
+            val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
 
-        faceDetector.process(inputImage)
-            .addOnSuccessListener { faces ->
-                val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
-                if (primaryFace != null && (shotType == ShotType.CLOSE_UP || shotType == ShotType.MEDIUM || faces.size == 1)) {
-                    val norm = normalizeRect(primaryFace.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
-                    image.close()
-                    onComplete(norm?.let { DetectedSubject(it, "Visage") })
-                } else {
-                    runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, image, onComplete)
+            faceDetector.process(inputImage)
+                .addOnCompleteListener { task ->
+                    if (task.isCanceled) {
+                        finish(null)
+                        return@addOnCompleteListener
+                    }
+                    if (task.isSuccessful) {
+                        val faces = task.result
+                        val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+                        if (primaryFace != null && (shotType == ShotType.CLOSE_UP || shotType == ShotType.MEDIUM || faces.size == 1)) {
+                            val norm = normalizeRect(primaryFace.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
+                            finish(norm?.let { DetectedSubject(it, "Visage") })
+                            return@addOnCompleteListener
+                        }
+                    }
+                    runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, ::finish)
                 }
-            }
-            .addOnFailureListener {
-                runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, image, onComplete)
-            }
+        } catch (_: Exception) {
+            finish(null)
+        }
     }
 
     private fun runObjectDetection(
@@ -78,22 +94,24 @@ class Level3SubjectDetector {
         uprightWidth: Int,
         uprightHeight: Int,
         isFrontCamera: Boolean,
-        image: ImageProxy,
-        onComplete: (DetectedSubject?) -> Unit
+        finish: (DetectedSubject?) -> Unit
     ) {
-        objectDetector.process(inputImage)
-            .addOnSuccessListener { objects ->
-                val primaryObj = objects.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
-                val norm = primaryObj?.let {
-                    normalizeRect(it.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
+        try {
+            objectDetector.process(inputImage)
+                .addOnCompleteListener { task ->
+                    if (task.isCanceled || !task.isSuccessful) {
+                        finish(null)
+                        return@addOnCompleteListener
+                    }
+                    val primaryObj = task.result.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+                    val norm = primaryObj?.let {
+                        normalizeRect(it.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
+                    }
+                    finish(norm?.let { DetectedSubject(it, "Sujet") })
                 }
-                image.close()
-                onComplete(norm?.let { DetectedSubject(it, "Sujet") })
-            }
-            .addOnFailureListener {
-                image.close()
-                onComplete(null)
-            }
+        } catch (_: Exception) {
+            finish(null)
+        }
     }
 
     fun close() {

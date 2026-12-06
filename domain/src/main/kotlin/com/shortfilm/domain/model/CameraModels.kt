@@ -23,7 +23,8 @@ data class DeviceCapabilities(
     val maxZoomRatio: Float,
     val zoomPresets: List<LensZoomPreset>,
     val availableStorageMb: Long,
-    val isThermalNominal: Boolean
+    val isThermalNominal: Boolean,
+    val supportsHdr: Boolean = false
 )
 
 enum class StabilityState(val labelFr: String) {
