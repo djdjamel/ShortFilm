@@ -55,17 +55,25 @@ class GuidedCameraSessionController(
     private val assistanceTracker = Level2AssistanceTracker(context.applicationContext)
     private val bindMutex = Mutex()
 
+    private val bindingCoordinator = CameraBindingCoordinator<BoundCameraSpec, Camera, UseCase>()
+
     private var cameraProvider: ProcessCameraProvider? = null
-    private var activeCamera: Camera? = null
-    private var previewUseCase: Preview? = null
-    private var videoCapture: VideoCapture<Recorder>? = null
-    private var imageAnalysisUseCase: ImageAnalysis? = null
     private var activeRecording: Recording? = null
 
-    private var activeBoundSpec: BoundCameraSpec? = null
     private var lastRequestedSpec: BoundCameraSpec? = null
     private var activeLifecycleOwner: LifecycleOwner? = null
     private var lastPreviewView: PreviewView? = null
+
+    internal val activeBoundSpecSnapshot: BoundCameraSpec?
+        get() = bindingCoordinator.activeBoundSpec
+    internal val activeCameraSnapshot: Camera?
+        get() = bindingCoordinator.activeCamera
+    internal val previewUseCaseSnapshot: UseCase?
+        get() = bindingCoordinator.previewUseCase
+    internal val videoCaptureSnapshot: UseCase?
+        get() = bindingCoordinator.videoCaptureUseCase
+    internal val imageAnalysisUseCaseSnapshot: UseCase?
+        get() = bindingCoordinator.imageAnalysisUseCase
 
     private val _recordingState = MutableStateFlow<RecordingSessionState>(RecordingSessionState.Idle)
     val recordingState: StateFlow<RecordingSessionState> = _recordingState.asStateFlow()
@@ -123,7 +131,7 @@ class GuidedCameraSessionController(
             prefer4K = prefer4K,
             enableVideoStabilization = enableVideoStabilization
         )
-        val prevSpec = activeBoundSpec
+        val prevSpec = bindingCoordinator.activeBoundSpec
         val prevOwner = activeLifecycleOwner
 
         lastRequestedSpec = spec
@@ -134,13 +142,7 @@ class GuidedCameraSessionController(
         assistanceTracker.isFrontCamera = useFrontCamera
         assistanceTracker.displayRotation = previewView.display?.rotation ?: Surface.ROTATION_0
 
-        if (prevSpec == spec &&
-            prevOwner === lifecycleOwner &&
-            activeCamera != null &&
-            previewUseCase != null &&
-            videoCapture != null &&
-            imageAnalysisUseCase != null
-        ) {
+        if (prevOwner === lifecycleOwner && bindingCoordinator.isBoundTo(spec)) {
             assistanceTracker.setPaused(false)
             return@withLock
         }
@@ -150,64 +152,86 @@ class GuidedCameraSessionController(
         } else {
             CameraSelector.DEFAULT_BACK_CAMERA
         }
+        val binder = object : CameraBinderPort<Camera, UseCase> {
+            override fun unbind(useCases: List<UseCase>) {
+                if (useCases.isNotEmpty()) {
+                    provider.unbind(*useCases.toTypedArray())
+                }
+            }
+
+            override fun bind(useCases: List<UseCase>): Camera =
+                provider.bindToLifecycle(lifecycleOwner, selector, *useCases.toTypedArray())
+        }
 
         if (prevSpec != null &&
             prevOwner === lifecycleOwner &&
             prevSpec.useFrontCamera == useFrontCamera &&
-            previewUseCase != null &&
-            imageAnalysisUseCase != null
+            bindingCoordinator.previewUseCase != null &&
+            bindingCoordinator.imageAnalysisUseCase != null
         ) {
             val replacementVideo = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization)
-            val selectiveOk = runCatching {
-                videoCapture?.let { provider.unbind(it) }
-                val cam = provider.bindToLifecycle(lifecycleOwner, selector, replacementVideo)
-                videoCapture = replacementVideo
-                activeCamera = cam
-                activeBoundSpec = spec
-                _currentZoomRatio.value = cam.cameraInfo.zoomState.value?.zoomRatio ?: _currentZoomRatio.value
+            val selectiveCam = bindingCoordinator.trySelectiveVideoRebind(
+                binder = binder,
+                targetSpec = spec,
+                replacementVideo = replacementVideo
+            )
+            if (selectiveCam != null) {
+                _currentZoomRatio.value = selectiveCam.cameraInfo.zoomState.value?.zoomRatio ?: _currentZoomRatio.value
                 assistanceTracker.setPaused(false)
-            }.isSuccess
-            if (selectiveOk) return@withLock
+                return@withLock
+            }
         }
 
-        unbindOwnedUseCases(provider)
+        val safeFallbackSpec = BoundCameraSpec(
+            useFrontCamera = useFrontCamera,
+            prefer4K = false,
+            enableVideoStabilization = false
+        )
 
-        val preview = Preview.Builder().build().also {
+        val boundCamera = try {
+            bindingCoordinator.bindWithTargetedRecovery(
+                binder = binder,
+                primarySpec = spec,
+                primaryBundleBuilder = {
+                    CoordinatorBundle(
+                        preview = buildPreview(previewView),
+                        videoCapture = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization),
+                        imageAnalysis = buildImageAnalysis()
+                    )
+                },
+                fallbackSpec = safeFallbackSpec,
+                fallbackBundleBuilder = {
+                    CoordinatorBundle(
+                        preview = buildPreview(previewView),
+                        videoCapture = buildVideoCapture(
+                            useFrontCamera = useFrontCamera,
+                            prefer4K = false,
+                            enableVideoStabilization = false
+                        ),
+                        imageAnalysis = buildImageAnalysis()
+                    )
+                }
+            )
+        } catch (t: Throwable) {
+            _currentZoomRatio.value = 1.0f
+            assistanceTracker.setPaused(true)
+            throw t
+        }
+
+        _currentZoomRatio.value = boundCamera.cameraInfo.zoomState.value?.zoomRatio ?: 1.0f
+        assistanceTracker.setPaused(false)
+    }
+
+    private fun buildPreview(previewView: PreviewView): Preview =
+        Preview.Builder().build().also {
             it.surfaceProvider = previewView.surfaceProvider
         }
-        val videoCaptureUseCase = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization)
-        val imageAnalysis = ImageAnalysis.Builder()
+
+    private fun buildImageAnalysis(): ImageAnalysis =
+        ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
             .also { it.setAnalyzer(analysisExecutor, assistanceTracker) }
-
-        val camera = try {
-            provider.bindToLifecycle(
-                lifecycleOwner,
-                selector,
-                preview,
-                videoCaptureUseCase,
-                imageAnalysis
-            )
-        } catch (_: Exception) {
-            provider.unbindAll()
-            provider.bindToLifecycle(
-                lifecycleOwner,
-                selector,
-                preview,
-                videoCaptureUseCase,
-                imageAnalysis
-            )
-        }
-
-        previewUseCase = preview
-        videoCapture = videoCaptureUseCase
-        imageAnalysisUseCase = imageAnalysis
-        activeCamera = camera
-        activeBoundSpec = spec
-        _currentZoomRatio.value = camera.cameraInfo.zoomState.value?.zoomRatio ?: 1.0f
-        assistanceTracker.setPaused(false)
-    }
 
     private fun buildVideoCapture(
         useFrontCamera: Boolean,
@@ -235,15 +259,18 @@ class GuidedCameraSessionController(
     }
 
     private fun unbindOwnedUseCases(provider: ProcessCameraProvider) {
-        val owned = listOfNotNull<UseCase>(previewUseCase, videoCapture, imageAnalysisUseCase)
-        if (owned.isNotEmpty()) {
-            runCatching { provider.unbind(*owned.toTypedArray()) }
+        val binder = object : CameraBinderPort<Camera, UseCase> {
+            override fun unbind(useCases: List<UseCase>) {
+                if (useCases.isNotEmpty()) {
+                    provider.unbind(*useCases.toTypedArray())
+                }
+            }
+
+            override fun bind(useCases: List<UseCase>): Camera {
+                error("unbindOwnedUseCases ne doit jamais appeler bind()")
+            }
         }
-        previewUseCase = null
-        videoCapture = null
-        imageAnalysisUseCase = null
-        activeCamera = null
-        activeBoundSpec = null
+        bindingCoordinator.unbindOwned(binder)
     }
 
     fun onLifecyclePause() {
@@ -265,7 +292,7 @@ class GuidedCameraSessionController(
         assistanceTracker.setPaused(false)
         val spec = lastRequestedSpec
         val pv = lastPreviewView
-        if (activeBoundSpec == null && spec != null && pv != null) {
+        if (bindingCoordinator.activeBoundSpec == null && spec != null && pv != null) {
             bindToLifecycle(
                 lifecycleOwner = lifecycleOwner,
                 previewView = pv,
@@ -277,7 +304,7 @@ class GuidedCameraSessionController(
     }
 
     fun setZoomRatio(ratio: Float) {
-        val cam = activeCamera ?: return
+        val cam = bindingCoordinator.activeCamera ?: return
         val zs = cam.cameraInfo.zoomState.value
         val clamped = if (zs != null) ratio.coerceIn(zs.minZoomRatio, zs.maxZoomRatio) else ratio
         cam.cameraControl.setZoomRatio(clamped)
@@ -285,7 +312,7 @@ class GuidedCameraSessionController(
     }
 
     fun tapToFocus(previewView: PreviewView, x: Float, y: Float) {
-        val cam = activeCamera ?: return
+        val cam = bindingCoordinator.activeCamera ?: return
         val point = previewView.meteringPointFactory.createPoint(x, y)
         val action = FocusMeteringAction.Builder(point)
             .setAutoCancelDuration(4, TimeUnit.SECONDS)
@@ -300,7 +327,8 @@ class GuidedCameraSessionController(
         onCompleted: (File, Float, ShotRecommendation) -> Unit,
         onError: (String) -> Unit
     ) {
-        val capture = videoCapture ?: run {
+        @Suppress("UNCHECKED_CAST")
+        val capture = bindingCoordinator.videoCaptureUseCase as? VideoCapture<Recorder> ?: run {
             onError("Caméra non initialisée")
             return
         }
