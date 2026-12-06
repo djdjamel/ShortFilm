@@ -322,17 +322,22 @@ private fun GuidedCameraScreen(
         )
     }
 
-    val prefer4K = state.capabilities?.tier == HardwareProfileTier.PREMIUM &&
-        state.capabilities.isThermalNominal
+    val caps = state.capabilities
+    val prefer4K = caps?.tier == HardwareProfileTier.PREMIUM &&
+        caps.isThermalNominal
+    val prefer60Fps = !isFrontCamera &&
+        caps?.isThermalNominal == true &&
+        if (prefer4K) caps.supports4K60Fps else caps.supports1080p60Fps
     val enableStab = (activeTemplateShot?.stabilizationRequired ?: true) &&
-        (state.capabilities?.supportsVideoStabilization ?: false)
+        (caps?.supportsVideoStabilization ?: false)
 
-    LaunchedEffect(lifecycleOwner, isFrontCamera, prefer4K, enableStab) {
+    LaunchedEffect(lifecycleOwner, isFrontCamera, prefer4K, prefer60Fps, enableStab) {
         runCatching {
             controller.bindToLifecycle(
                 lifecycleOwner = lifecycleOwner,
                 previewView = previewView,
                 prefer4K = prefer4K,
+                prefer60Fps = prefer60Fps,
                 enableVideoStabilization = enableStab,
                 useFrontCamera = isFrontCamera
             )

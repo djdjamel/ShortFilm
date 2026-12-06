@@ -24,7 +24,9 @@ data class DeviceCapabilities(
     val zoomPresets: List<LensZoomPreset>,
     val availableStorageMb: Long,
     val isThermalNominal: Boolean,
-    val supportsHdr: Boolean = false
+    val supportsHdr: Boolean = false,
+    val supports1080p60Fps: Boolean = supports60Fps,
+    val supports4K60Fps: Boolean = false
 )
 
 enum class StabilityState(val labelFr: String) {

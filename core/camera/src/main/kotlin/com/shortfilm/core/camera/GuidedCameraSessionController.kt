@@ -2,6 +2,7 @@ package com.shortfilm.core.camera
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Range
 import android.view.Surface
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -38,6 +39,7 @@ import java.util.concurrent.TimeUnit
 internal data class BoundCameraSpec(
     val useFrontCamera: Boolean,
     val prefer4K: Boolean,
+    val prefer60Fps: Boolean = false,
     val enableVideoStabilization: Boolean
 )
 
@@ -118,6 +120,7 @@ class GuidedCameraSessionController(
         lifecycleOwner: LifecycleOwner,
         previewView: PreviewView,
         prefer4K: Boolean = false,
+        prefer60Fps: Boolean = false,
         enableVideoStabilization: Boolean = true,
         useFrontCamera: Boolean = _isUsingFrontCamera.value
     ) = bindMutex.withLock {
@@ -126,9 +129,11 @@ class GuidedCameraSessionController(
         val provider = cameraProvider ?: DeviceCapabilityManager.awaitCameraProvider(context).also {
             cameraProvider = it
         }
+        val effectivePrefer60 = prefer60Fps && !useFrontCamera
         val spec = BoundCameraSpec(
             useFrontCamera = useFrontCamera,
             prefer4K = prefer4K,
+            prefer60Fps = effectivePrefer60,
             enableVideoStabilization = enableVideoStabilization
         )
         val prevSpec = bindingCoordinator.activeBoundSpec
@@ -169,7 +174,7 @@ class GuidedCameraSessionController(
             bindingCoordinator.previewUseCase != null &&
             bindingCoordinator.imageAnalysisUseCase != null
         ) {
-            val replacementVideo = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization)
+            val replacementVideo = buildVideoCapture(useFrontCamera, prefer4K, effectivePrefer60, enableVideoStabilization)
             val selectiveCam = bindingCoordinator.trySelectiveVideoRebind(
                 binder = binder,
                 targetSpec = spec,
@@ -185,6 +190,7 @@ class GuidedCameraSessionController(
         val safeFallbackSpec = BoundCameraSpec(
             useFrontCamera = useFrontCamera,
             prefer4K = false,
+            prefer60Fps = false,
             enableVideoStabilization = false
         )
 
@@ -195,7 +201,7 @@ class GuidedCameraSessionController(
                 primaryBundleBuilder = {
                     CoordinatorBundle(
                         preview = buildPreview(previewView),
-                        videoCapture = buildVideoCapture(useFrontCamera, prefer4K, enableVideoStabilization),
+                        videoCapture = buildVideoCapture(useFrontCamera, prefer4K, effectivePrefer60, enableVideoStabilization),
                         imageAnalysis = buildImageAnalysis()
                     )
                 },
@@ -206,6 +212,7 @@ class GuidedCameraSessionController(
                         videoCapture = buildVideoCapture(
                             useFrontCamera = useFrontCamera,
                             prefer4K = false,
+                            prefer60Fps = false,
                             enableVideoStabilization = false
                         ),
                         imageAnalysis = buildImageAnalysis()
@@ -236,6 +243,7 @@ class GuidedCameraSessionController(
     private fun buildVideoCapture(
         useFrontCamera: Boolean,
         prefer4K: Boolean,
+        prefer60Fps: Boolean,
         enableVideoStabilization: Boolean
     ): VideoCapture<Recorder> {
         val desiredQualities = if (prefer4K && !useFrontCamera) {
@@ -253,7 +261,9 @@ class GuidedCameraSessionController(
             .setQualitySelector(qualitySelector)
             .build()
 
+        val targetFps = if (prefer60Fps && !useFrontCamera) Range(60, 60) else Range(30, 30)
         return VideoCapture.Builder(recorder)
+            .setTargetFrameRate(targetFps)
             .setVideoStabilizationEnabled(enableVideoStabilization)
             .build()
     }
@@ -297,6 +307,7 @@ class GuidedCameraSessionController(
                 lifecycleOwner = lifecycleOwner,
                 previewView = pv,
                 prefer4K = spec.prefer4K,
+                prefer60Fps = spec.prefer60Fps,
                 enableVideoStabilization = spec.enableVideoStabilization,
                 useFrontCamera = spec.useFrontCamera
             )

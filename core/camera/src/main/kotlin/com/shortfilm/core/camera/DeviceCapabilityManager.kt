@@ -1,18 +1,22 @@
 package com.shortfilm.core.camera
 
 import android.content.Context
-import android.media.CamcorderProfile
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
-import androidx.annotation.OptIn
-import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import android.util.Range
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.core.SessionConfig
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
 import androidx.core.content.ContextCompat
 import com.shortfilm.domain.model.DeviceCapabilities
 import com.shortfilm.domain.model.HardwareProfileTier
@@ -38,6 +42,20 @@ internal object DeviceCapabilityResolver {
             HardwareProfileTier.ADVANCED
         else ->
             HardwareProfileTier.STANDARD
+    }
+
+    fun supportsExact60Fps(ranges: Collection<Pair<Int, Int>>): Boolean =
+        ranges.any { (lower, upper) -> lower == 60 && upper == 60 }
+
+    fun selectCaptureFrameRate(
+        prefer4K: Boolean,
+        prefer60Fps: Boolean,
+        supports1080p60Fps: Boolean,
+        supports4K60Fps: Boolean
+    ): Int = when {
+        prefer60Fps && prefer4K && supports4K60Fps -> 60
+        prefer60Fps && !prefer4K && supports1080p60Fps -> 60
+        else -> 30
     }
 
     fun buildZoomPresets(minZoom: Float, maxZoom: Float): List<LensZoomPreset> {
@@ -70,7 +88,6 @@ class DeviceCapabilityManager @Inject constructor(
     @Volatile
     private var cachedCapabilities: DeviceCapabilities? = null
 
-    @OptIn(ExperimentalCamera2Interop::class)
     suspend fun queryCapabilities(forceRefresh: Boolean = false): DeviceCapabilities {
         cachedCapabilities?.takeIf { !forceRefresh }?.let { return it }
 
@@ -88,7 +105,8 @@ class DeviceCapabilityManager @Inject constructor(
         var supports4K = false
         var supports1080p = true
         var supportsStabilization = false
-        var supports60Fps = false
+        var supports1080p60Fps = false
+        var supports4K60Fps = false
         var supportsHdr = false
         var minZoom = 1f
         var maxZoom = 4f
@@ -111,10 +129,19 @@ class DeviceCapabilityManager @Inject constructor(
                 maxZoom = zs.maxZoomRatio
             }
 
-            val cameraId = runCatching { Camera2CameraInfo.from(backInfo).cameraId }.getOrNull()
-            supports60Fps = cameraId?.let(::detectHardware60FpsSupport) ?: false
+            supports1080p60Fps = if (Quality.FHD in supportedQualities) {
+                probePipeline60FpsSupport(backInfo, Quality.FHD)
+            } else {
+                false
+            }
+            supports4K60Fps = if (supports4K) {
+                probePipeline60FpsSupport(backInfo, Quality.UHD)
+            } else {
+                false
+            }
         }
 
+        val supports60Fps = supports1080p60Fps || supports4K60Fps
         val presets = DeviceCapabilityResolver.buildZoomPresets(minZoom, maxZoom)
         val tier = DeviceCapabilityResolver.resolveTier(
             supports4K = supports4K,
@@ -146,27 +173,39 @@ class DeviceCapabilityManager @Inject constructor(
             zoomPresets = presets,
             availableStorageMb = freeMb,
             isThermalNominal = thermalNominal,
-            supportsHdr = supportsHdr
+            supportsHdr = supportsHdr,
+            supports1080p60Fps = supports1080p60Fps,
+            supports4K60Fps = supports4K60Fps
         )
         cachedCapabilities = result
         return result
     }
 
-    @Suppress("DEPRECATION")
-    private fun detectHardware60FpsSupport(cameraId: String): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val highSpeed = CamcorderProfile.getAll(cameraId, CamcorderProfile.QUALITY_HIGH_SPEED_1080P)
-                ?.videoProfiles
-                ?.any { it.frameRate >= 60 } == true
-            val standard1080 = CamcorderProfile.getAll(cameraId, CamcorderProfile.QUALITY_1080P)
-                ?.videoProfiles
-                ?.any { it.frameRate >= 60 } == true
-            highSpeed || standard1080
-        } else {
-            val idInt = cameraId.toIntOrNull() ?: return@runCatching false
-            CamcorderProfile.hasProfile(idInt, CamcorderProfile.QUALITY_HIGH_SPEED_1080P) &&
-                CamcorderProfile.get(idInt, CamcorderProfile.QUALITY_HIGH_SPEED_1080P).videoFrameRate >= 60
-        }
+    /**
+     * Vérifie que le pipeline réel [Preview + VideoCapture(quality) + ImageAnalysis] prend bien en
+     * charge la cadence fixe `[60, 60]` via CameraX [SessionConfig] sur la caméra sélectionnée.
+     * Utilise un sélecteur de qualité strict (sans fallback silencieux vers une résolution inférieure)
+     * et retourne `false` en cas d'incertitude pour préserver le fallback 30 FPS.
+     */
+    private fun probePipeline60FpsSupport(cameraInfo: CameraInfo, quality: Quality): Boolean = runCatching {
+        val recorder = Recorder.Builder()
+            .setQualitySelector(QualitySelector.from(quality))
+            .build()
+        val videoCapture = VideoCapture.Builder(recorder)
+            .setTargetFrameRate(Range(60, 60))
+            .build()
+        val preview = Preview.Builder().build()
+        val analysis = ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+        val useCases = listOf<UseCase>(preview, videoCapture, analysis)
+        val sessionConfig = SessionConfig.Builder(useCases)
+            .setFrameRateRange(Range(60, 60))
+            .build()
+        val supportedRanges = cameraInfo.getSupportedFrameRateRanges(sessionConfig)
+            .map { it.lower to it.upper }
+        cameraInfo.isSessionConfigSupported(sessionConfig) &&
+            DeviceCapabilityResolver.supportsExact60Fps(supportedRanges)
     }.getOrDefault(false)
 
     companion object {

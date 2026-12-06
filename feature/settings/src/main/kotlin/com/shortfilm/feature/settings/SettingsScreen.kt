@@ -118,7 +118,13 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         CinemaBadge(if (caps.supports4K) "4K UHD : Oui" else "4K UHD : Non")
-                        CinemaBadge(if (caps.supports60Fps) "60 fps : Oui" else "60 fps : Standard")
+                        val fpsLabel = when {
+                            caps.supports4K60Fps -> "60 fps : 1080p & 4K vérifié"
+                            caps.supports1080p60Fps -> "60 fps : 1080p vérifié"
+                            caps.supports60Fps -> "60 fps : Oui"
+                            else -> "60 fps : Fallback 30 fps"
+                        }
+                        CinemaBadge(fpsLabel)
                         CinemaBadge(if (caps.supportsVideoStabilization) "Stabilisation : Active" else "Stabilisation : Logicielle")
                         CinemaBadge("Zoom : ${caps.zoomPresets.joinToString("/") { it.label }}")
                     }
