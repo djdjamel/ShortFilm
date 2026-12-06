@@ -40,10 +40,7 @@ internal object MlKitSubjectFramingDetector {
         2f / 3f to 2f / 3f
     )
 
-    fun detectFramingAlignmentNorm(
-        bitmap: Bitmap,
-        framingGuide: FramingGuide
-    ): Float? = runCatching {
+    fun detectPrimaryBox(bitmap: Bitmap): NormalizedBoundingBox? = runCatching {
         val w = bitmap.width.coerceAtLeast(1)
         val h = bitmap.height.coerceAtLeast(1)
         val input = InputImage.fromBitmap(bitmap, 0)
@@ -56,14 +53,20 @@ internal object MlKitSubjectFramingDetector {
             }
             ?: return@runCatching null
 
-        val box = NormalizedBoundingBox(
+        NormalizedBoundingBox(
             left = (primaryRect.left.toFloat() / w).coerceIn(0f, 1f),
             top = (primaryRect.top.toFloat() / h).coerceIn(0f, 1f),
             right = (primaryRect.right.toFloat() / w).coerceIn(0f, 1f),
             bottom = (primaryRect.bottom.toFloat() / h).coerceIn(0f, 1f)
         )
-        scoreBoxAlignment(box, framingGuide)
     }.getOrNull()
+
+    fun detectFramingAlignmentNorm(
+        bitmap: Bitmap,
+        framingGuide: FramingGuide
+    ): Float? = detectPrimaryBox(bitmap)?.let { box ->
+        scoreBoxAlignment(box, framingGuide)
+    }
 
     fun scoreBoxAlignment(
         box: NormalizedBoundingBox,

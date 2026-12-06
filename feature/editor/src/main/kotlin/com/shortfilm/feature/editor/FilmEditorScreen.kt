@@ -298,6 +298,13 @@ fun FilmEditorScreen(
                         ) {
                             CinemaBadge("LUT 3D : ${timeline.colorGrading.labelFr}")
                             CinemaBadge("Musique : ${timeline.musicTitle}")
+                            if (timeline.beatSyncApplied && timeline.musicBpm > 0) {
+                                CinemaBadge(
+                                    text = "Sync ${timeline.musicBpm} BPM",
+                                    containerColor = CinemaGold.copy(alpha = 0.2f),
+                                    contentColor = CinemaGold
+                                )
+                            }
                             val slowCount = timeline.clips.count { it.speedProfile != SpeedProfile.NORMAL }
                             if (slowCount > 0) {
                                 CinemaBadge(

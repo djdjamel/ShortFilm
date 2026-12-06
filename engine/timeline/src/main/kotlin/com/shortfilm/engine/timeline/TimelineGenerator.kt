@@ -3,6 +3,7 @@ package com.shortfilm.engine.timeline
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.FilmProject
+import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
@@ -10,10 +11,20 @@ import javax.inject.Inject
 
 class TimelineGenerator @Inject constructor() {
 
+    private data class DraftClip(
+        val shot: ProjectShot,
+        val sourceDurationMs: Long,
+        val trimStartMs: Long,
+        val trimEndMs: Long,
+        val isManualTrim: Boolean,
+        val speedProfile: SpeedProfile,
+        val outputDurationMs: Long
+    )
+
     /**
      * Génère de façon strictement déterministe la timeline complète d'un projet à partir
-     * des prises sélectionnées, des fenêtres optimales analysées, des profils de vitesse
-     * et du profil de rendu actif.
+     * des prises sélectionnées, des fenêtres optimales analysées, des profils de vitesse,
+     * de la grille rythmique musicale ([beatGrid]) et des transitions qualifiées avec chevauchement.
      */
     fun generate(
         project: FilmProject,
@@ -24,7 +35,9 @@ class TimelineGenerator @Inject constructor() {
         aspectRatioOverride: AspectRatio? = null,
         keepOriginalAudio: Boolean = false,
         showOpeningTitle: Boolean = true,
-        shortEdgePx: Int = 1080
+        shortEdgePx: Int = 1080,
+        beatGrid: BeatGrid? = null,
+        boundaryProfilesByShotId: Map<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>> = emptyMap()
     ): FilmTimeline {
         val effectiveRenderProfile = renderProfileOverride ?: project.renderProfile
         val effectiveAspectRatio = aspectRatioOverride ?: project.aspectRatio
@@ -37,10 +50,30 @@ class TimelineGenerator @Inject constructor() {
             .sortedBy { it.templateShot.orderIndex }
             .filter { it.selectedTake != null }
 
-        var cursorMs = 0L
-        var prevTransitionOut = TransitionType.CUT
+        if (capturedShots.isEmpty()) {
+            return FilmTimeline(
+                projectId = project.id,
+                title = project.title,
+                renderProfile = effectiveRenderProfile,
+                aspectRatio = effectiveAspectRatio,
+                outputWidth = outW,
+                outputHeight = outH,
+                colorGrading = effectiveGrading,
+                keepOriginalAudio = keepOriginalAudio,
+                showOpeningTitle = showOpeningTitle,
+                musicAssetPath = spec.musicAssetPath,
+                musicTitle = spec.musicTitle,
+                clips = emptyList(),
+                openingTitle = null,
+                totalDurationMs = 0L,
+                musicBpm = beatGrid?.bpm ?: 0,
+                beatGridMs = beatGrid?.beatTimestampsMs ?: emptyList(),
+                beatSyncApplied = false
+            )
+        }
 
-        val builtClips = capturedShots.mapIndexed { idx, pShot ->
+        // Phase 1 : calcul initial des bornes de découpe et vitesses par plan
+        val drafts = capturedShots.map { pShot ->
             val take = checkNotNull(pShot.selectedTake)
             val sourceDur = take.durationMs.coerceAtLeast(500L)
             val targetOutputDur = pShot.templateShot.effectiveDurationMs(spec)
@@ -76,7 +109,6 @@ class TimelineGenerator @Inject constructor() {
                     s to e
                 }
                 autoWindowsByTakeId.containsKey(take.id) -> {
-                    // Centre la durée source adaptée à la courbe de vitesse autour du point fort détecté
                     val (autoS, autoE) = autoWindowsByTakeId.getValue(take.id)
                     val autoCenter = (autoS + autoE) / 2L
                     val s = (autoCenter - desiredSourceLen / 2L)
@@ -92,28 +124,155 @@ class TimelineGenerator @Inject constructor() {
 
             val sourceClipLen = (rawEnd - rawStart).coerceAtLeast(300L)
             val outputLen = SpeedCurveCalculator.calculateOutputDurationMs(sourceClipLen, effectiveSpeedProfile)
+            DraftClip(
+                shot = pShot,
+                sourceDurationMs = sourceDur,
+                trimStartMs = rawStart,
+                trimEndMs = rawEnd,
+                isManualTrim = hasValidManual,
+                speedProfile = effectiveSpeedProfile,
+                outputDurationMs = outputLen
+            )
+        }.toMutableList()
+
+        // Phase 2 : recalage rythmique narratif des coupes sur la grille musicale
+        var beatSyncApplied = false
+        if (beatGrid != null && beatGrid.beatTimestampsMs.isNotEmpty() && drafts.size > 1) {
+            var beatCursorMs = 0L
+            for (i in 0 until drafts.lastIndex) {
+                val cur = drafts[i]
+                val nominalCutMs = beatCursorMs + cur.outputDurationMs
+                if (!cur.isManualTrim) {
+                    val windowTolerance = if (effectiveRenderProfile == RenderProfile.SOCIAL) {
+                        BeatGridGenerator.SOCIAL_SNAP_WINDOW_MS
+                    } else {
+                        BeatGridGenerator.CINEMATIC_SNAP_WINDOW_MS
+                    }
+                    val maxPossibleFromSource = SpeedCurveCalculator.calculateOutputDurationMs(
+                        cur.sourceDurationMs,
+                        cur.speedProfile
+                    )
+                    val minOutput = (cur.outputDurationMs - windowTolerance).coerceAtLeast(650L)
+                    val maxOutput = (cur.outputDurationMs + windowTolerance).coerceAtMost(maxPossibleFromSource)
+                    if (maxOutput > minOutput) {
+                        val snappedCutMs = BeatGridGenerator.snapCutTimestampMs(
+                            targetCutMs = nominalCutMs,
+                            beatGrid = beatGrid,
+                            renderProfile = effectiveRenderProfile,
+                            minCutMs = beatCursorMs + minOutput,
+                            maxCutMs = beatCursorMs + maxOutput
+                        )
+                        if (snappedCutMs != nominalCutMs) {
+                            val newDesiredOutput = (snappedCutMs - beatCursorMs).coerceAtLeast(650L)
+                            val newSourceLen = SpeedCurveCalculator.requiredSourceDurationMs(
+                                desiredOutputMs = newDesiredOutput,
+                                speedProfile = cur.speedProfile
+                            ).coerceIn(300L, cur.sourceDurationMs)
+
+                            var adjustedEnd = (cur.trimStartMs + newSourceLen).coerceAtMost(cur.sourceDurationMs)
+                            var adjustedStart = cur.trimStartMs
+                            if (adjustedEnd - adjustedStart < newSourceLen) {
+                                adjustedStart = (adjustedEnd - newSourceLen).coerceAtLeast(0L)
+                            }
+                            adjustedEnd = adjustedEnd.coerceAtLeast(adjustedStart + 300L)
+                            val updatedOutput = SpeedCurveCalculator.calculateOutputDurationMs(
+                                adjustedEnd - adjustedStart,
+                                cur.speedProfile
+                            )
+                            drafts[i] = cur.copy(
+                                trimStartMs = adjustedStart,
+                                trimEndMs = adjustedEnd,
+                                outputDurationMs = updatedOutput
+                            )
+                            beatSyncApplied = true
+                        }
+                    }
+                }
+                beatCursorMs += drafts[i].outputDurationMs
+            }
+        }
+
+        // Phase 3 : qualification des transitions inter-plans & réserve de chevauchement
+        val seamTransitions = ArrayList<QualifiedTransition>(drafts.size)
+        val minBodyReserveMs = 500L
+        var prevOverlapMs = 0L
+
+        for (i in 0 until drafts.lastIndex) {
+            val outDraft = drafts[i]
+            val inDraft = drafts[i + 1]
+            val availableOutReserve = (outDraft.outputDurationMs - minBodyReserveMs - prevOverlapMs).coerceAtLeast(0L)
+            val availableInReserve = (inDraft.outputDurationMs - minBodyReserveMs).coerceAtLeast(0L)
+            val maxAllowedOverlap = minOf(
+                availableOutReserve,
+                availableInReserve,
+                minOf(outDraft.outputDurationMs, inDraft.outputDurationMs) / 3L
+            ).coerceAtLeast(0L)
+
+            val outVisual = boundaryProfilesByShotId[outDraft.shot.id]?.second
+            val inVisual = boundaryProfilesByShotId[inDraft.shot.id]?.first
+            val qualified = TransitionQualifier.qualifyTransition(
+                requestedType = outDraft.shot.templateShot.transitionOut,
+                renderProfile = effectiveRenderProfile,
+                outgoingMovement = outDraft.shot.templateShot.cameraMovement,
+                incomingMovement = inDraft.shot.templateShot.cameraMovement,
+                outgoingVisual = outVisual,
+                incomingVisual = inVisual,
+                maxAllowedOverlapMs = maxAllowedOverlap
+            )
+            seamTransitions += qualified
+            prevOverlapMs = qualified.overlapMs
+        }
+        // Dernière sortie (transition finale vers le noir / fin du film)
+        seamTransitions += QualifiedTransition(
+            effectiveType = drafts.last().shot.templateShot.transitionOut,
+            overlapMs = 0L
+        )
+
+        // Phase 4 : assemblage final avec timelineStartMs/timelineEndMs chevauchés & audio sync
+        var cursorMs = 0L
+        val builtClips = drafts.mapIndexed { idx, draft ->
+            val pShot = draft.shot
+            val take = checkNotNull(pShot.selectedTake)
+            val isFirst = idx == 0
+            val isLast = idx == drafts.lastIndex
+
+            val inSeam = if (isFirst) null else seamTransitions[idx - 1]
+            val outSeam = seamTransitions[idx]
+            val overlapIn = inSeam?.overlapMs ?: 0L
+            val overlapOut = if (isLast) 0L else outSeam.overlapMs
+
+            if (overlapIn > 0L) {
+                cursorMs = (cursorMs - overlapIn).coerceAtLeast(0L)
+            }
             val startOnTimeline = cursorMs
-            val endOnTimeline = cursorMs + outputLen
+            val endOnTimeline = cursorMs + draft.outputDurationMs
             cursorMs = endOnTimeline
 
-            val isFirst = idx == 0
-            val isLast = idx == capturedShots.lastIndex
-            val transitionIn = if (isFirst) TransitionType.CUT else prevTransitionOut
-            val transitionOut = pShot.templateShot.transitionOut
-            prevTransitionOut = transitionOut
+            val transitionIn = inSeam?.effectiveType ?: TransitionType.CUT
+            val transitionOut = outSeam.effectiveType
 
             val fadeIn = when {
-                isFirst -> 450L.coerceAtMost(outputLen / 3L)
-                transitionIn == TransitionType.CROSS_DISSOLVE ||
-                    transitionIn == TransitionType.FADE_BLACK -> 220L.coerceAtMost(outputLen / 4L)
-                transitionIn == TransitionType.WHIP_PAN -> 140L.coerceAtMost(outputLen / 5L)
+                isFirst -> 450L.coerceAtMost(draft.outputDurationMs / 3L)
+                overlapIn > 0L -> 0L // Fondu vidéo géré par le pont GL bi-texture sans coupure noire
+                transitionIn == TransitionType.FADE_BLACK -> 220L.coerceAtMost(draft.outputDurationMs / 4L)
                 else -> 0L
             }
             val fadeOut = when {
-                isLast -> 650L.coerceAtMost(outputLen / 2L)
-                transitionOut == TransitionType.FADE_BLACK -> 280L.coerceAtMost(outputLen / 4L)
-                transitionOut == TransitionType.CROSS_DISSOLVE -> 220L.coerceAtMost(outputLen / 4L)
+                isLast -> 650L.coerceAtMost(draft.outputDurationMs / 2L)
+                overlapOut > 0L -> 0L // Fondu vidéo géré par le pont GL bi-texture sans coupure noire
+                transitionOut == TransitionType.FADE_BLACK -> 280L.coerceAtMost(draft.outputDurationMs / 4L)
                 else -> 0L
+            }
+
+            val audioFadeIn = when {
+                overlapIn > 0L -> overlapIn
+                isFirst -> 320L.coerceAtMost(draft.outputDurationMs / 3L)
+                else -> fadeIn
+            }
+            val audioFadeOut = when {
+                overlapOut > 0L -> overlapOut
+                isLast -> fadeOut
+                else -> fadeOut
             }
 
             TimelineClip(
@@ -124,27 +283,35 @@ class TimelineGenerator @Inject constructor() {
                 takeId = take.id,
                 takeNumber = take.takeNumber,
                 localVideoPath = take.localUri,
-                sourceDurationMs = sourceDur,
-                trimStartMs = rawStart,
-                trimEndMs = rawEnd,
+                sourceDurationMs = draft.sourceDurationMs,
+                trimStartMs = draft.trimStartMs,
+                trimEndMs = draft.trimEndMs,
                 timelineStartMs = startOnTimeline,
                 timelineEndMs = endOnTimeline,
-                isManualTrim = hasValidManual,
-                speedProfile = effectiveSpeedProfile,
+                isManualTrim = draft.isManualTrim,
+                speedProfile = draft.speedProfile,
                 allowSlowMotion = pShot.templateShot.allowSlowMotion,
                 transitionIn = transitionIn,
                 transitionOut = transitionOut,
                 fadeInDurationMs = fadeIn,
-                fadeOutDurationMs = fadeOut
+                fadeOutDurationMs = fadeOut,
+                requestedTransitionOut = pShot.templateShot.transitionOut,
+                overlapInMs = overlapIn,
+                overlapOutMs = overlapOut,
+                whipPanAxisX = outSeam.whipPanAxis.dirX,
+                whipPanAxisY = outSeam.whipPanAxis.dirY,
+                audioFadeInMs = audioFadeIn,
+                audioFadeOutMs = audioFadeOut
             )
         }
 
-        val titleCard = if (showOpeningTitle && cursorMs >= 1500L) {
+        val totalDurationMs = builtClips.lastOrNull()?.timelineEndMs ?: 0L
+        val titleCard = if (showOpeningTitle && totalDurationMs >= 1500L) {
             TimelineTitleOverlay(
                 title = project.title.uppercase(),
                 subtitle = "${project.template.category.labelFr} · ${effectiveRenderProfile.labelFr}",
                 startMs = 150L,
-                endMs = 2350L.coerceAtMost(cursorMs - 100L)
+                endMs = 2350L.coerceAtMost(totalDurationMs - 100L)
             )
         } else {
             null
@@ -164,7 +331,10 @@ class TimelineGenerator @Inject constructor() {
             musicTitle = spec.musicTitle,
             clips = builtClips,
             openingTitle = titleCard,
-            totalDurationMs = cursorMs
+            totalDurationMs = totalDurationMs,
+            musicBpm = beatGrid?.bpm ?: 0,
+            beatGridMs = beatGrid?.beatTimestampsMs ?: emptyList(),
+            beatSyncApplied = beatSyncApplied
         )
     }
 

@@ -28,7 +28,9 @@ dependencies {
     api(libs.androidx.media3.common)
     api(libs.androidx.media3.effect)
     implementation(libs.androidx.media3.transformer)
+    implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.google.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

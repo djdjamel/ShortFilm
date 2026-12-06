@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":domain"))
+    implementation(project(":engine:timeline"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.mlkit.objectdetection)
     implementation(libs.mlkit.facedetection)
@@ -34,4 +35,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.google.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

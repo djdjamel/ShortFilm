@@ -15,7 +15,9 @@ import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.repository.EntitlementManager
 import com.shortfilm.domain.repository.ProjectRepository
+import com.shortfilm.domain.repository.TemplateRepository
 import com.shortfilm.engine.analyzer.SourceAnalyzer
+import com.shortfilm.engine.timeline.BeatGridGenerator
 import com.shortfilm.engine.timeline.FilmTimeline
 import com.shortfilm.engine.timeline.TimelineGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +53,7 @@ data class FilmEditorUiState(
 class FilmEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val projectRepository: ProjectRepository,
+    templateRepository: TemplateRepository,
     private val sourceAnalyzer: SourceAnalyzer,
     private val timelineGenerator: TimelineGenerator,
     private val capabilityManager: DeviceCapabilityManager,
@@ -65,13 +68,25 @@ class FilmEditorViewModel @Inject constructor(
     private val isAnalyzingFlow = MutableStateFlow(true)
     private val lockedFeaturePromptFlow = MutableStateFlow<PremiumFeature?>(null)
 
+    private val capabilitiesAnalyzingAndTracksFlow = combine(
+        capabilitiesFlow,
+        isAnalyzingFlow,
+        templateRepository.observeMusicTracks()
+    ) { c, a, tracks -> Triple(c, a, tracks) }
+    private val entitlementAndPromptFlow = combine(
+        entitlementManager.entitlementState,
+        lockedFeaturePromptFlow
+    ) { ent, prompt -> ent to prompt }
+
     val uiState: StateFlow<FilmEditorUiState> = combine(
         projectRepository.observeProjectById(projectId),
         controlsFlow,
         analyzedWindowsFlow,
-        combine(capabilitiesFlow, isAnalyzingFlow) { c, a -> c to a },
-        combine(entitlementManager.entitlementState, lockedFeaturePromptFlow) { ent, prompt -> ent to prompt }
-    ) { project, controls, autoWindows, (caps, analyzing), (ent, prompt) ->
+        capabilitiesAnalyzingAndTracksFlow,
+        entitlementAndPromptFlow
+    ) { project, controls, autoWindows, capsTracks, entPrompt ->
+        val (caps, analyzing, musicTracks) = capsTracks
+        val (ent, prompt) = entPrompt
         if (project == null) {
             return@combine FilmEditorUiState(
                 isAnalyzing = false,
@@ -90,6 +105,16 @@ class FilmEditorViewModel @Inject constructor(
             controls.selectedResolution
         }
         val effectiveMultiVersion = controls.multiVersionExport && ent.canExportMultiVersion()
+        val activeSpec = project.activeProfileSpec
+        val activeTrack = musicTracks.firstOrNull { it.id == activeSpec.musicTrackId }
+        val previewBeatGrid = activeTrack
+            ?.takeIf { BeatGridGenerator.isValidBpm(it.bpm) }
+            ?.let {
+                BeatGridGenerator.generateFromBpm(
+                    bpm = it.bpm,
+                    totalDurationMs = maxOf(activeSpec.targetDurationSec * 1_000L, 45_000L)
+                )
+            }
         val timeline = timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
@@ -97,7 +122,8 @@ class FilmEditorViewModel @Inject constructor(
             speedOverridesByShotId = controls.speedOverridesByShotId,
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
-            shortEdgePx = effectiveRes.shortEdgePx
+            shortEdgePx = effectiveRes.shortEdgePx,
+            beatGrid = previewBeatGrid
         )
         val safeClipIdx = controls.selectedClipIndex
             .coerceIn(0, (timeline.clips.size - 1).coerceAtLeast(0))

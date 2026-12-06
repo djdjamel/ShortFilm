@@ -55,23 +55,20 @@ object CinemaEffectsFactory {
             return emptyList<AudioProcessor>() to emptyList()
         }
 
-        val segments = SpeedCurveCalculator.buildSegments(sourceClipDurationMs, speedProfile)
         val provider = object : SpeedProvider {
             override fun getSpeed(timeUs: Long): Float {
                 val timeMs = (timeUs / 1000L).coerceAtLeast(0L)
-                val seg = segments.firstOrNull { timeMs < it.sourceEndMs } ?: segments.last()
-                return seg.speed
+                return SpeedCurveCalculator.speedAtSourceTimeMs(sourceClipDurationMs, speedProfile, timeMs)
             }
 
             override fun getNextSpeedChangeTimeUs(timeUs: Long): Long {
                 val timeMs = (timeUs / 1000L).coerceAtLeast(0L)
-                for (i in 0 until segments.lastIndex) {
-                    val boundaryUs = segments[i].sourceEndMs * 1000L
-                    if (boundaryUs > timeUs) {
-                        return boundaryUs
-                    }
-                }
-                return C.TIME_UNSET
+                val nextMs = SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(
+                    sourceClipDurationMs,
+                    speedProfile,
+                    timeMs
+                ) ?: return C.TIME_UNSET
+                return nextMs * 1000L
             }
         }
 
@@ -147,16 +144,19 @@ object CinemaEffectsFactory {
     }
 
     /**
-     * Effet géométrique dynamique de transition (Whip Pan latéral ou Match Cut punch-in).
-     * Retourne null si aucune transformation géométrique n'est requise sur le clip.
+     * Effet géométrique directionnel pour Whip Pan non ponté.
+     * MATCH_CUT repose désormais exclusivement sur la qualification cadrage/luminance réelle
+     * sans faux zoom générique.
      */
     fun createDynamicTransitionGeometryEffect(
         outputDurationMs: Long,
         transitionIn: TransitionType,
-        transitionOut: TransitionType
+        transitionOut: TransitionType,
+        whipPanAxisX: Float = -1f,
+        whipPanAxisY: Float = 0f
     ): Effect? {
-        val hasIn = transitionIn == TransitionType.WHIP_PAN || transitionIn == TransitionType.MATCH_CUT
-        val hasOut = transitionOut == TransitionType.WHIP_PAN || transitionOut == TransitionType.MATCH_CUT
+        val hasIn = transitionIn == TransitionType.WHIP_PAN
+        val hasOut = transitionOut == TransitionType.WHIP_PAN
         if (!hasIn && !hasOut) return null
 
         val clipDurUs = (outputDurationMs * 1000L).coerceAtLeast(1_000L)
@@ -175,33 +175,15 @@ object CinemaEffectsFactory {
             if (hasIn && localUs < inWindowUs) {
                 val t = 1f - (localUs.toFloat() / inWindowUs.toFloat()).coerceIn(0f, 1f)
                 val eased = t * t
-                when (transitionIn) {
-                    TransitionType.WHIP_PAN -> {
-                        val scale = 1f + 0.14f * eased
-                        matrix.setScale(scale, scale)
-                        matrix.postTranslate(0.18f * eased, 0f)
-                    }
-                    TransitionType.MATCH_CUT -> {
-                        val scale = 1f + 0.06f * eased
-                        matrix.setScale(scale, scale)
-                    }
-                    else -> Unit
-                }
+                val scale = 1f + 0.14f * eased
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(-whipPanAxisX * 0.18f * eased, -whipPanAxisY * 0.18f * eased)
             } else if (hasOut && localUs > clipDurUs - outWindowUs) {
                 val t = ((localUs - (clipDurUs - outWindowUs)).toFloat() / outWindowUs.toFloat()).coerceIn(0f, 1f)
                 val eased = t * t
-                when (transitionOut) {
-                    TransitionType.WHIP_PAN -> {
-                        val scale = 1f + 0.16f * eased
-                        matrix.setScale(scale, scale)
-                        matrix.postTranslate(-0.22f * eased, 0f)
-                    }
-                    TransitionType.MATCH_CUT -> {
-                        val scale = 1f + 0.07f * eased
-                        matrix.setScale(scale, scale)
-                    }
-                    else -> Unit
-                }
+                val scale = 1f + 0.16f * eased
+                matrix.setScale(scale, scale)
+                matrix.postTranslate(whipPanAxisX * 0.22f * eased, whipPanAxisY * 0.22f * eased)
             }
             matrix
         }

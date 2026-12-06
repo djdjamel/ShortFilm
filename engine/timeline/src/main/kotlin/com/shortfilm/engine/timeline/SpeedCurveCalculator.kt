@@ -43,12 +43,47 @@ object SpeedCurveCalculator {
         sourceClipDurationMs: Long,
         speedProfile: SpeedProfile
     ): Long {
+        return integrateOutputDurationMs(sourceClipDurationMs, speedProfile)
+            .roundToLong()
+            .coerceAtLeast(300L)
+    }
+
+    fun integrateOutputDurationMs(
+        sourceClipDurationMs: Long,
+        speedProfile: SpeedProfile
+    ): Double {
         val segments = buildSegments(sourceClipDurationMs, speedProfile)
-        val total = segments.sumOf { seg ->
+        return segments.sumOf { seg ->
             val segLen = (seg.sourceEndMs - seg.sourceStartMs).coerceAtLeast(0L)
-            (segLen / seg.speed.toDouble())
+            segLen / seg.speed.toDouble()
         }
-        return total.roundToLong().coerceAtLeast(300L)
+    }
+
+    fun speedAtSourceTimeMs(
+        sourceClipDurationMs: Long,
+        speedProfile: SpeedProfile,
+        timeMs: Long
+    ): Float {
+        val segments = buildSegments(sourceClipDurationMs, speedProfile)
+        val clampedMs = timeMs.coerceAtLeast(0L)
+        val seg = segments.firstOrNull { clampedMs < it.sourceEndMs } ?: segments.last()
+        return seg.speed
+    }
+
+    fun nextSpeedChangeSourceTimeMs(
+        sourceClipDurationMs: Long,
+        speedProfile: SpeedProfile,
+        timeMs: Long
+    ): Long? {
+        val segments = buildSegments(sourceClipDurationMs, speedProfile)
+        val clampedMs = timeMs.coerceAtLeast(0L)
+        for (i in 0 until segments.lastIndex) {
+            val boundaryMs = segments[i].sourceEndMs
+            if (boundaryMs > clampedMs) {
+                return boundaryMs
+            }
+        }
+        return null
     }
 
     /**

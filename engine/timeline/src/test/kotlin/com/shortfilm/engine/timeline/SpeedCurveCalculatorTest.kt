@@ -24,4 +24,20 @@ class SpeedCurveCalculatorTest {
         // 600/1.5 (=400) + 1200/0.5 (=2400) + 600/1.5 (=400) = 3200 ms
         assertThat(out).isEqualTo(3_200L)
     }
+
+    @Test
+    fun `speedAtSourceTimeMs and nextSpeedChangeSourceTimeMs advance monotonically without overlap`() {
+        val dur = 2_400L
+        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 0L)).isEqualTo(1.5f)
+        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 0L)).isEqualTo(600L)
+
+        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 600L)).isEqualTo(0.5f)
+        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 600L)).isEqualTo(1_800L)
+
+        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 1_800L)).isEqualTo(1.5f)
+        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 1_800L)).isNull()
+
+        assertThat(SpeedCurveCalculator.integrateOutputDurationMs(dur, SpeedProfile.SLOW_MO))
+            .isWithin(0.01).of(4_800.0)
+    }
 }

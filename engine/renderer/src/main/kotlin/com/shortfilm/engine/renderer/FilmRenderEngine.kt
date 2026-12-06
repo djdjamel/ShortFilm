@@ -16,10 +16,20 @@ import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.RenderJob
 import com.shortfilm.domain.model.RenderJobStatus
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.RenderJobRepository
+import com.shortfilm.domain.repository.TemplateRepository
+import com.shortfilm.engine.analyzer.AudioBeatDetector
+import com.shortfilm.engine.analyzer.ShotBoundaryExtractor
 import com.shortfilm.engine.analyzer.SourceAnalyzer
+import com.shortfilm.engine.effects.TransitionRenderer
+import com.shortfilm.engine.effects.TransitionRequest
+import com.shortfilm.engine.effects.TransitionResult
+import com.shortfilm.engine.timeline.BeatGrid
+import com.shortfilm.engine.timeline.BeatGridGenerator
 import com.shortfilm.engine.timeline.FilmTimeline
+import com.shortfilm.engine.timeline.ShotBoundaryVisualProfile
 import com.shortfilm.engine.timeline.TimelineGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -32,6 +42,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -49,11 +60,15 @@ import kotlin.coroutines.resumeWithException
 class FilmRenderEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val projectRepository: ProjectRepository,
+    private val templateRepository: TemplateRepository,
     private val renderJobRepository: RenderJobRepository,
     private val thermalMonitor: ThermalMonitor,
     private val storageSpaceProvider: StorageSpaceProvider,
     private val mediaContainerValidator: MediaContainerValidator,
     private val sourceAnalyzer: SourceAnalyzer,
+    private val audioBeatDetector: AudioBeatDetector,
+    private val shotBoundaryExtractor: ShotBoundaryExtractor,
+    private val transitionRenderer: TransitionRenderer,
     private val timelineGenerator: TimelineGenerator,
     @Dispatcher(SfDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
     @Dispatcher(SfDispatchers.Main) private val mainDispatcher: CoroutineDispatcher
@@ -109,6 +124,51 @@ class FilmRenderEngine @Inject constructor(
             autoWindows[take.id] = window.startMs to window.endMs
         }
 
+        val musicTracks = runCatching { templateRepository.observeMusicTracks().firstOrNull().orEmpty() }
+            .getOrDefault(emptyList())
+        val musicTrack = musicTracks.firstOrNull { it.id == spec.musicTrackId }
+        val musicFile = Media3CompositionFactory.materializeMusicAsset(context, spec.musicAssetPath)
+        val gridHorizonMs = maxOf(spec.targetDurationSec * 1_000L, 45_000L)
+        val beatGrid: BeatGrid? = when {
+            musicTrack != null && BeatGridGenerator.isValidBpm(musicTrack.bpm) -> {
+                val firstOnset = musicFile?.let {
+                    audioBeatDetector.detectBeatsForAudioFile(it).firstOnsetMs
+                } ?: 0L
+                BeatGridGenerator.generateFromBpm(
+                    bpm = musicTrack.bpm,
+                    totalDurationMs = gridHorizonMs,
+                    firstOnsetMs = firstOnset
+                )
+            }
+            musicFile != null -> {
+                val detected = audioBeatDetector.detectBeatsForAudioFile(musicFile)
+                BeatGridGenerator.generateFromOnsets(detected.strongBeatTimestampsMs, gridHorizonMs)
+            }
+            else -> null
+        }
+
+        val capturedShots = project.shots
+            .sortedBy { it.templateShot.orderIndex }
+            .filter { it.selectedTake != null }
+        val boundaryProfiles = mutableMapOf<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>>()
+        for (i in 0 until capturedShots.lastIndex) {
+            if (capturedShots[i].templateShot.transitionOut == TransitionType.MATCH_CUT) {
+                listOf(capturedShots[i], capturedShots[i + 1]).forEach { shot ->
+                    if (!boundaryProfiles.containsKey(shot.id)) {
+                        val take = shot.selectedTake ?: return@forEach
+                        val win = autoWindows[take.id]
+                        val trimStart = shot.customTrimStartMs ?: win?.first ?: 0L
+                        val trimEnd = shot.customTrimEndMs ?: win?.second ?: take.durationMs
+                        shotBoundaryExtractor.extractBoundaryProfiles(
+                            videoFilePath = take.localUri,
+                            trimStartMs = trimStart,
+                            trimEndMs = trimEnd
+                        )?.let { boundaryProfiles[shot.id] = it }
+                    }
+                }
+            }
+        }
+
         return timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
@@ -122,7 +182,9 @@ class FilmRenderEngine @Inject constructor(
             aspectRatioOverride = aspectRatioOverride,
             keepOriginalAudio = options.keepOriginalAudio,
             showOpeningTitle = options.showOpeningTitle,
-            shortEdgePx = shortEdgeOverridePx ?: options.shortEdgePx
+            shortEdgePx = shortEdgeOverridePx ?: options.shortEdgePx,
+            beatGrid = beatGrid,
+            boundaryProfilesByShotId = boundaryProfiles
         )
     }
 
@@ -289,90 +351,135 @@ class FilmRenderEngine @Inject constructor(
                         renderJobRepository.updateTempFilePath(jobId, tempFile.absolutePath)
                     }
 
-                    val composition = withContext(ioDispatcher) {
-                        Media3CompositionFactory.buildComposition(context, timeline)
-                    }
+                    val transitionsDir = File(exportsDir, "transitions_${jobId}_$passIdx").apply { mkdirs() }
+                    val preRenderedTransitions = mutableMapOf<Int, File>()
+                    try {
+                        for (clipIdx in 0 until timeline.clips.lastIndex) {
+                            val outClip = timeline.clips[clipIdx]
+                            if (outClip.overlapOutMs <= 0L) continue
+                            if (outClip.transitionOut != TransitionType.CROSS_DISSOLVE &&
+                                outClip.transitionOut != TransitionType.WHIP_PAN
+                            ) continue
+                            val inClip = timeline.clips[clipIdx + 1]
+                            val outRatio = outClip.clipDurationMs.toDouble() / outClip.outputDurationMs.coerceAtLeast(1L)
+                            val inRatio = inClip.clipDurationMs.toDouble() / inClip.outputDurationMs.coerceAtLeast(1L)
+                            val srcOverlapOut = (outClip.overlapOutMs * outRatio).toLong().coerceAtLeast(50L)
+                            val srcOverlapIn = (outClip.overlapOutMs * inRatio).toLong().coerceAtLeast(50L)
+                            val bridgeOutFile = File(transitionsDir, "bridge_${clipIdx}.mp4")
 
-                    thermalWatcherJob?.cancel()
-                    thermalWatcherJob = engineScope.launch {
-                        thermalMonitor.observeThermalLevels().collect { level ->
-                            when (ThermalRenderPolicy.decideDuringActivePass(level)) {
-                                InPassThermalAction.CONTINUE -> Unit
-                                InPassThermalAction.WARN_ONLY -> {
-                                    isThermalElevated = true
-                                }
-                                InPassThermalAction.ABORT_CRITICAL -> {
-                                    interruptActiveRender(ThermalRenderPolicy.IN_PASS_CRITICAL_MESSAGE)
+                            val res = transitionRenderer.renderTransition(
+                                TransitionRequest(
+                                    transitionType = outClip.transitionOut,
+                                    outgoingVideoPath = outClip.localVideoPath,
+                                    outgoingStartMs = (outClip.trimEndMs - srcOverlapOut).coerceAtLeast(outClip.trimStartMs),
+                                    outgoingEndMs = outClip.trimEndMs,
+                                    incomingVideoPath = inClip.localVideoPath,
+                                    incomingStartMs = inClip.trimStartMs,
+                                    incomingEndMs = (inClip.trimStartMs + srcOverlapIn).coerceAtMost(inClip.trimEndMs),
+                                    overlapDurationMs = outClip.overlapOutMs,
+                                    outputWidth = timeline.outputWidth,
+                                    outputHeight = timeline.outputHeight,
+                                    outputFile = bridgeOutFile,
+                                    whipPanDirectionX = outClip.whipPanAxisX,
+                                    whipPanDirectionY = outClip.whipPanAxisY
+                                )
+                            )
+                            if (res is TransitionResult.Rendered) {
+                                preRenderedTransitions[clipIdx] = res.outputFile
+                            }
+                        }
+
+                        val composition = withContext(ioDispatcher) {
+                            Media3CompositionFactory.buildComposition(
+                                context = context,
+                                timeline = timeline,
+                                preRenderedTransitions = preRenderedTransitions
+                            )
+                        }
+
+                        thermalWatcherJob?.cancel()
+                        thermalWatcherJob = engineScope.launch {
+                            thermalMonitor.observeThermalLevels().collect { level ->
+                                when (ThermalRenderPolicy.decideDuringActivePass(level)) {
+                                    InPassThermalAction.CONTINUE -> Unit
+                                    InPassThermalAction.WARN_ONLY -> {
+                                        isThermalElevated = true
+                                    }
+                                    InPassThermalAction.ABORT_CRITICAL -> {
+                                        interruptActiveRender(ThermalRenderPolicy.IN_PASS_CRITICAL_MESSAGE)
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    val exportResult = runTransformerPass(
-                        projectId = projectId,
-                        composition = composition,
-                        timeline = timeline,
-                        outputPath = tempFile.absolutePath,
-                        versionIndex = passIdx + 1,
-                        totalVersions = passes.size,
-                        versionLabel = pass.versionLabel,
-                        onProgressPct = { passPct ->
-                            val overallPct = (((passIdx * 100) + passPct) / passes.size).coerceIn(1, 99)
-                            if (overallPct >= lastPersistedProgress + 5 || (passIdx == passes.lastIndex && overallPct == 99)) {
-                                lastPersistedProgress = overallPct
-                                engineScope.launch {
-                                    runCatching { renderJobRepository.updateProgress(jobId, overallPct) }
+                        val exportResult = runTransformerPass(
+                            projectId = projectId,
+                            composition = composition,
+                            timeline = timeline,
+                            outputPath = tempFile.absolutePath,
+                            versionIndex = passIdx + 1,
+                            totalVersions = passes.size,
+                            versionLabel = pass.versionLabel,
+                            onProgressPct = { passPct ->
+                                val overallPct = (((passIdx * 100) + passPct) / passes.size).coerceIn(1, 99)
+                                if (overallPct >= lastPersistedProgress + 5 || (passIdx == passes.lastIndex && overallPct == 99)) {
+                                    lastPersistedProgress = overallPct
+                                    engineScope.launch {
+                                        runCatching { renderJobRepository.updateProgress(jobId, overallPct) }
+                                    }
                                 }
                             }
-                        }
-                    )
-
-                    thermalWatcherJob.cancel()
-                    thermalWatcherJob = null
-
-                    val containerValidation = withContext(ioDispatcher) {
-                        mediaContainerValidator.validateMp4(tempFile)
-                    }
-                    if (containerValidation is ContainerValidationResult.Invalid) {
-                        runCatching { tempFile.delete() }
-                        currentTempOutputFile = null
-                        throw IOException(containerValidation.reason)
-                    }
-
-                    withContext(ioDispatcher) {
-                        if (!tempFile.renameTo(finalFile)) {
-                            tempFile.copyTo(finalFile, overwrite = true)
-                            tempFile.delete()
-                        }
-                    }
-                    currentTempOutputFile = null
-                    renderJobRepository.updateTempFilePath(jobId, null)
-
-                    _renderState.value = ActiveRenderState.PublishingToGallery(
-                        projectId = projectId,
-                        versionIndex = passIdx + 1,
-                        totalVersions = passes.size,
-                        versionLabel = pass.versionLabel
-                    )
-
-                    val galleryUri = withContext(ioDispatcher) {
-                        GalleryMediaExporter.exportMp4ToGallery(
-                            context = context,
-                            sourceFile = finalFile,
-                            displayTitle = "${project.title}_${pass.fileSuffix}"
                         )
-                    }
 
-                    artifacts += ExportedFilmArtifact(
-                        versionLabel = pass.versionLabel,
-                        renderProfile = timeline.renderProfile,
-                        aspectRatio = timeline.aspectRatio,
-                        localMp4Path = finalFile.absolutePath,
-                        galleryContentUri = galleryUri?.toString(),
-                        durationMs = exportResult.durationMs.takeIf { it > 0 } ?: timeline.totalDurationMs,
-                        fileSizeBytes = finalFile.length(),
-                        resolutionLabel = "${timeline.outputWidth}x${timeline.outputHeight}"
-                    )
+                        thermalWatcherJob.cancel()
+                        thermalWatcherJob = null
+
+                        val containerValidation = withContext(ioDispatcher) {
+                            mediaContainerValidator.validateMp4(tempFile)
+                        }
+                        if (containerValidation is ContainerValidationResult.Invalid) {
+                            runCatching { tempFile.delete() }
+                            currentTempOutputFile = null
+                            throw IOException(containerValidation.reason)
+                        }
+
+                        withContext(ioDispatcher) {
+                            if (!tempFile.renameTo(finalFile)) {
+                                tempFile.copyTo(finalFile, overwrite = true)
+                                tempFile.delete()
+                            }
+                        }
+                        currentTempOutputFile = null
+                        renderJobRepository.updateTempFilePath(jobId, null)
+
+                        _renderState.value = ActiveRenderState.PublishingToGallery(
+                            projectId = projectId,
+                            versionIndex = passIdx + 1,
+                            totalVersions = passes.size,
+                            versionLabel = pass.versionLabel
+                        )
+
+                        val galleryUri = withContext(ioDispatcher) {
+                            GalleryMediaExporter.exportMp4ToGallery(
+                                context = context,
+                                sourceFile = finalFile,
+                                displayTitle = "${project.title}_${pass.fileSuffix}"
+                            )
+                        }
+
+                        artifacts += ExportedFilmArtifact(
+                            versionLabel = pass.versionLabel,
+                            renderProfile = timeline.renderProfile,
+                            aspectRatio = timeline.aspectRatio,
+                            localMp4Path = finalFile.absolutePath,
+                            galleryContentUri = galleryUri?.toString(),
+                            durationMs = exportResult.durationMs.takeIf { it > 0 } ?: timeline.totalDurationMs,
+                            fileSizeBytes = finalFile.length(),
+                            resolutionLabel = "${timeline.outputWidth}x${timeline.outputHeight}"
+                        )
+                    } finally {
+                        runCatching { transitionsDir.deleteRecursively() }
+                    }
                 }
 
                 projectRepository.markProjectExported(projectId)

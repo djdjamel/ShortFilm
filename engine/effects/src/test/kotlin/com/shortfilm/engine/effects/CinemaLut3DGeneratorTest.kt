@@ -40,4 +40,23 @@ class CinemaLut3DGeneratorTest {
         assertThat(black.first).isGreaterThan(0.02f)
         assertThat(black.second).isGreaterThan(0.02f)
     }
+
+    @Test
+    fun `all 6 LUTs preserve highlight roll-off monotonicity and warm skin tones without clipping`() {
+        ColorGradingProfile.entries.forEach { profile ->
+            val midGray = CinemaLut3DGenerator.transformSample(profile, 0.50f, 0.50f, 0.50f)
+            val highKnee = CinemaLut3DGenerator.transformSample(profile, 0.90f, 0.90f, 0.90f)
+            val peakWhite = CinemaLut3DGenerator.transformSample(profile, 1.0f, 1.0f, 1.0f)
+
+            assertThat(highKnee.first).isGreaterThan(midGray.first)
+            assertThat(peakWhite.first).isAtMost(1.0f)
+            assertThat(peakWhite.second).isAtMost(1.0f)
+            assertThat(peakWhite.third).isAtMost(1.0f)
+
+            // Warm skin-tone sample must retain red > green > blue warmth across every LUT
+            val skin = CinemaLut3DGenerator.transformSample(profile, 0.72f, 0.52f, 0.40f)
+            assertThat(skin.first).isGreaterThan(skin.second)
+            assertThat(skin.second).isGreaterThan(skin.third)
+        }
+    }
 }

@@ -25,7 +25,14 @@ data class TimelineClip(
     val transitionIn: TransitionType = TransitionType.CUT,
     val transitionOut: TransitionType = TransitionType.CUT,
     val fadeInDurationMs: Long = 0L,
-    val fadeOutDurationMs: Long = 0L
+    val fadeOutDurationMs: Long = 0L,
+    val requestedTransitionOut: TransitionType = transitionOut,
+    val overlapInMs: Long = 0L,
+    val overlapOutMs: Long = 0L,
+    val whipPanAxisX: Float = 0f,
+    val whipPanAxisY: Float = 0f,
+    val audioFadeInMs: Long = fadeInDurationMs,
+    val audioFadeOutMs: Long = fadeOutDurationMs
 ) {
     /** Durée du segment source sélectionné (avant application du speed profile). */
     val clipDurationMs: Long
@@ -57,5 +64,8 @@ data class FilmTimeline(
     val musicTitle: String,
     val clips: List<TimelineClip>,
     val openingTitle: TimelineTitleOverlay?,
-    val totalDurationMs: Long
+    val totalDurationMs: Long,
+    val musicBpm: Int = 0,
+    val beatGridMs: List<Long> = emptyList(),
+    val beatSyncApplied: Boolean = false
 )

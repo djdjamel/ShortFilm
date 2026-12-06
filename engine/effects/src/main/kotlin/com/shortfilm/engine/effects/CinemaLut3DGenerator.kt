@@ -47,8 +47,9 @@ object CinemaLut3DGenerator {
         val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
         val shadowWeight = (1f - luma).pow(1.6f)
         val highlightWeight = luma.pow(1.6f)
+        val skinProtect = computeSkinToneProtection(r, g, b, luma)
 
-        return when (profile) {
+        val graded = when (profile) {
             ColorGradingProfile.WARM_CINEMA -> {
                 val cr = sCurve(r, 1.12f)
                 val cg = sCurve(g, 1.08f)
@@ -63,11 +64,12 @@ object CinemaLut3DGenerator {
                 val cr = sCurve(r, 1.18f)
                 val cg = sCurve(g, 1.12f)
                 val cb = sCurve(b, 1.10f)
-                // Ombres sarcelle (Teal) + hautes lumières / chairs orangées (Orange)
-                val rr = cr - 0.06f * shadowWeight + 0.08f * highlightWeight
-                val gg = cg + 0.02f * shadowWeight + 0.015f * highlightWeight
-                val bb = cb + 0.09f * shadowWeight - 0.07f * highlightWeight
-                adjustSaturation(rr, gg, bb, 1.14f)
+                // Ombres sarcelle (Teal) + hautes lumières orangées, avec protection des tons chair
+                val tealMix = 1f - skinProtect * 0.65f
+                val rr = cr - 0.06f * shadowWeight * tealMix + 0.08f * highlightWeight * tealMix
+                val gg = cg + 0.02f * shadowWeight * tealMix + 0.015f * highlightWeight
+                val bb = cb + 0.09f * shadowWeight * tealMix - 0.07f * highlightWeight * tealMix
+                adjustSaturation(rr, gg, bb, 1.14f - skinProtect * 0.08f)
             }
             ColorGradingProfile.VINTAGE_FILM -> {
                 // Lift des noirs (noirs délavés argentiques) + chaleur sépia douce
@@ -96,11 +98,12 @@ object CinemaLut3DGenerator {
                 val cr = sCurve(r * 0.92f, 1.24f)
                 val cg = sCurve(g * 0.93f, 1.24f)
                 val cb = sCurve(b * 0.96f, 1.22f)
-                // Contraste élevé, ombres froides ardoise
-                val rr = cr - 0.025f * shadowWeight
-                val gg = cg - 0.010f * shadowWeight
-                val bb = cb + 0.035f * shadowWeight
-                adjustSaturation(rr, gg, bb, 0.82f)
+                // Contraste élevé, ombres froides ardoise, préservation des chairs
+                val coldMix = 1f - skinProtect * 0.6f
+                val rr = cr - 0.025f * shadowWeight * coldMix
+                val gg = cg - 0.010f * shadowWeight * coldMix
+                val bb = cb + 0.035f * shadowWeight * coldMix
+                adjustSaturation(rr, gg, bb, 0.82f + skinProtect * 0.12f)
             }
             ColorGradingProfile.CLEAN_COMMERCIAL -> {
                 val cr = sCurve(r * 1.02f, 1.09f)
@@ -109,6 +112,27 @@ object CinemaLut3DGenerator {
                 adjustSaturation(cr, cg, cb, 1.06f)
             }
         }
+        return applyHighlightRollOff(graded.first, graded.second, graded.third)
+    }
+
+    /** Protège les teintes chaudes naturelles des visages (r > g > b en luminance moyenne). */
+    private fun computeSkinToneProtection(r: Float, g: Float, b: Float, luma: Float): Float {
+        if (r <= g || g <= b || luma !in 0.18f..0.82f) return 0f
+        val redGreenDelta = (r - g).coerceIn(0f, 0.35f) / 0.35f
+        val greenBlueDelta = (g - b).coerceIn(0f, 0.35f) / 0.35f
+        return (redGreenDelta * greenBlueDelta * 2.2f).coerceIn(0f, 1f)
+    }
+
+    /** Soft-knee roll-off préservant les détails au-dessus de 0.85 après conversion HDR -> SDR. */
+    private fun applyHighlightRollOff(r: Float, g: Float, b: Float): Triple<Float, Float, Float> =
+        Triple(rollOffChannel(r), rollOffChannel(g), rollOffChannel(b))
+
+    private fun rollOffChannel(v: Float): Float {
+        val c = v.coerceIn(0f, 1f)
+        val knee = 0.86f
+        if (c <= knee) return c
+        val excess = (c - knee) / (1f - knee)
+        return (knee + (1f - knee) * (excess / (1f + 0.25f * excess))).coerceIn(0f, 1f)
     }
 
     private fun sCurve(x: Float, contrast: Float): Float {
