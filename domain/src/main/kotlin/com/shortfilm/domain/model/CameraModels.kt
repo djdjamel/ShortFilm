@@ -61,6 +61,14 @@ data class NormalizedBoundingBox(
         get() = ((right - left).coerceAtLeast(0f) * (bottom - top).coerceAtLeast(0f)).coerceIn(0f, 1f)
 }
 
+enum class SubjectDetectionStatus {
+    SUBJECT_FOUND,
+    NO_SUBJECT_DETECTED,
+    DETECTOR_UNAVAILABLE,
+    DETECTOR_ERROR_OR_INTERRUPTED,
+    NOT_EXECUTED
+}
+
 data class LiveAssistanceTelemetry(
     val stabilityState: StabilityState = StabilityState.STEADY,
     val exposureState: ExposureState = ExposureState.OPTIMAL,
@@ -80,5 +88,10 @@ data class LiveAssistanceTelemetry(
     val recommendation: ShotRecommendation = ShotRecommendation.GOOD_TAKE,
     val analysisConfidence: AnalysisConfidence = AnalysisConfidence.HIGH,
     val horizonTiltDeg: Float? = null,
-    val hasGyroscope: Boolean = true
+    val hasGyroscope: Boolean = true,
+    val subjectDetectionStatus: SubjectDetectionStatus = if (subjectDetected) {
+        SubjectDetectionStatus.SUBJECT_FOUND
+    } else {
+        SubjectDetectionStatus.NOT_EXECUTED
+    }
 )

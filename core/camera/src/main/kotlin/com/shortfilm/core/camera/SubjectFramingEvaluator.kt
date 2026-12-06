@@ -10,6 +10,7 @@ import com.shortfilm.domain.model.SharpnessState
 import com.shortfilm.domain.model.ShotRecommendation
 import com.shortfilm.domain.model.ShotType
 import com.shortfilm.domain.model.StabilityState
+import com.shortfilm.domain.model.SubjectDetectionStatus
 import com.shortfilm.domain.model.SubjectPresenceState
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -203,18 +204,32 @@ object SubjectFramingEvaluator {
             framingGuide == FramingGuide.CENTER_SUBJECT ||
             framingGuide == FramingGuide.CLOSE_DETAIL
 
+    fun isUsableSubjectDetection(status: SubjectDetectionStatus): Boolean =
+        status == SubjectDetectionStatus.SUBJECT_FOUND ||
+            status == SubjectDetectionStatus.NO_SUBJECT_DETECTED
+
     fun evaluateTakeConfidence(
         samples: List<LiveAssistanceTelemetry>,
         expectedMovement: CameraMovement,
         recordedDurationMs: Long = 3_000L,
-        hasGyroscope: Boolean = true
+        hasGyroscope: Boolean = true,
+        expectSubject: Boolean = false
     ): AnalysisConfidence {
         if (recordedDurationMs < MIN_RELIABLE_DURATION_MS) return AnalysisConfidence.INSUFFICIENT_DATA
         if (samples.size < MIN_RELIABLE_SAMPLES) return AnalysisConfidence.INSUFFICIENT_DATA
         if (!hasGyroscope && expectedMovement != CameraMovement.STATIC) return AnalysisConfidence.INSUFFICIENT_DATA
         val meanLuma = samples.map { it.meanLuminance.toDouble() }.average()
         if (meanLuma < MIN_USABLE_LUMA) return AnalysisConfidence.INSUFFICIENT_DATA
-        return if (samples.size < 6) AnalysisConfidence.LOW else AnalysisConfidence.HIGH
+        if (samples.size < 6) return AnalysisConfidence.LOW
+
+        if (expectSubject) {
+            val usableSubjectSamples = samples.count { isUsableSubjectDetection(it.subjectDetectionStatus) }
+            val usableRatio = usableSubjectSamples / samples.size.toFloat()
+            if (usableSubjectSamples < MIN_RELIABLE_SAMPLES || usableRatio < 0.50f) {
+                return AnalysisConfidence.LOW
+            }
+        }
+        return AnalysisConfidence.HIGH
     }
 
     fun evaluateTakeRecommendation(
@@ -228,7 +243,8 @@ object SubjectFramingEvaluator {
             samples = samples,
             expectedMovement = expectedMovement,
             recordedDurationMs = recordedDurationMs,
-            hasGyroscope = hasGyroscope
+            hasGyroscope = hasGyroscope,
+            expectSubject = expectSubject
         )
         if (confidence == AnalysisConfidence.INSUFFICIENT_DATA) {
             return ShotRecommendation.INSUFFICIENT_DATA
@@ -255,10 +271,20 @@ object SubjectFramingEvaluator {
         }
 
         if (confidence == AnalysisConfidence.HIGH && expectSubject) {
-            val subjectDetectedRatio = samples.count { it.subjectDetected } / total
-            val offFrameRatio = samples.count { it.subjectPresenceState == SubjectPresenceState.OFF_FRAME } / total
-            if (subjectDetectedRatio < 0.20f || offFrameRatio > 0.65f) {
-                return ShotRecommendation.RETAKE_SUBJECT_MISSING
+            val usableSubjectSamples = samples.filter { isUsableSubjectDetection(it.subjectDetectionStatus) }
+            if (usableSubjectSamples.size >= MIN_RELIABLE_SAMPLES &&
+                usableSubjectSamples.size / total >= 0.50f
+            ) {
+                val usableTotal = usableSubjectSamples.size.toFloat()
+                val subjectDetectedRatio = usableSubjectSamples.count {
+                    it.subjectDetectionStatus == SubjectDetectionStatus.SUBJECT_FOUND
+                } / usableTotal
+                val offFrameRatio = usableSubjectSamples.count {
+                    it.subjectPresenceState == SubjectPresenceState.OFF_FRAME
+                } / usableTotal
+                if (subjectDetectedRatio < 0.20f || offFrameRatio > 0.65f) {
+                    return ShotRecommendation.RETAKE_SUBJECT_MISSING
+                }
             }
         }
 

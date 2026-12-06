@@ -13,6 +13,7 @@ import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.LiveAssistanceTelemetry
 import com.shortfilm.domain.model.ShotRecommendation
 import com.shortfilm.domain.model.ShotType
+import com.shortfilm.domain.model.SubjectDetectionStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +75,8 @@ class Level2AssistanceTracker(
     private var lastLaplacianVar = 42f
     private var lastSubject: DetectedSubject? = null
     private var lastSubjectSeenMs = 0L
+    private var lastSubjectDetectionStatus: SubjectDetectionStatus = SubjectDetectionStatus.NOT_EXECUTED
+    private var lastSubjectStatusAtMs = 0L
     private var lastFrameAnalyzedMs = 0L
 
     private val recordedTelemetrySamples = mutableListOf<LiveAssistanceTelemetry>()
@@ -136,16 +139,18 @@ class Level2AssistanceTracker(
             recordedTelemetrySamples.map { it.liveQualityScore }.average().toFloat()
         }
         val hasGyro = gyroSensor != null
+        val expectSubject = SubjectFramingEvaluator.shouldExpectSubject(expectedShotType, expectedFraming)
         val confidence = SubjectFramingEvaluator.evaluateTakeConfidence(
             samples = recordedTelemetrySamples,
             expectedMovement = expectedMovement,
             recordedDurationMs = elapsedMs,
-            hasGyroscope = hasGyro
+            hasGyroscope = hasGyro,
+            expectSubject = expectSubject
         )
         val rec = SubjectFramingEvaluator.evaluateTakeRecommendation(
             samples = recordedTelemetrySamples,
             expectedMovement = expectedMovement,
-            expectSubject = SubjectFramingEvaluator.shouldExpectSubject(expectedShotType, expectedFraming),
+            expectSubject = expectSubject,
             recordedDurationMs = elapsedMs,
             hasGyroscope = hasGyro
         )
@@ -290,27 +295,64 @@ class Level2AssistanceTracker(
                 }
             }
 
-            if (!isPaused && circuitBreaker.tryAcquire()) {
-                if (lease.retain()) {
-                    subjectDetector.analyzeImageProxy(
-                        image = image,
-                        lease = lease,
-                        shotType = expectedShotType,
-                        isFrontCamera = isFrontCamera
-                    ) { detected ->
-                        if (detected != null) {
-                            lastSubject = detected
-                            lastSubjectSeenMs = System.currentTimeMillis()
-                        } else if (System.currentTimeMillis() - lastSubjectSeenMs > 900L) {
-                            lastSubject = null
-                        }
-                        circuitBreaker.onTaskCompleted()
-                        if (!isPaused) {
-                            publishEvaluation(recordSample = false)
+            if (!isPaused) {
+                when {
+                    circuitBreaker.isDegraded -> {
+                        lastSubjectDetectionStatus = SubjectDetectionStatus.DETECTOR_UNAVAILABLE
+                        lastSubjectStatusAtMs = System.currentTimeMillis()
+                    }
+                    circuitBreaker.tryAcquire() -> {
+                        if (lease.retain()) {
+                            subjectDetector.analyzeImageProxy(
+                                image = image,
+                                lease = lease,
+                                shotType = expectedShotType,
+                                isFrontCamera = isFrontCamera
+                            ) { outcome ->
+                                val completedAtMs = System.currentTimeMillis()
+                                lastSubjectStatusAtMs = completedAtMs
+                                when (outcome) {
+                                    is SubjectDetectionOutcome.SubjectFound -> {
+                                        lastSubject = outcome.subject
+                                        lastSubjectSeenMs = completedAtMs
+                                        lastSubjectDetectionStatus = SubjectDetectionStatus.SUBJECT_FOUND
+                                    }
+                                    SubjectDetectionOutcome.NoSubjectDetected -> {
+                                        if (completedAtMs - lastSubjectSeenMs > 900L) {
+                                            lastSubject = null
+                                        }
+                                        lastSubjectDetectionStatus = SubjectDetectionStatus.NO_SUBJECT_DETECTED
+                                    }
+                                    SubjectDetectionOutcome.DetectorUnavailable -> {
+                                        if (completedAtMs - lastSubjectSeenMs > 900L) {
+                                            lastSubject = null
+                                        }
+                                        lastSubjectDetectionStatus = SubjectDetectionStatus.DETECTOR_UNAVAILABLE
+                                    }
+                                    is SubjectDetectionOutcome.ErrorOrInterrupted -> {
+                                        if (completedAtMs - lastSubjectSeenMs > 900L) {
+                                            lastSubject = null
+                                        }
+                                        lastSubjectDetectionStatus = SubjectDetectionStatus.DETECTOR_ERROR_OR_INTERRUPTED
+                                    }
+                                }
+                                circuitBreaker.onTaskCompleted()
+                                if (!isPaused) {
+                                    publishEvaluation(recordSample = false)
+                                }
+                            }
+                        } else {
+                            circuitBreaker.onTaskCompleted()
+                            if (System.currentTimeMillis() - lastSubjectStatusAtMs > 1_200L) {
+                                lastSubjectDetectionStatus = SubjectDetectionStatus.NOT_EXECUTED
+                            }
                         }
                     }
-                } else {
-                    circuitBreaker.onTaskCompleted()
+                    else -> {
+                        if (System.currentTimeMillis() - lastSubjectStatusAtMs > 1_200L) {
+                            lastSubjectDetectionStatus = SubjectDetectionStatus.NOT_EXECUTED
+                        }
+                    }
                 }
             }
         } catch (_: Exception) {
@@ -321,10 +363,18 @@ class Level2AssistanceTracker(
     }
 
     private fun publishEvaluation(recordSample: Boolean = false) {
-        val activeSubject = if (System.currentTimeMillis() - lastSubjectSeenMs <= 1_200L) {
+        val nowMs = System.currentTimeMillis()
+        val activeSubject = if (nowMs - lastSubjectSeenMs <= 1_200L) {
             lastSubject
         } else {
             null
+        }
+        val effectiveStatus = when {
+            activeSubject != null -> SubjectDetectionStatus.SUBJECT_FOUND
+            circuitBreaker.isDegraded -> SubjectDetectionStatus.DETECTOR_UNAVAILABLE
+            nowMs - lastSubjectStatusAtMs > 1_200L -> SubjectDetectionStatus.NOT_EXECUTED
+            lastSubjectDetectionStatus == SubjectDetectionStatus.SUBJECT_FOUND -> SubjectDetectionStatus.NOT_EXECUTED
+            else -> lastSubjectDetectionStatus
         }
         val evaluated = AssistanceEvaluator.evaluate(
             expectedMovement = expectedMovement,
@@ -339,7 +389,8 @@ class Level2AssistanceTracker(
             pitchRateRadPerSec = smoothedPitchRadPerSec,
             shotType = expectedShotType,
             horizonTiltDeg = lastHorizonTiltDeg,
-            hasGyroscope = gyroSensor != null
+            hasGyroscope = gyroSensor != null,
+            subjectDetectionStatus = effectiveStatus
         )
         _telemetry.value = evaluated
         if (recordSample) {

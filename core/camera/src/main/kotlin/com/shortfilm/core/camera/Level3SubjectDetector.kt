@@ -18,6 +18,13 @@ data class DetectedSubject(
     val kindFr: String
 )
 
+sealed interface SubjectDetectionOutcome {
+    data class SubjectFound(val subject: DetectedSubject) : SubjectDetectionOutcome
+    data object NoSubjectDetected : SubjectDetectionOutcome
+    data object DetectorUnavailable : SubjectDetectionOutcome
+    data class ErrorOrInterrupted(val reason: String) : SubjectDetectionOutcome
+}
+
 /**
  * Détecteur de sujet embarqué Niveau 3 (ML Kit local Face + Object Detection)
  * sans accès réseau, optimisé pour une cadence 5 fps en aperçu CameraX.
@@ -45,19 +52,19 @@ class Level3SubjectDetector {
         lease: ImageProxyLease,
         shotType: ShotType,
         isFrontCamera: Boolean,
-        onComplete: (DetectedSubject?) -> Unit
+        onComplete: (SubjectDetectionOutcome) -> Unit
     ) {
         val finished = AtomicBoolean(false)
-        fun finish(result: DetectedSubject?) {
+        fun finish(outcome: SubjectDetectionOutcome) {
             if (finished.compareAndSet(false, true)) {
                 lease.release()
-                onComplete(result)
+                onComplete(outcome)
             }
         }
 
         val mediaImage = image.image
         if (mediaImage == null) {
-            finish(null)
+            finish(SubjectDetectionOutcome.DetectorUnavailable)
             return
         }
 
@@ -70,7 +77,7 @@ class Level3SubjectDetector {
             faceDetector.process(inputImage)
                 .addOnCompleteListener { task ->
                     if (task.isCanceled) {
-                        finish(null)
+                        finish(SubjectDetectionOutcome.ErrorOrInterrupted("Détection visage annulée"))
                         return@addOnCompleteListener
                     }
                     if (task.isSuccessful) {
@@ -78,14 +85,17 @@ class Level3SubjectDetector {
                         val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
                         if (primaryFace != null && (shotType == ShotType.CLOSE_UP || shotType == ShotType.MEDIUM || faces.size == 1)) {
                             val norm = normalizeRect(primaryFace.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
-                            finish(norm?.let { DetectedSubject(it, "Visage") })
-                            return@addOnCompleteListener
+                            if (norm != null) {
+                                finish(SubjectDetectionOutcome.SubjectFound(DetectedSubject(norm, "Visage")))
+                                return@addOnCompleteListener
+                            }
                         }
                     }
-                    runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, ::finish)
+                    val faceFailed = !task.isSuccessful
+                    runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, faceFailed, ::finish)
                 }
-        } catch (_: Exception) {
-            finish(null)
+        } catch (e: Exception) {
+            finish(SubjectDetectionOutcome.ErrorOrInterrupted(e.message ?: "Erreur ML Kit"))
         }
     }
 
@@ -94,23 +104,33 @@ class Level3SubjectDetector {
         uprightWidth: Int,
         uprightHeight: Int,
         isFrontCamera: Boolean,
-        finish: (DetectedSubject?) -> Unit
+        faceFailed: Boolean,
+        finish: (SubjectDetectionOutcome) -> Unit
     ) {
         try {
             objectDetector.process(inputImage)
                 .addOnCompleteListener { task ->
-                    if (task.isCanceled || !task.isSuccessful) {
-                        finish(null)
+                    if (task.isCanceled) {
+                        finish(SubjectDetectionOutcome.ErrorOrInterrupted("Détection objet annulée"))
+                        return@addOnCompleteListener
+                    }
+                    if (!task.isSuccessful) {
+                        val msg = task.exception?.message ?: if (faceFailed) "Détecteurs indisponibles" else "Détection objet échouée"
+                        finish(SubjectDetectionOutcome.ErrorOrInterrupted(msg))
                         return@addOnCompleteListener
                     }
                     val primaryObj = task.result.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
                     val norm = primaryObj?.let {
                         normalizeRect(it.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
                     }
-                    finish(norm?.let { DetectedSubject(it, "Sujet") })
+                    if (norm != null) {
+                        finish(SubjectDetectionOutcome.SubjectFound(DetectedSubject(norm, "Sujet")))
+                    } else {
+                        finish(SubjectDetectionOutcome.NoSubjectDetected)
+                    }
                 }
-        } catch (_: Exception) {
-            finish(null)
+        } catch (e: Exception) {
+            finish(SubjectDetectionOutcome.ErrorOrInterrupted(e.message ?: "Erreur ObjectDetector"))
         }
     }
 

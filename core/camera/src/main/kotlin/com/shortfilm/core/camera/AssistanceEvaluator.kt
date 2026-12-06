@@ -10,6 +10,7 @@ import com.shortfilm.domain.model.SharpnessState
 import com.shortfilm.domain.model.ShotRecommendation
 import com.shortfilm.domain.model.ShotType
 import com.shortfilm.domain.model.StabilityState
+import com.shortfilm.domain.model.SubjectDetectionStatus
 import com.shortfilm.domain.model.SubjectPresenceState
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -29,7 +30,12 @@ object AssistanceEvaluator {
         pitchRateRadPerSec: Float = 0f,
         shotType: ShotType = ShotType.MEDIUM,
         horizonTiltDeg: Float? = null,
-        hasGyroscope: Boolean = true
+        hasGyroscope: Boolean = true,
+        subjectDetectionStatus: SubjectDetectionStatus = if (subjectBox != null) {
+            SubjectDetectionStatus.SUBJECT_FOUND
+        } else {
+            SubjectDetectionStatus.NOT_EXECUTED
+        }
     ): LiveAssistanceTelemetry {
         val exposureState = when {
             meanLuminance < 36f -> ExposureState.UNDEREXPOSED
@@ -112,9 +118,17 @@ object AssistanceEvaluator {
             framingAlignmentScore * 0.15f
         val qualityScore = (if (movementConsistent) baseQuality else baseQuality - 12f).coerceIn(10f, 100f)
 
+        val effectiveDetectionStatus = if (subjectBox != null) {
+            SubjectDetectionStatus.SUBJECT_FOUND
+        } else {
+            subjectDetectionStatus
+        }
+        val expectSubject = SubjectFramingEvaluator.shouldExpectSubject(shotType, expectedFraming)
+
         val liveConfidence = when {
             meanLuminance < SubjectFramingEvaluator.MIN_USABLE_LUMA.toFloat() -> AnalysisConfidence.INSUFFICIENT_DATA
             !hasGyroscope && expectedMovement != CameraMovement.STATIC -> AnalysisConfidence.INSUFFICIENT_DATA
+            expectSubject && !SubjectFramingEvaluator.isUsableSubjectDetection(effectiveDetectionStatus) -> AnalysisConfidence.LOW
             else -> AnalysisConfidence.HIGH
         }
 
@@ -179,7 +193,8 @@ object AssistanceEvaluator {
             recommendation = recommendation,
             analysisConfidence = liveConfidence,
             horizonTiltDeg = horizonTiltDeg,
-            hasGyroscope = hasGyroscope
+            hasGyroscope = hasGyroscope,
+            subjectDetectionStatus = effectiveDetectionStatus
         )
     }
 }
