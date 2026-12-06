@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "id": "film_noir_001",
+  "name": "Film Noir Shadows",
+  "tagline": "Un court récit nocturne à forts contrastes façon cinéma noir",
+  "description": "5 plans dramatiques privilégiant silhouettes, clair-obscur urbain et transitions nettes.",
+  "category": "cinematic",
+  "difficulty": "pro",
+  "shootingConditions": ["Éclairage nocturne ou pièce contrastée", "1 personnage", "5 plans"],
+  "defaultAspectRatio": "16:9",
+  "supportedAspectRatios": ["16:9", "9:16"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": true,
+  "accentHex": "#A855F7",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 18,
+      "colorGrading": "moody_dark",
+      "defaultTransition": "fade_black",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Sombre, tendu & atmosphérique",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Noir Classique",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 14,
+      "colorGrading": "moody_dark",
+      "defaultTransition": "match_cut",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Suspense rythmé",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Tension Reel",
+      "supportedRatios": ["9:16"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_shadow",
+      "title": "Scène 1 — Entrée dans l'ombre",
+      "narrativeRole": "Installer le mystère",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Perspective nocturne",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "leading_lines",
+          "instruction": "Cadrez une rue ou un couloir sombre guidant le regard vers une source lumineuse.",
+          "lightingOrSetupTip": "Baissez légèrement l'exposition au toucher pour préserver les noirs.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        },
+        {
+          "id": "shot_02",
+          "title": "Regard en contre-jour",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Placez le visage de profil sur un point de force avec une lumière latérale.",
+          "lightingOrSetupTip": "Verrouillez la mise au point sur l'œil le plus proche.",
+          "targetDurationMs": 3400,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_tension",
+      "title": "Scène 2 — Tension & fuite",
+      "narrativeRole": "Accélérer le récit",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Pas dans la lumière",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "center_subject",
+          "instruction": "Suivez le sujet de dos lorsqu'il traverse une zone éclairée.",
+          "lightingOrSetupTip": "Marchez à pas glissés pour éviter les secousses verticales.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "match_cut"
+        },
+        {
+          "id": "shot_04",
+          "title": "Objet clé",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Avancez lentement vers un indice : clé, montre, verre ou lettre.",
+          "lightingOrSetupTip": "Éclairez l'objet par le côté pour accentuer les textures.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": false,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_05",
+          "title": "Éloignement final",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "center_subject",
+          "instruction": "Reculez doucement pendant que le sujet s'efface dans l'ombre.",
+          "lightingOrSetupTip": "Gardez les coudes près du corps pendant le recul.",
+          "targetDurationMs": 4200,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

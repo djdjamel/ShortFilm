@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "id": "cinematic_portrait_001",
+  "name": "Cinematic Portrait",
+  "tagline": "Un portrait sensible aux cadrages de cinéma d'auteur",
+  "description": "5 plans jouant sur la profondeur, le dévoilement et le clair-obscur pour raconter une présence humaine.",
+  "category": "cinematic",
+  "difficulty": "pro",
+  "shootingConditions": ["Lumière latérale douce ou heure bleue", "1 sujet", "5 plans"],
+  "defaultAspectRatio": "16:9",
+  "supportedAspectRatios": ["16:9", "9:16"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": true,
+  "accentHex": "#9B7EDE",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 18,
+      "colorGrading": "moody_dark",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Intemporel & cinématographique",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Cinéma Auteur",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 14,
+      "colorGrading": "vintage_film",
+      "defaultTransition": "match_cut",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Esthétique & poétique",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Minimal Reel",
+      "supportedRatios": ["9:16"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_presence",
+      "title": "Scène 1 — Silhouette",
+      "narrativeRole": "Suggérer avant de montrer",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Silhouette dans le décor",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "leading_lines",
+          "instruction": "Placez le sujet de dos ou de profil dans une perspective architecturale ou naturelle.",
+          "lightingOrSetupTip": "Utilisez les lignes d'un couloir, d'une rue ou d'un sentier.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_02",
+          "title": "Dévoilement (Reveal)",
+          "shotType": "medium",
+          "cameraMovement": "reveal",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Glissez depuis une zone d'ombre pour dévoiler le profil du sujet.",
+          "lightingOrSetupTip": "Utilisez le zoom 2x ou 3x si disponible pour comprimer l'arrière-plan.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_intimite",
+      "title": "Scène 2 — Intimité",
+      "narrativeRole": "Rapprocher le spectateur",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Détail expressif",
+          "shotType": "detail",
+          "cameraMovement": "tilt_down",
+          "framingGuide": "close_detail",
+          "instruction": "Descendez très doucement de l'épaule jusqu'aux mains du sujet.",
+          "lightingOrSetupTip": "Respirez calmement pour amortir les micro-vibrations.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_04",
+          "title": "Approche vers le regard (Push In)",
+          "shotType": "close_up",
+          "cameraMovement": "push_in",
+          "framingGuide": "center_subject",
+          "instruction": "Avancez lentement pendant que le sujet lève les yeux vers l'objectif.",
+          "lightingOrSetupTip": "Cherchez un reflet lumineux (catchlight) dans les pupilles.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_epilogue",
+      "title": "Scène 3 — Épilogue",
+      "narrativeRole": "Laisser une empreinte visuelle",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Départ hors-champ",
+          "shotType": "medium",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Gardez le cadre fixe pendant que le sujet s'éloigne ou sort du champ.",
+          "lightingOrSetupTip": "Continuez de filmer 2 secondes une fois le cadre vide.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+package com.shortfilm.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import com.shortfilm.core.database.entity.MusicTrackEntity
+import com.shortfilm.core.database.entity.ProjectEntity
+import com.shortfilm.core.database.entity.ProjectFullRelation
+import com.shortfilm.core.database.entity.ProjectShotEntity
+import com.shortfilm.core.database.entity.RenderJobEntity
+import com.shortfilm.core.database.entity.TemplateEntity
+import com.shortfilm.core.database.entity.TemplateShotEntity
+import com.shortfilm.core.database.entity.TemplateWithShotsRelation
+import com.shortfilm.core.database.entity.VideoTakeEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TemplateDao {
+    @Transaction
+    @Query("SELECT * FROM templates ORDER BY isPremium ASC, name ASC")
+    fun observeAllTemplatesWithShots(): Flow<List<TemplateWithShotsRelation>>
+
+    @Transaction
+    @Query("SELECT * FROM templates WHERE category = :category ORDER BY isPremium ASC, name ASC")
+    fun observeTemplatesByCategoryWithShots(category: String): Flow<List<TemplateWithShotsRelation>>
+
+    @Transaction
+    @Query("SELECT * FROM templates WHERE id = :templateId LIMIT 1")
+    fun observeTemplateWithShots(templateId: String): Flow<TemplateWithShotsRelation?>
+
+    @Transaction
+    @Query("SELECT * FROM templates WHERE id = :templateId LIMIT 1")
+    suspend fun getTemplateWithShots(templateId: String): TemplateWithShotsRelation?
+
+    @Query("SELECT id, rawJsonHash FROM templates")
+    suspend fun getTemplateHashes(): List<TemplateHashProjection>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTemplate(template: TemplateEntity)
+
+    @Query("DELETE FROM template_shots WHERE templateId = :templateId")
+    suspend fun deleteShotsForTemplate(templateId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTemplateShots(shots: List<TemplateShotEntity>)
+
+    @Transaction
+    suspend fun upsertTemplateWithShots(template: TemplateEntity, shots: List<TemplateShotEntity>) {
+        upsertTemplate(template)
+        deleteShotsForTemplate(template.id)
+        insertTemplateShots(shots)
+    }
+}
+
+data class TemplateHashProjection(
+    val id: String,
+    val rawJsonHash: String
+)
+
+@Dao
+interface ProjectDao {
+    @Transaction
+    @Query("SELECT * FROM projects ORDER BY updatedAtEpochMs DESC")
+    fun observeAllProjects(): Flow<List<ProjectFullRelation>>
+
+    @Transaction
+    @Query("SELECT * FROM projects WHERE status != 'exported' ORDER BY updatedAtEpochMs DESC LIMIT 1")
+    fun observeMostRecentActiveProject(): Flow<ProjectFullRelation?>
+
+    @Transaction
+    @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
+    fun observeProjectById(projectId: String): Flow<ProjectFullRelation?>
+
+    @Transaction
+    @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
+    suspend fun getProjectByIdOnce(projectId: String): ProjectFullRelation?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProject(project: ProjectEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProjectShots(shots: List<ProjectShotEntity>)
+
+    @Transaction
+    suspend fun insertProjectWithShots(project: ProjectEntity, shots: List<ProjectShotEntity>) {
+        insertProject(project)
+        insertProjectShots(shots)
+    }
+
+    @Query(
+        """
+        UPDATE projects 
+        SET experienceMode = :experienceMode,
+            renderProfile = :renderProfile,
+            aspectRatio = :aspectRatio,
+            updatedAtEpochMs = :updatedAtEpochMs
+        WHERE id = :projectId
+        """
+    )
+    suspend fun updateProjectConfig(
+        projectId: String,
+        experienceMode: String,
+        renderProfile: String,
+        aspectRatio: String,
+        updatedAtEpochMs: Long
+    )
+
+    @Query("UPDATE projects SET currentShotIndex = :shotIndex, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :projectId")
+    suspend fun updateCurrentShotIndex(projectId: String, shotIndex: Int, updatedAtEpochMs: Long)
+
+    @Query("UPDATE projects SET status = :status, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :projectId")
+    suspend fun updateProjectStatus(projectId: String, status: String, updatedAtEpochMs: Long)
+
+    @Query("SELECT * FROM video_takes WHERE projectShotId = :projectShotId ORDER BY takeNumber ASC")
+    suspend fun getTakesForShot(projectShotId: String): List<VideoTakeEntity>
+
+    @Query("SELECT * FROM video_takes WHERE id = :takeId LIMIT 1")
+    suspend fun getTakeById(takeId: String): VideoTakeEntity?
+
+    @Query("UPDATE video_takes SET isPreferred = 0 WHERE projectShotId = :projectShotId")
+    suspend fun clearPreferredForShot(projectShotId: String)
+
+    @Query("UPDATE video_takes SET isPreferred = 1 WHERE id = :takeId")
+    suspend fun setPreferredTake(takeId: String)
+
+    @Query("UPDATE project_shots SET selectedTakeId = :selectedTakeId, status = :status WHERE id = :projectShotId")
+    suspend fun updateProjectShotSelection(projectShotId: String, selectedTakeId: String?, status: String)
+
+    @Query("UPDATE project_shots SET customTrimStartMs = :trimStartMs, customTrimEndMs = :trimEndMs WHERE id = :projectShotId")
+    suspend fun updateShotCustomTrim(projectShotId: String, trimStartMs: Long?, trimEndMs: Long?)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertVideoTake(take: VideoTakeEntity)
+
+    @Query("DELETE FROM video_takes WHERE id = :takeId")
+    suspend fun deleteVideoTakeById(takeId: String)
+
+    @Query("DELETE FROM projects WHERE id = :projectId")
+    suspend fun deleteProjectById(projectId: String)
+}
+
+@Dao
+interface MusicTrackDao {
+    @Query("SELECT * FROM music_tracks ORDER BY isPremium ASC, title ASC")
+    fun observeAllMusicTracks(): Flow<List<MusicTrackEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMusicTracks(tracks: List<MusicTrackEntity>)
+}
+
+@Dao
+interface RenderJobDao {
+    @Query("SELECT * FROM render_jobs WHERE projectId = :projectId ORDER BY createdAtEpochMs DESC")
+    fun observeJobsForProject(projectId: String): Flow<List<RenderJobEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRenderJob(job: RenderJobEntity)
+}

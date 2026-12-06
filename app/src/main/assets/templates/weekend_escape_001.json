@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "weekend_escape_001",
+  "name": "Weekend Escape",
+  "tagline": "Résumez une escapade de deux jours en 20 secondes solaires",
+  "description": "6 plans rythmés conçus pour raconter un départ spontané, l'arrivée à destination, un instant de détente et le retour au coucher du soleil.",
+  "category": "travel",
+  "difficulty": "beginner",
+  "shootingConditions": ["Route, train ou sentier", "Lumière de fin de journée", "6 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9", "1:1"],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#F4A261",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 20,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Solaire & contemplatif",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Serif Voyage",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.75,
+      "targetDurationSec": 15,
+      "colorGrading": "teal_orange",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Dynamique & entraînant",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Bold Story",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_departure",
+      "title": "Scène 1 — Le départ",
+      "narrativeRole": "Donner l'élan initial",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Sac prêt / Clés en main",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous doucement des bagages ou du volant avant le départ.",
+          "lightingOrSetupTip": "Cadrez près d'une vitre pour profiter d'une lumière naturelle.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        },
+        {
+          "id": "shot_02",
+          "title": "En route",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "leading_lines",
+          "instruction": "Filmez le paysage qui défile ou vos pas sur le chemin.",
+          "lightingOrSetupTip": "Inclinez légèrement l'objectif vers l'avant.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_destination",
+      "title": "Scène 2 — La découverte",
+      "narrativeRole": "Révéler le lieu d'arrivée",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Ouverture sur le lieu",
+          "shotType": "wide",
+          "cameraMovement": "reveal",
+          "framingGuide": "horizon_level",
+          "instruction": "Dévoilez la vue principale en contournant un encadrement ou un angle.",
+          "lightingOrSetupTip": "Gardez la ligne d'horizon horizontale.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_04",
+          "title": "Moment de pause",
+          "shotType": "close_up",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Tournez lentement autour d'un détail convivial (verre, vue, compagnon).",
+          "lightingOrSetupTip": "Activez 1x ou 2x pour un flou d'arrière-plan doux.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_sunset",
+      "title": "Scène 3 — Fin de journée",
+      "narrativeRole": "Clôturer en douceur",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Lumière dorée",
+          "shotType": "wide",
+          "cameraMovement": "pan_left",
+          "framingGuide": "horizon_level",
+          "instruction": "Panoramique lent face aux couleurs chaudes de fin de journée.",
+          "lightingOrSetupTip": "Touchez le ciel pour exposer les couleurs sans brûler les hautes lumières.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_06",
+          "title": "Éloignement final",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Reculez calmement pour laisser le lieu s'inscrire dans le cadre.",
+          "lightingOrSetupTip": "Terminez sur 1 seconde immobile.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

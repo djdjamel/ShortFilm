@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "id": "alpine_roadtrip_001",
+  "name": "Alpine Roadtrip",
+  "tagline": "Une virée grand angle des routes de col jusqu'au sommet",
+  "description": "5 plans fluides conçus pour raconter un trajet en voiture ou moto dans de grands paysages ouverts.",
+  "category": "travel",
+  "difficulty": "intermediate",
+  "shootingConditions": ["Lumière extérieure ou fin d'après-midi", "Vue dégagée", "5 plans"],
+  "defaultAspectRatio": "16:9",
+  "supportedAspectRatios": ["16:9", "9:16"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#38BDF8",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 18,
+      "colorGrading": "natural_landscape",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Grand air & contemplation",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Cinéma Large",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 14,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Aventure dynamique",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Travel Reel",
+      "supportedRatios": ["9:16"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_depart",
+      "title": "Scène 1 — La route",
+      "narrativeRole": "Ouvrir l'horizon",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Ligne de fuite sur l'asphalte",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "leading_lines",
+          "instruction": "Alignez la route au centre inférieur pour guider le regard vers les sommets.",
+          "lightingOrSetupTip": "Utilisez l'ultra grand-angle 0.6x si disponible.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_02",
+          "title": "Départ en mouvement",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "horizon_level",
+          "instruction": "Suivez latéralement le véhicule ou marchez parallèlement à vitesse constante.",
+          "lightingOrSetupTip": "Maintenez la ligne d'horizon stable dans le tiers supérieur.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_sommet",
+      "title": "Scène 2 — Panorama",
+      "narrativeRole": "Révéler l'altitude",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Détail tableau de bord / sac",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez doucement vers un détail du voyage : volant, carte ou thermos.",
+          "lightingOrSetupTip": "Touchez le sujet pour verrouiller la netteté avant de bouger.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": false,
+          "allowSlowMotion": true,
+          "transitionOut": "whip_pan"
+        },
+        {
+          "id": "shot_04",
+          "title": "Dévoilement de la vallée",
+          "shotType": "wide",
+          "cameraMovement": "reveal",
+          "framingGuide": "horizon_level",
+          "instruction": "Partez d'un rocher ou d'un arbre au premier plan puis dévoilez la vallée.",
+          "lightingOrSetupTip": "Effectuez un mouvement lent de 5 secondes.",
+          "targetDurationMs": 3800,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_05",
+          "title": "Panoramique final",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Balayez lentement le panorama de gauche à droite.",
+          "lightingOrSetupTip": "Pivotez à vitesse régulière sans à-coups.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "templateFiles": [
+    "templates/travel_cinematic_001.json",
+    "templates/weekend_escape_001.json",
+    "templates/city_discovery_001.json",
+    "templates/day_in_my_life_001.json",
+    "templates/coffee_moments_001.json",
+    "templates/birthday_memories_001.json",
+    "templates/baby_memories_001.json",
+    "templates/product_showcase_001.json",
+    "templates/food_commercial_001.json",
+    "templates/gym_motivation_001.json",
+    "templates/cinematic_portrait_001.json"
+  ],
+  "musicTracks": [
+    {
+      "id": "travel_ambient_01",
+      "title": "Horizon Drift (Synth Cinematic)",
+      "mood": "Ambiant, aérien & contemplatif",
+      "bpm": 78,
+      "durationMs": 5000,
+      "assetPath": "audio/travel_ambient_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "coffee_acoustic_01",
+      "title": "Morning Warmth (Lo-Fi Harmonic)",
+      "mood": "Doux, chaleureux & intimiste",
+      "bpm": 92,
+      "durationMs": 5000,
+      "assetPath": "audio/coffee_acoustic_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "commercial_pulse_01",
+      "title": "Kinetic Pulse (Modern Beat)",
+      "mood": "Dynamique, percutant & moderne",
+      "bpm": 118,
+      "durationMs": 5000,
+      "assetPath": "audio/commercial_pulse_01.wav",
+      "isPremium": false
+    }
+  ]
+}

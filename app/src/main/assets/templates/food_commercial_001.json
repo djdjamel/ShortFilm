@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "food_commercial_001",
+  "name": "Food Commercial",
+  "tagline": "Sublimez un plat ou une recette en vidéo gastronomique appétissante",
+  "description": "7 plans pensés pour restaurants, chefs et passionnés de cuisine : mise en place, geste culinaire, textures macro, vapeur et dressage final.",
+  "category": "commercial",
+  "difficulty": "intermediate",
+  "shootingConditions": ["Lumière latérale ou contre-jour doux", "Plat fraîchement dressé", "7 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "defaultRenderProfile": "social",
+  "isPremium": true,
+  "accentHex": "#F77F00",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 20,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Gourmand & raffiné",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Bistro Serif",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.75,
+      "targetDurationSec": 15,
+      "colorGrading": "clean_commercial",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Appétissant & punchy",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Gastro Bold",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_ingredients",
+      "title": "Scène 1 — Les ingrédients",
+      "narrativeRole": "Éveiller l'appétit dès la première image",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Table & Matières premières",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Balayez lentement les ingrédients disposés sur le plan de travail.",
+          "lightingOrSetupTip": "Privilégiez un éclairage latéral pour faire ressortir le relief.",
+          "targetDurationMs": 2800,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Texture macro",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous très près d'une texture appétissante (sauce, croûte, herbes).",
+          "lightingOrSetupTip": "Utilisez le mode 2x pour éviter de faire de l'ombre avec le téléphone.",
+          "targetDurationMs": 2500,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_cooking",
+      "title": "Scène 2 — Le geste du chef",
+      "narrativeRole": "Créer du mouvement et de la gourmandise",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Cuisson ou Dressage en action",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "center_subject",
+          "instruction": "Filmez le geste clé : verser une sauce, saupoudrer ou saisir à la poêle.",
+          "lightingOrSetupTip": "Ralenti fortement conseillé sur le versement !",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_04",
+          "title": "Touche finale",
+          "shotType": "detail",
+          "cameraMovement": "tilt_down",
+          "framingGuide": "close_detail",
+          "instruction": "Descendez doucement vers l'assiette au moment où la garniture est posée.",
+          "lightingOrSetupTip": "Un léger contre-jour illumine la vapeur chaude.",
+          "targetDurationMs": 2800,
+          "minSourceDurationMs": 4800,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_hero_dish",
+      "title": "Scène 3 — Le plat signature",
+      "narrativeRole": "Donner envie de passer à table",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Orbite autour de l'assiette",
+          "shotType": "medium",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Décrivez un arc fluide de 90° à hauteur de l'assiette.",
+          "lightingOrSetupTip": "Maintenez une distance constante avec le bord de l'assiette.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 5200,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_06",
+          "title": "Premier coup de fourchette / cuillère",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "close_detail",
+          "instruction": "Cadre serré lorsque l'on coupe ou prélève une bouchée généreuse.",
+          "lightingOrSetupTip": "Verrouillez la mise au point sur la bouchée.",
+          "targetDurationMs": 2800,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_07",
+          "title": "Vue d'ensemble conviviale",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Reculez légèrement pour dévoiler l'ambiance de la table complète.",
+          "lightingOrSetupTip": "Terminez sur un cadre équilibré.",
+          "targetDurationMs": 2700,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

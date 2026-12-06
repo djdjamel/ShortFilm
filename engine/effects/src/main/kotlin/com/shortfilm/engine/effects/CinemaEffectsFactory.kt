@@ -1,0 +1,305 @@
+package com.shortfilm.engine.effects
+
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Effect
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SpeedProvider
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.OverlaySettings
+import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbMatrix
+import androidx.media3.effect.SingleColorLut
+import androidx.media3.effect.SpeedChangeEffect
+import androidx.media3.effect.TextOverlay
+import androidx.media3.effect.TextureOverlay
+import androidx.media3.transformer.Effects
+import com.google.common.collect.ImmutableList
+import com.shortfilm.domain.model.ColorGradingProfile
+import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.engine.timeline.SpeedCurveCalculator
+
+@OptIn(UnstableApi::class)
+object CinemaEffectsFactory {
+
+    /**
+     * Crée la LUT 3D cubique (17x17x17) correspondant au profil d'étalonnage demandé.
+     * Requiert que la Composition soit en mode SDR (via HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).
+     */
+    fun createLut3DEffect(profile: ColorGradingProfile): Effect {
+        val cube = CinemaLut3DGenerator.getOrBuildCube(profile)
+        return SingleColorLut.createFromCube(cube)
+    }
+
+    /**
+     * Construit le SpeedProvider déterministe (ralenti 0.5x ou speed ramping 1.5x -> 0.5x -> 1.5x)
+     * et retourne les effets vidéo (et audio si [keepOriginalAudio] est vrai).
+     */
+    fun createSpeedEffects(
+        sourceClipDurationMs: Long,
+        speedProfile: SpeedProfile,
+        keepOriginalAudio: Boolean
+    ): Pair<List<AudioProcessor>, List<Effect>> {
+        if (speedProfile == SpeedProfile.NORMAL) {
+            return emptyList<AudioProcessor>() to emptyList()
+        }
+
+        val segments = SpeedCurveCalculator.buildSegments(sourceClipDurationMs, speedProfile)
+        val provider = object : SpeedProvider {
+            override fun getSpeed(timeUs: Long): Float {
+                val timeMs = (timeUs / 1000L).coerceAtLeast(0L)
+                val seg = segments.firstOrNull { timeMs < it.sourceEndMs } ?: segments.last()
+                return seg.speed
+            }
+
+            override fun getNextSpeedChangeTimeUs(timeUs: Long): Long {
+                val timeMs = (timeUs / 1000L).coerceAtLeast(0L)
+                for (i in 0 until segments.lastIndex) {
+                    val boundaryUs = segments[i].sourceEndMs * 1000L
+                    if (boundaryUs > timeUs) {
+                        return boundaryUs
+                    }
+                }
+                return C.TIME_UNSET
+            }
+        }
+
+        return if (keepOriginalAudio) {
+            val pair = Effects.createExperimentalSpeedChangingEffect(provider)
+            listOf(pair.first) to listOf(pair.second)
+        } else {
+            emptyList<AudioProcessor>() to listOf(SpeedChangeEffect(provider))
+        }
+    }
+
+    /**
+     * Effet combiné de fondus (entrée / sortie) et de souffle lumineux sur transitions avancées
+     * (Cross Dissolve, Whip Pan, Match Cut, Fade to Black) sans allocation mémoire par frame.
+     */
+    fun createClipFadeAndTransitionMatrixEffect(
+        outputDurationMs: Long,
+        fadeInMs: Long,
+        fadeOutMs: Long,
+        transitionOut: TransitionType
+    ): RgbMatrix {
+        val identity = floatArrayOf(
+            1f, 0f, 0f, 0f,
+            0f, 1f, 0f, 0f,
+            0f, 0f, 1f, 0f,
+            0f, 0f, 0f, 1f
+        )
+        val scratch = FloatArray(16)
+        val clipDurUs = (outputDurationMs * 1000L).coerceAtLeast(1_000L)
+        val fadeInUs = fadeInMs * 1000L
+        val fadeOutUs = fadeOutMs * 1000L
+        val whipTailUs = if (transitionOut == TransitionType.WHIP_PAN) 160_000L.coerceAtMost(clipDurUs / 4L) else 0L
+        var firstPtsUs = Long.MIN_VALUE
+
+        return RgbMatrix { presentationTimeUs, _ ->
+            if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
+                firstPtsUs = presentationTimeUs
+            }
+            val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
+
+            val fadeFactor = when {
+                fadeInUs > 0L && localUs < fadeInUs ->
+                    (localUs.toFloat() / fadeInUs.toFloat()).coerceIn(0f, 1f)
+                fadeOutUs > 0L && localUs > (clipDurUs - fadeOutUs) -> {
+                    val rem = (clipDurUs - localUs).coerceAtLeast(0L)
+                    (rem.toFloat() / fadeOutUs.toFloat()).coerceIn(0f, 1f)
+                }
+                else -> 1f
+            }
+
+            // Léger boost d'exposition sur la queue d'un Whip Pan pour accentuer l'effet de mouvement rapide
+            val whipProgress = if (whipTailUs > 0L && localUs > (clipDurUs - whipTailUs)) {
+                ((localUs - (clipDurUs - whipTailUs)).toFloat() / whipTailUs.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+
+            if (fadeFactor >= 0.999f && whipProgress <= 0.001f) {
+                identity
+            } else {
+                val gain = fadeFactor * (1f + whipProgress * 0.25f)
+                for (i in 0 until 15) {
+                    scratch[i] = identity[i] * gain
+                }
+                if (whipProgress > 0.001f) {
+                    val flash = whipProgress * 0.08f * fadeFactor
+                    scratch[12] = flash
+                    scratch[13] = flash
+                    scratch[14] = flash
+                }
+                scratch[15] = 1f
+                scratch
+            }
+        }
+    }
+
+    /**
+     * Effet géométrique dynamique de transition (Whip Pan latéral ou Match Cut punch-in).
+     * Retourne null si aucune transformation géométrique n'est requise sur le clip.
+     */
+    fun createDynamicTransitionGeometryEffect(
+        outputDurationMs: Long,
+        transitionIn: TransitionType,
+        transitionOut: TransitionType
+    ): Effect? {
+        val hasIn = transitionIn == TransitionType.WHIP_PAN || transitionIn == TransitionType.MATCH_CUT
+        val hasOut = transitionOut == TransitionType.WHIP_PAN || transitionOut == TransitionType.MATCH_CUT
+        if (!hasIn && !hasOut) return null
+
+        val clipDurUs = (outputDurationMs * 1000L).coerceAtLeast(1_000L)
+        val inWindowUs = 150_000L.coerceAtMost(clipDurUs / 4L)
+        val outWindowUs = 160_000L.coerceAtMost(clipDurUs / 4L)
+        val matrix = Matrix()
+        var firstPtsUs = Long.MIN_VALUE
+
+        return MatrixTransformation { presentationTimeUs ->
+            if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
+                firstPtsUs = presentationTimeUs
+            }
+            val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
+            matrix.reset()
+
+            if (hasIn && localUs < inWindowUs) {
+                val t = 1f - (localUs.toFloat() / inWindowUs.toFloat()).coerceIn(0f, 1f)
+                val eased = t * t
+                when (transitionIn) {
+                    TransitionType.WHIP_PAN -> {
+                        val scale = 1f + 0.14f * eased
+                        matrix.setScale(scale, scale)
+                        matrix.postTranslate(0.18f * eased, 0f)
+                    }
+                    TransitionType.MATCH_CUT -> {
+                        val scale = 1f + 0.06f * eased
+                        matrix.setScale(scale, scale)
+                    }
+                    else -> Unit
+                }
+            } else if (hasOut && localUs > clipDurUs - outWindowUs) {
+                val t = ((localUs - (clipDurUs - outWindowUs)).toFloat() / outWindowUs.toFloat()).coerceIn(0f, 1f)
+                val eased = t * t
+                when (transitionOut) {
+                    TransitionType.WHIP_PAN -> {
+                        val scale = 1f + 0.16f * eased
+                        matrix.setScale(scale, scale)
+                        matrix.postTranslate(-0.22f * eased, 0f)
+                    }
+                    TransitionType.MATCH_CUT -> {
+                        val scale = 1f + 0.07f * eased
+                        matrix.setScale(scale, scale)
+                    }
+                    else -> Unit
+                }
+            }
+            matrix
+        }
+    }
+
+    fun createPresentationCropEffect(outputWidth: Int, outputHeight: Int): Effect =
+        Presentation.createForWidthAndHeight(
+            outputWidth,
+            outputHeight,
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+        )
+
+    /**
+     * Crée le titre d'ouverture.
+     * IMPORTANT : TextOverlay.getText() ne doit JAMAIS retourner une chaîne vide (""),
+     * sinon StaticLayout mesure width=0 et Bitmap.createBitmap(0, h) lève IllegalArgumentException.
+     */
+    fun createOpeningTitleOverlayEffect(
+        titleText: String,
+        subtitleText: String,
+        visibleEndMs: Long
+    ): Effect {
+        val safeTitle = titleText.trim().ifEmpty { "SHORT FILM" }
+        val safeSub = subtitleText.trim()
+        val fullText = if (safeSub.isNotEmpty()) "$safeTitle\n$safeSub" else safeTitle
+        val endUs = (visibleEndMs * 1000L).coerceAtLeast(600_000L)
+
+        val spannable = SpannableString(fullText).apply {
+            setSpan(
+                ForegroundColorSpan(Color.WHITE),
+                0,
+                safeTitle.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
+                StyleSpan(Typeface.BOLD),
+                0,
+                safeTitle.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
+                RelativeSizeSpan(0.62f),
+                0,
+                safeTitle.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            if (safeSub.isNotEmpty()) {
+                val subStart = safeTitle.length + 1
+                setSpan(
+                    RelativeSizeSpan(0.34f),
+                    subStart,
+                    fullText.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                setSpan(
+                    ForegroundColorSpan(Color.argb(230, 232, 168, 56)),
+                    subStart,
+                    fullText.length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        }
+
+        val hiddenSettings = OverlaySettings.Builder()
+            .setAlphaScale(0f)
+            .setScale(0.75f, 0.75f)
+            .setBackgroundFrameAnchor(0f, 0.58f)
+            .build()
+
+        var firstPtsUs = Long.MIN_VALUE
+
+        val overlay = object : TextOverlay() {
+            override fun getText(presentationTimeUs: Long): SpannableString = spannable
+
+            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+                if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
+                    firstPtsUs = presentationTimeUs
+                }
+                val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
+
+                if (localUs < 100_000L || localUs > endUs) {
+                    return hiddenSettings
+                }
+
+                val alpha = when {
+                    localUs < 450_000L -> (localUs - 100_000L) / 350_000f
+                    localUs > endUs - 400_000L -> (endUs - localUs) / 400_000f
+                    else -> 1f
+                }.coerceIn(0f, 1f)
+
+                return OverlaySettings.Builder()
+                    .setAlphaScale(alpha)
+                    .setScale(0.75f, 0.75f)
+                    .setBackgroundFrameAnchor(0f, 0.58f)
+                    .build()
+            }
+        }
+
+        return OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
+    }
+}

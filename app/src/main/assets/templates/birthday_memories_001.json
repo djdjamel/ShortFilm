@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "birthday_memories_001",
+  "name": "Birthday Memories",
+  "tagline": "Immortalisez une fête en un souvenir émouvant et vivant",
+  "description": "Préparatifs, éclats de rire, bougies et complicité : un guide discret pour ne rater aucun moment fort.",
+  "category": "memories",
+  "difficulty": "beginner",
+  "shootingConditions": ["Intérieur ou jardin", "Événement familial", "6 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#E26D8A",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 24,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Tendre & nostalgique",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Souvenir Classique",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.70,
+      "targetDurationSec": 17,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cut",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Festif & spontané",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Story Moderne",
+      "supportedRatios": ["9:16"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_prep",
+      "title": "Scène 1 — Les préparatifs",
+      "narrativeRole": "Créer l'attente joyeuse",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Décor & Table de fête",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Balayez doucement la décoration avant l'arrivée des invités.",
+          "lightingOrSetupTip": "Approchez-vous des sources chaudes (guirlandes, fenêtre).",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_02",
+          "title": "Détail gourmand ou cadeau",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous d'un ruban, d'un verre ou du gâteau en préparation.",
+          "lightingOrSetupTip": "Verrouillez la mise au point sur l'élément principal.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_celebration",
+      "title": "Scène 2 — La célébration",
+      "narrativeRole": "Capturer la spontanéité et les regards",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Éclats de rire & Discussions",
+          "shotType": "medium",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Filmez les invités à la dérobée sans leur demander de poser.",
+          "lightingOrSetupTip": "Tenez le téléphone à hauteur de poitrine pour rester naturel.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_04",
+          "title": "Arrivée du gâteau (Tracking)",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "center_subject",
+          "instruction": "Suivez la personne qui apporte le gâteau illuminé jusqu'à la table.",
+          "lightingOrSetupTip": "Laissez l'exposition s'adapter à la lueur des bougies.",
+          "targetDurationMs": 4500,
+          "minSourceDurationMs": 6500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_souhait",
+      "title": "Scène 3 — Le vœu",
+      "narrativeRole": "Point culminant émotionnel",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Les bougies soufflées",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "center_subject",
+          "instruction": "Cadrez le visage éclairé par les bougies au moment du vœu.",
+          "lightingOrSetupTip": "Démarrez l'enregistrement 2 secondes avant qu'on ne souffle.",
+          "targetDurationMs": 4500,
+          "minSourceDurationMs": 7000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_06",
+          "title": "Embrassade finale",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Reculez légèrement pour embrasser tout le groupe réuni.",
+          "lightingOrSetupTip": "Conservez l'ambiance sonore naturelle pour le mixage.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

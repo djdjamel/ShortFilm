@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "product_showcase_001",
+  "name": "Product Showcase",
+  "tagline": "Mettez en valeur un objet ou une création comme une pub studio",
+  "description": "6 plans précis pensés pour les artisans, marques et créateurs : reveal dramatique, macro-textures, orbite 3D et mise en situation.",
+  "category": "commercial",
+  "difficulty": "intermediate",
+  "shootingConditions": ["Surface épurée", "Éclairage directionnel doux", "6 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#3AAFA9",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 20,
+      "colorGrading": "clean_commercial",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Épuré & premium",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Futura Studio",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.75,
+      "targetDurationSec": 15,
+      "colorGrading": "clean_commercial",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Impact immédiat",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Impact Produit",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_hook",
+      "title": "Scène 1 — Accroche visuelle",
+      "narrativeRole": "Capter l'attention dès la première seconde",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Hero Reveal",
+          "shotType": "medium",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "center_subject",
+          "instruction": "Inclinez la caméra du socle jusqu'au produit parfaitement centré.",
+          "lightingOrSetupTip": "Nettoyez la surface et retirez tout objet distrayant à l'arrière-plan.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Détail de finition",
+          "shotType": "detail",
+          "cameraMovement": "pan_right",
+          "framingGuide": "close_detail",
+          "instruction": "Glissez latéralement très près du logo, de la couture ou de la matière.",
+          "lightingOrSetupTip": "Utilisez l'objectif principal à distance minimale de mise au point nette.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_features",
+      "title": "Scène 2 — Design & Usage",
+      "narrativeRole": "Démontrer le volume et la prise en main",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Orbite 120°",
+          "shotType": "medium",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Décrivez un arc fluide autour du produit pour faire jouer les reflets.",
+          "lightingOrSetupTip": "Un éclairage latéral révèle les reliefs pendant la rotation.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "whip_pan"
+        },
+        {
+          "id": "shot_04",
+          "title": "Geste d'utilisation",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Cadre fixe pendant qu'une main actionne, ouvre ou utilise l'objet.",
+          "lightingOrSetupTip": "Effectuez le geste plus lentement que dans la vie courante.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_packshot",
+      "title": "Scène 3 — Signature finale",
+      "narrativeRole": "Ancrer l'image de marque",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Mise en contexte",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Reculez doucement pour montrer le produit intégré à son environnement.",
+          "lightingOrSetupTip": "Gardez une vitesse constante tout au long du recul.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_06",
+          "title": "Packshot final",
+          "shotType": "medium",
+          "cameraMovement": "push_in",
+          "framingGuide": "center_subject",
+          "instruction": "Léger travelling avant vers le produit posé, laissant de l'espace en haut pour le titre.",
+          "lightingOrSetupTip": "Laissez 2 secondes d'immobilité complète en fin de prise.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

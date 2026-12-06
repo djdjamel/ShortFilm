@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "id": "city_discovery_001",
+  "name": "City Discovery",
+  "tagline": "Architecture, rythme urbain et recoins secrets en 8 plans",
+  "description": "Un portrait cinématographique de ville jouant sur la symétrie des façades, les mouvements de foule et l'ambiance nocturne ou crépusculaire.",
+  "category": "travel",
+  "difficulty": "intermediate",
+  "shootingConditions": ["Centre-ville ou quartier animé", "Architecture verticale", "8 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#4CC9F0",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 30,
+      "colorGrading": "teal_orange",
+      "defaultTransition": "match_cut",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Urbain & atmosphérique",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Architect Sans",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.70,
+      "targetDurationSec": 21,
+      "colorGrading": "teal_orange",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Rythmé & moderne",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Street Impact",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_skyline",
+      "title": "Scène 1 — Lignes urbaines",
+      "narrativeRole": "Poser l'échelle et la géométrie",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Perspective de rue",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "leading_lines",
+          "instruction": "Centrez les lignes de fuite de l'avenue et laissez les passants traverser.",
+          "lightingOrSetupTip": "Utilisez le 0.6x ou 1x pour capter toute la hauteur des façades.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Élévation vers les toits",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "center_subject",
+          "instruction": "Partez du pavé et remontez lentement jusqu'au sommet d'un bâtiment.",
+          "lightingOrSetupTip": "Vitesse constante de bas en haut.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "match_cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_pulse",
+      "title": "Scène 2 — Pouls de la ville",
+      "narrativeRole": "Dynamiser le rythme",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Marche en ville (Tracking)",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Suivez un passant ou un cycliste parallèlement au trottoir.",
+          "lightingOrSetupTip": "Marchez en pliant légèrement les genoux pour amortir les pas.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "whip_pan"
+        },
+        {
+          "id": "shot_04",
+          "title": "Enseigne ou Détail de pierre",
+          "shotType": "detail",
+          "cameraMovement": "pan_right",
+          "framingGuide": "close_detail",
+          "instruction": "Glissez devant un détail typique (balcon, vitrine, horloge, néon).",
+          "lightingOrSetupTip": "Le téléobjectif 2x ou 3.2x isole magnifiquement la texture.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_05",
+          "title": "Passage de tram / circulation",
+          "shotType": "medium",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Gardez l'appareil immobile pendant qu'un véhicule traverse le premier plan.",
+          "lightingOrSetupTip": "Un bon raccord naturel vers le plan suivant.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_atmosphere",
+      "title": "Scène 3 — Atmosphère",
+      "narrativeRole": "Ralentir pour conclure",
+      "shots": [
+        {
+          "id": "shot_06",
+          "title": "Entrée dans une ruelle / café",
+          "shotType": "medium",
+          "cameraMovement": "push_in",
+          "framingGuide": "leading_lines",
+          "instruction": "Avancez doucement sous une arcade ou vers une vitrine illuminée.",
+          "lightingOrSetupTip": "Laissez les reflets habiller l'image.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_07",
+          "title": "Silhouette urbaine",
+          "shotType": "close_up",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Arc de cercle léger autour du sujet avec les lumières en arrière-plan.",
+          "lightingOrSetupTip": "Idéal à l'heure bleue quand les réverbères s'allument.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_08",
+          "title": "Panorama final sur la place",
+          "shotType": "wide",
+          "cameraMovement": "pan_left",
+          "framingGuide": "horizon_level",
+          "instruction": "Balayage ample et serein de droite à gauche sur l'ensemble du quartier.",
+          "lightingOrSetupTip": "Terminez sur un arrêt complet d'une seconde.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

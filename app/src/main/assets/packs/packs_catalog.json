@@ -1,0 +1,24 @@
+{
+  "packs": [
+    {
+      "id": "pack_alpine_roadtrip",
+      "title": "Pack Roadtrip & Sommets",
+      "description": "Template d'évasion grand angle 5 plans conçu pour les routes de montagne et paysages ouverts.",
+      "version": 1,
+      "isPremium": false,
+      "accentHex": "#38BDF8",
+      "templateFiles": ["packs/alpine_roadtrip_001.json"],
+      "templateIds": ["alpine_roadtrip_001"]
+    },
+    {
+      "id": "pack_noir_drama",
+      "title": "Pack Film Noir & Clair-Obscur",
+      "description": "Scénario dramatique nocturne à forts contrastes, transitions match-cut et cadence lente.",
+      "version": 1,
+      "isPremium": true,
+      "accentHex": "#A855F7",
+      "templateFiles": ["packs/film_noir_001.json"],
+      "templateIds": ["film_noir_001"]
+    }
+  ]
+}

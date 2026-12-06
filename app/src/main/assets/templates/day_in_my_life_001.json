@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "id": "day_in_my_life_001",
+  "name": "A Day in My Life",
+  "tagline": "Votre journée du réveil au soir en 9 plans narratifs",
+  "description": "Le format vlog cinématographique par excellence : matin calme, trajets, travail ou création, pause et fin de journée apaisée.",
+  "category": "lifestyle",
+  "difficulty": "beginner",
+  "shootingConditions": ["Chez soi + extérieur", "Journée complète ou demi-journée", "9 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9", "1:1"],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#81B29A",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 30,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Intimiste & posé",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Journal Cinéma",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.72,
+      "targetDurationSec": 22,
+      "colorGrading": "natural_landscape",
+      "defaultTransition": "cut",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Vlog moderne",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Minimal Daily",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_morning",
+      "title": "Scène 1 — Matin",
+      "narrativeRole": "Commencer en douceur",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Lumière à la fenêtre",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Posez le téléphone et filmez l'ouverture des rideaux ou la pièce baignée de jour.",
+          "lightingOrSetupTip": "Posez l'appareil sur une table si possible pour une stabilité absolue.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Routine matinale",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Avancez vers votre petit-déjeuner, montre ou carnet posé.",
+          "lightingOrSetupTip": "Gardez l'arrière-plan épuré.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_03",
+          "title": "Sortie de la maison",
+          "shotType": "medium",
+          "cameraMovement": "reveal",
+          "framingGuide": "leading_lines",
+          "instruction": "Ouvrez la porte et avancez vers l'extérieur en dévoilant la rue.",
+          "lightingOrSetupTip": "Laissez la caméra ajuster l'exposition en sortant.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_daytime",
+      "title": "Scène 2 — Cœur de journée",
+      "narrativeRole": "Montrer votre activité",
+      "shots": [
+        {
+          "id": "shot_04",
+          "title": "Trajet",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Filmez vos pas ou la vue latérale pendant le déplacement.",
+          "lightingOrSetupTip": "La stabilisation vidéo lisse les vibrations.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_05",
+          "title": "Espace de travail / Projet",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Panoramique lent sur votre bureau, atelier ou lieu d'activité.",
+          "lightingOrSetupTip": "Évitez de filmer face à un écran surexposé.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_06",
+          "title": "Geste précis / Création",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "close_detail",
+          "instruction": "Gros plan fixe sur vos mains en train de travailler, cuisiner ou écrire.",
+          "lightingOrSetupTip": "Placez la caméra à 45° au-dessus du plan de travail.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cross_dissolve"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_evening",
+      "title": "Scène 3 — Soirée",
+      "narrativeRole": "Relâcher la pression et conclure",
+      "shots": [
+        {
+          "id": "shot_07",
+          "title": "Balade ou Pause extérieure",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "horizon_level",
+          "instruction": "Reculez doucement pour montrer l'ambiance de fin d'après-midi.",
+          "lightingOrSetupTip": "Cherchez une lumière chaude latérale.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_08",
+          "title": "Sourire / Portrait spontané",
+          "shotType": "close_up",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Léger arc de cercle face caméra ou sur un proche en fin de journée.",
+          "lightingOrSetupTip": "Vous pouvez basculer sur la caméra frontale si vous filmez seul.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_09",
+          "title": "Ambiance nocturne calme",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "horizon_level",
+          "instruction": "Inclinez doucement vers une lampe chaude ou le ciel du soir.",
+          "lightingOrSetupTip": "Terminez sans mouvement brusque.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

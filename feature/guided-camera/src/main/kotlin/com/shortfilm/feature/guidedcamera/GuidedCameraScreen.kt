@@ -1,0 +1,1131 @@
+package com.shortfilm.feature.guidedcamera
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shortfilm.core.camera.GuidedCameraSessionController
+import com.shortfilm.core.camera.RecordingSessionState
+import com.shortfilm.core.common.DurationFormatters
+import com.shortfilm.core.designsystem.component.CameraMovementGuideCanvas
+import com.shortfilm.core.designsystem.component.CinemaBadge
+import com.shortfilm.core.designsystem.theme.CinemaCrimson
+import com.shortfilm.core.designsystem.theme.CinemaGold
+import com.shortfilm.core.designsystem.theme.CinemaOutline
+import com.shortfilm.core.designsystem.theme.CinemaSuccess
+import com.shortfilm.core.designsystem.theme.CinemaSurface
+import com.shortfilm.core.designsystem.theme.CinemaSurfaceElevated
+import com.shortfilm.core.designsystem.theme.CinemaTeal
+import com.shortfilm.core.designsystem.theme.parseHexColorOrDefault
+import com.shortfilm.domain.model.AspectRatio
+import com.shortfilm.domain.model.FramingGuide
+import com.shortfilm.domain.model.HardwareProfileTier
+import com.shortfilm.domain.model.LiveAssistanceTelemetry
+import com.shortfilm.domain.model.NormalizedBoundingBox
+import com.shortfilm.domain.model.ShotRecommendation
+import com.shortfilm.domain.model.SubjectPresenceState
+import com.shortfilm.domain.model.VideoTake
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+@Composable
+fun GuidedCameraRoute(
+    onBackToPreparation: () -> Unit,
+    viewModel: GuidedCameraViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        hasCameraPermission = grants[Manifest.permission.CAMERA] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        hasAudioPermission = grants[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission || !hasAudioPermission) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            )
+        }
+    }
+
+    state.previewingTake?.let { take ->
+        val selectedId = state.activeProjectShot?.selectedTake?.id
+        TakeVideoPlayerDialog(
+            take = take,
+            isCurrentlySelected = take.id == selectedId,
+            onDismiss = viewModel::closeTakePreview,
+            onSelectPreferred = { viewModel.markTakeAsPreferred(take) },
+            onDelete = { viewModel.deleteTake(take) }
+        )
+    }
+
+    if (!hasCameraPermission) {
+        CameraPermissionGate(
+            onBack = onBackToPreparation,
+            onRequestPermissions = {
+                permissionLauncher.launch(
+                    arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                )
+            }
+        )
+    } else {
+        GuidedCameraScreen(
+            state = state,
+            hasAudioPermission = hasAudioPermission,
+            onBack = onBackToPreparation,
+            onPreviousShot = viewModel::goToPreviousShot,
+            onNextShot = viewModel::goToNextShot,
+            onPrepareNextFile = viewModel::prepareOutputFileForCurrentShot,
+            onRecordingCompleted = viewModel::onRecordingFinished,
+            onRecordingError = viewModel::onRecordingError,
+            onOpenTakePreview = viewModel::openTakePreview,
+            onConsumeStatusMessage = viewModel::clearStatusMessage,
+            onDismissRecommendation = viewModel::dismissRecommendation
+        )
+    }
+}
+
+@Composable
+private fun CameraPermissionGate(
+    onBack: () -> Unit,
+    onRequestPermissions: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.Videocam,
+            contentDescription = null,
+            tint = CinemaGold,
+            modifier = Modifier.size(56.dp)
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Autorisation Caméra & Micro requise",
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Short Film Maker utilise CameraX localement pour vous guider pendant le cadrage et enregistrer chaque prise sur votre téléphone.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = CinemaSurfaceElevated)) {
+                Text("Retour", color = Color.White)
+            }
+            Button(onClick = onRequestPermissions, colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)) {
+                Text("Autoriser la caméra", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuidedCameraScreen(
+    state: GuidedCameraUiState,
+    hasAudioPermission: Boolean,
+    onBack: () -> Unit,
+    onPreviousShot: () -> Unit,
+    onNextShot: () -> Unit,
+    onPrepareNextFile: () -> java.io.File?,
+    onRecordingCompleted: (java.io.File, Float, ShotRecommendation) -> Unit,
+    onRecordingError: (String) -> Unit,
+    onOpenTakePreview: (VideoTake) -> Unit,
+    onConsumeStatusMessage: () -> Unit,
+    onDismissRecommendation: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val controller = remember(context) { GuidedCameraSessionController(context.applicationContext) }
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+
+    DisposableEffect(controller) {
+        onDispose { controller.release() }
+    }
+
+    val recordingState by controller.recordingState.collectAsStateWithLifecycle()
+    val currentZoom by controller.currentZoomRatio.collectAsStateWithLifecycle()
+    val isFrontCamera by controller.isUsingFrontCamera.collectAsStateWithLifecycle()
+    val telemetry by controller.telemetry.collectAsStateWithLifecycle()
+
+    var showReferenceCard by remember { mutableStateOf(true) }
+    var lastTapFocusOffset by remember { mutableStateOf<Offset?>(null) }
+
+    LaunchedEffect(lastTapFocusOffset) {
+        if (lastTapFocusOffset != null) {
+            delay(1100L)
+            lastTapFocusOffset = null
+        }
+    }
+
+    LaunchedEffect(state.statusMessage) {
+        val msg = state.statusMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            onConsumeStatusMessage()
+        }
+    }
+
+    val project = state.project
+    val activeProjectShot = state.activeProjectShot
+    val activeTemplateShot = activeProjectShot?.templateShot
+
+    LaunchedEffect(
+        activeTemplateShot?.id,
+        activeTemplateShot?.cameraMovement,
+        activeTemplateShot?.framingGuide,
+        activeTemplateShot?.shotType
+    ) {
+        val shot = activeTemplateShot ?: return@LaunchedEffect
+        controller.setShotGuidance(
+            movement = shot.cameraMovement,
+            framingGuide = shot.framingGuide,
+            shotType = shot.shotType
+        )
+    }
+
+    val prefer4K = state.capabilities?.tier == HardwareProfileTier.PREMIUM &&
+        state.capabilities.isThermalNominal
+    val enableStab = (activeTemplateShot?.stabilizationRequired ?: true) &&
+        (state.capabilities?.supportsVideoStabilization ?: false)
+
+    LaunchedEffect(lifecycleOwner, isFrontCamera, prefer4K, enableStab) {
+        runCatching {
+            controller.bindToLifecycle(
+                lifecycleOwner = lifecycleOwner,
+                previewView = previewView,
+                prefer4K = prefer4K,
+                enableVideoStabilization = enableStab,
+                useFrontCamera = isFrontCamera
+            )
+        }.onFailure { e ->
+            onRecordingError("Initialisation caméra impossible : ${e.message}")
+        }
+    }
+
+    if (project == null || activeProjectShot == null || activeTemplateShot == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Préparation du viseur...", color = Color.White)
+        }
+        return
+    }
+
+    val accent = parseHexColorOrDefault(project.template.accentHex)
+    val isRecording = recordingState is RecordingSessionState.RecordingActive
+    val elapsedMs = (recordingState as? RecordingSessionState.RecordingActive)?.elapsedMs ?: 0L
+    val minDurationMs = activeTemplateShot.minSourceDurationMs
+    val usableDurationMs = activeTemplateShot.effectiveDurationMs(project.activeProfileSpec)
+    val reachedMinDuration = elapsedMs >= minDurationMs
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        // 1. Retour CameraX en direct avec mise au point tactile
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        lastTapFocusOffset = offset
+                        controller.tapToFocus(previewView, offset.x, offset.y)
+                    }
+                }
+        )
+
+        // 2. Masque de ratio & Grille de cadrage cinéma + Boîte ML Kit sujet + Anneau focus
+        ViewfinderFramingOverlay(
+            aspectRatio = project.aspectRatio,
+            framingGuide = activeTemplateShot.framingGuide,
+            focusTapPoint = lastTapFocusOffset,
+            subjectBox = telemetry.subjectNormalizedBox,
+            subjectPresence = telemetry.subjectPresenceState,
+            accentColor = accent,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // 3. Interface HUD haute + basse
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // === Zone Haute : Barre plateau + Assistance Niveau 2 + Guide PiP ===
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TopDirectorBar(
+                    projectTitle = project.title,
+                    shotIndex = state.activeShotIndex,
+                    totalShots = project.totalShotsCount,
+                    isRecording = isRecording,
+                    canSwitchLens = state.capabilities?.hasFrontCamera == true,
+                    onBack = {
+                        if (isRecording) controller.stopRecording()
+                        onBack()
+                    },
+                    onPreviousShot = onPreviousShot,
+                    onNextShot = onNextShot,
+                    onToggleReference = { showReferenceCard = !showReferenceCard },
+                    isReferenceVisible = showReferenceCard,
+                    controller = controller,
+                    lifecycleOwner = lifecycleOwner,
+                    previewView = previewView,
+                    prefer4K = prefer4K,
+                    enableStab = enableStab,
+                    isFrontCamera = isFrontCamera
+                )
+
+                Level2TelemetryStrip(telemetry = telemetry)
+
+                AnimatedVisibility(visible = showReferenceCard) {
+                    ReferenceInstructionPipCard(
+                        shotOrderIndex = state.activeShotIndex,
+                        title = activeTemplateShot.title,
+                        shotTypeLabel = activeTemplateShot.shotType.labelFr,
+                        instruction = activeTemplateShot.instruction,
+                        movement = activeTemplateShot.cameraMovement,
+                        framingGuide = activeTemplateShot.framingGuide,
+                        accentColor = accent
+                    )
+                }
+            }
+
+            // === Zone Basse : Optiques Zoom + Barre durée + Tiroir des Takes + Déclencheur ===
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                SnackbarHost(hostState = snackbarHostState)
+
+                val rec = state.lastTakeRecommendation
+                if (rec != null && rec != ShotRecommendation.GOOD_TAKE && !isRecording) {
+                    SmartShotRecommendationBanner(
+                        recommendation = rec,
+                        onDismiss = onDismissRecommendation
+                    )
+                }
+
+                // Sélecteur d'optiques / zoom (ex. 0.6x, 1x, 2x, 3.2x, 5x sur Xiaomi 13 Ultra)
+                val presets = state.capabilities?.zoomPresets.orEmpty()
+                if (!isFrontCamera && presets.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xB80A0C10))
+                            .border(1.dp, CinemaOutline, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        presets.forEach { preset ->
+                            val isSelected = abs(currentZoom - preset.zoomRatio) < 0.18f
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) CinemaGold else Color.Transparent)
+                                    .clickable { controller.setZoomRatio(preset.zoomRatio) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.Black else Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Panneau de contrôle bas translucide
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xD90E121B))
+                        .border(1.dp, CinemaOutline, RoundedCornerShape(22.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Indicateur temporel double seuil
+                    RecordingDurationGuidanceBar(
+                        isRecording = isRecording,
+                        elapsedMs = elapsedMs,
+                        minSourceDurationMs = minDurationMs,
+                        usableDurationMs = usableDurationMs,
+                        reachedMinDuration = reachedMinDuration
+                    )
+
+                    // Tiroir horizontal des prises (Takes) du plan courant
+                    if (activeProjectShot.takes.isNotEmpty() && !isRecording) {
+                        TakesHorizontalStrip(
+                            takes = activeProjectShot.takes,
+                            selectedTakeId = activeProjectShot.selectedTake?.id,
+                            onTapTake = onOpenTakePreview
+                        )
+                    }
+
+                    // Ligne du bouton d'enregistrement + navigation rapide plan suivant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${activeProjectShot.takes.size} prise(s)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                            state.capabilities?.let { caps ->
+                                Text(
+                                    text = caps.tier.labelFr,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = CinemaGold
+                                )
+                            }
+                        }
+
+                        RecordShutterButton(
+                            isRecording = isRecording,
+                            isSaving = recordingState is RecordingSessionState.Saving,
+                            reachedMinDuration = reachedMinDuration,
+                            onClick = {
+                                if (isRecording) {
+                                    controller.stopRecording()
+                                } else {
+                                    val file = onPrepareNextFile()
+                                    if (file != null) {
+                                        controller.startRecording(
+                                            outputFile = file,
+                                            withAudio = hasAudioPermission,
+                                            onCompleted = onRecordingCompleted,
+                                            onError = onRecordingError
+                                        )
+                                    }
+                                }
+                            }
+                        )
+
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            if (!isRecording && state.activeShotIndex < project.totalShotsCount - 1) {
+                                Button(
+                                    onClick = onNextShot,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (activeProjectShot.isCaptured) CinemaTeal else CinemaSurfaceElevated
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "Suivant",
+                                        color = if (activeProjectShot.isCaptured) Color.Black else Color.White,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                        contentDescription = null,
+                                        tint = if (activeProjectShot.isCaptured) Color.Black else Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else if (!isRecording && activeProjectShot.isCaptured) {
+                                Button(
+                                    onClick = onBack,
+                                    colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text("Terminer", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopDirectorBar(
+    projectTitle: String,
+    shotIndex: Int,
+    totalShots: Int,
+    isRecording: Boolean,
+    canSwitchLens: Boolean,
+    onBack: () -> Unit,
+    onPreviousShot: () -> Unit,
+    onNextShot: () -> Unit,
+    onToggleReference: () -> Unit,
+    isReferenceVisible: Boolean,
+    controller: GuidedCameraSessionController,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    previewView: PreviewView,
+    prefer4K: Boolean,
+    enableStab: Boolean,
+    isFrontCamera: Boolean
+) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xCC0A0C10))
+            .border(1.dp, CinemaOutline, RoundedCornerShape(16.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour au plateau", tint = Color.White)
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            IconButton(
+                onClick = onPreviousShot,
+                enabled = !isRecording && shotIndex > 0
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
+                    contentDescription = "Plan précédent",
+                    tint = if (!isRecording && shotIndex > 0) Color.White else Color.White.copy(alpha = 0.3f)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "PLAN %02d / %02d".format(shotIndex + 1, totalShots),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CinemaGold,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = projectTitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = onNextShot,
+                enabled = !isRecording && shotIndex < totalShots - 1
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                    contentDescription = "Plan suivant",
+                    tint = if (!isRecording && shotIndex < totalShots - 1) Color.White else Color.White.copy(alpha = 0.3f)
+                )
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onToggleReference) {
+                Icon(
+                    imageVector = if (isReferenceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                    contentDescription = "Afficher/Masquer le guide",
+                    tint = CinemaTeal
+                )
+            }
+            if (canSwitchLens) {
+                IconButton(
+                    enabled = !isRecording,
+                    onClick = {
+                        scope.launch {
+                            controller.bindToLifecycle(
+                                lifecycleOwner = lifecycleOwner,
+                                previewView = previewView,
+                                prefer4K = prefer4K,
+                                enableVideoStabilization = enableStab,
+                                useFrontCamera = !isFrontCamera
+                            )
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Cameraswitch,
+                        contentDescription = "Changer de caméra",
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
+    val bannerColor = if (telemetry.isWarning) Color(0xCC5A1E1E) else Color(0xBF102825)
+    val accent = if (telemetry.isWarning) Color(0xFFFF8A80) else CinemaTeal
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(bannerColor)
+            .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                CinemaBadge(
+                    text = telemetry.stabilityState.labelFr,
+                    containerColor = Color(0x66000000),
+                    contentColor = Color.White
+                )
+                CinemaBadge(
+                    text = telemetry.exposureState.labelFr,
+                    containerColor = Color(0x66000000),
+                    contentColor = Color.White
+                )
+                CinemaBadge(
+                    text = telemetry.sharpnessState.labelFr,
+                    containerColor = Color(0x66000000),
+                    contentColor = Color.White
+                )
+                if (telemetry.subjectDetected) {
+                    val subjectColor = if (telemetry.subjectPresenceState == SubjectPresenceState.OFF_FRAME) {
+                        CinemaGold
+                    } else {
+                        CinemaTeal
+                    }
+                    CinemaBadge(
+                        text = telemetry.subjectKindFr ?: "Sujet",
+                        containerColor = subjectColor.copy(alpha = 0.25f),
+                        contentColor = subjectColor
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "${telemetry.liveQualityScore.toInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Text(
+            text = telemetry.coachingMessageFr,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ReferenceInstructionPipCard(
+    shotOrderIndex: Int,
+    title: String,
+    shotTypeLabel: String,
+    instruction: String,
+    movement: com.shortfilm.domain.model.CameraMovement,
+    framingGuide: FramingGuide,
+    accentColor: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xCC0D111A))
+            .border(1.dp, CinemaOutline, RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CameraMovementGuideCanvas(
+            movement = movement,
+            framingGuide = framingGuide,
+            accentColor = accentColor,
+            showLabelOverlay = false,
+            modifier = Modifier.size(width = 76.dp, height = 76.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = "%02d · %s (%s)".format(shotOrderIndex + 1, title, shotTypeLabel),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = movement.labelFr,
+                style = MaterialTheme.typography.labelMedium,
+                color = accentColor
+            )
+            Text(
+                text = instruction,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordingDurationGuidanceBar(
+    isRecording: Boolean,
+    elapsedMs: Long,
+    minSourceDurationMs: Long,
+    usableDurationMs: Long,
+    reachedMinDuration: Boolean
+) {
+    val progress = if (minSourceDurationMs > 0L) {
+        (elapsedMs.toFloat() / minSourceDurationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isRecording) {
+                    if (reachedMinDuration) {
+                        "✓ Prise valide (${DurationFormatters.formatMillisAsSeconds(elapsedMs)})"
+                    } else {
+                        "REC ${DurationFormatters.formatMillisAsSeconds(elapsedMs)} / ${DurationFormatters.formatMillisAsSeconds(minSourceDurationMs)}"
+                    }
+                } else {
+                    "Conseillé : ${DurationFormatters.formatMillisAsSeconds(minSourceDurationMs)} · Montage : ${DurationFormatters.formatMillisAsSeconds(usableDurationMs)}"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    isRecording && reachedMinDuration -> CinemaSuccess
+                    isRecording -> CinemaGold
+                    else -> Color.White.copy(alpha = 0.85f)
+                },
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        if (isRecording) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = if (reachedMinDuration) CinemaSuccess else CinemaGold,
+                trackColor = Color.White.copy(alpha = 0.18f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TakesHorizontalStrip(
+    takes: List<VideoTake>,
+    selectedTakeId: String?,
+    onTapTake: (VideoTake) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(takes, key = { it.id }) { take ->
+            val selected = take.id == selectedTakeId
+            val bitmap by produceState<ImageBitmap?>(initialValue = null, take.thumbnailUri) {
+                value = withContext(Dispatchers.IO) {
+                    take.thumbnailUri?.let { path ->
+                        runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 88.dp, height = 62.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(CinemaSurface)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) CinemaGold else CinemaOutline,
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onTapTake(take) }
+            ) {
+                bitmap?.let { bmp ->
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = "Take ${take.takeNumber}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x66000000))
+                )
+                Icon(
+                    imageVector = Icons.Default.PlayCircleOutline,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .align(Alignment.Center)
+                )
+                Text(
+                    text = "T${take.takeNumber} · ${DurationFormatters.formatMillisAsSeconds(take.durationMs)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(4.dp)
+                )
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Retenue",
+                        tint = CinemaGold,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordShutterButton(
+    isRecording: Boolean,
+    isSaving: Boolean,
+    reachedMinDuration: Boolean,
+    onClick: () -> Unit
+) {
+    val ringColor = if (isRecording && reachedMinDuration) CinemaSuccess else Color.White
+    Box(
+        modifier = Modifier
+            .size(74.dp)
+            .clip(CircleShape)
+            .border(4.dp, ringColor, CircleShape)
+            .clickable(enabled = !isSaving, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (isRecording) 30.dp else 56.dp)
+                .clip(if (isRecording) RoundedCornerShape(8.dp) else CircleShape)
+                .background(CinemaCrimson)
+        )
+    }
+}
+
+@Composable
+private fun SmartShotRecommendationBanner(
+    recommendation: ShotRecommendation,
+    onDismiss: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xE63D2508))
+            .border(1.dp, CinemaGold, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Smart Shot Assistant · ${recommendation.labelFr}",
+                style = MaterialTheme.typography.labelLarge,
+                color = CinemaGold,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = recommendation.adviceFr,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White
+            )
+        }
+        Button(
+            onClick = onDismiss,
+            colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text("Compris", color = Color.Black, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun ViewfinderFramingOverlay(
+    aspectRatio: AspectRatio,
+    framingGuide: FramingGuide,
+    focusTapPoint: Offset?,
+    subjectBox: NormalizedBoundingBox?,
+    subjectPresence: SubjectPresenceState,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val screenW = size.width
+        val screenH = size.height
+        val targetRatio = aspectRatio.ratioValue
+        val screenRatio = screenW / screenH.coerceAtLeast(1f)
+
+        val frameLeft: Float
+        val frameTop: Float
+        val frameW: Float
+        val frameH: Float
+
+        if (targetRatio > screenRatio) {
+            // Plus large que l'écran (ex. 16:9 ou 1:1 en portrait) -> barres letterbox haut/bas
+            frameW = screenW
+            frameH = screenW / targetRatio
+            frameLeft = 0f
+            frameTop = (screenH - frameH) / 2f
+            val matteColor = Color(0xA6000000)
+            drawRect(matteColor, Offset(0f, 0f), Size(screenW, frameTop))
+            drawRect(matteColor, Offset(0f, frameTop + frameH), Size(screenW, screenH - frameTop - frameH))
+        } else {
+            frameH = screenH
+            frameW = screenH * targetRatio
+            frameTop = 0f
+            frameLeft = (screenW - frameW) / 2f
+            if (frameLeft > 2f) {
+                val matteColor = Color(0xA6000000)
+                drawRect(matteColor, Offset(0f, 0f), Size(frameLeft, screenH))
+                drawRect(matteColor, Offset(frameLeft + frameW, 0f), Size(frameLeft, screenH))
+            }
+        }
+
+        // Contour discret de la zone utile
+        drawRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(frameLeft, frameTop),
+            size = Size(frameW, frameH),
+            style = Stroke(width = 1.5f)
+        )
+
+        val guideColor = Color.White.copy(alpha = 0.25f)
+        val dashed = PathEffect.dashPathEffect(floatArrayOf(14f, 14f), 0f)
+
+        when (framingGuide) {
+            FramingGuide.RULE_OF_THIRDS -> {
+                val w3 = frameW / 3f
+                val h3 = frameH / 3f
+                drawLine(guideColor, Offset(frameLeft + w3, frameTop), Offset(frameLeft + w3, frameTop + frameH), 1.4f)
+                drawLine(guideColor, Offset(frameLeft + 2 * w3, frameTop), Offset(frameLeft + 2 * w3, frameTop + frameH), 1.4f)
+                drawLine(guideColor, Offset(frameLeft, frameTop + h3), Offset(frameLeft + frameW, frameTop + h3), 1.4f)
+                drawLine(guideColor, Offset(frameLeft, frameTop + 2 * h3), Offset(frameLeft + frameW, frameTop + 2 * h3), 1.4f)
+            }
+            FramingGuide.CENTER_SUBJECT -> {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.45f),
+                    radius = minOf(frameW, frameH) * 0.24f,
+                    center = Offset(frameLeft + frameW / 2f, frameTop + frameH / 2f),
+                    style = Stroke(width = 2f, pathEffect = dashed)
+                )
+            }
+            FramingGuide.HORIZON_LEVEL -> {
+                val y = frameTop + frameH * 0.45f
+                drawLine(
+                    color = CinemaTeal.copy(alpha = 0.55f),
+                    start = Offset(frameLeft + frameW * 0.06f, y),
+                    end = Offset(frameLeft + frameW * 0.94f, y),
+                    strokeWidth = 2.4f,
+                    pathEffect = dashed
+                )
+            }
+            FramingGuide.CLOSE_DETAIL -> {
+                val mx = frameW * 0.20f
+                val my = frameH * 0.22f
+                drawRoundRect(
+                    color = accentColor.copy(alpha = 0.5f),
+                    topLeft = Offset(frameLeft + mx, frameTop + my),
+                    size = Size(frameW - 2 * mx, frameH - 2 * my),
+                    cornerRadius = CornerRadius(24f, 24f),
+                    style = Stroke(width = 2.2f, pathEffect = dashed)
+                )
+            }
+            FramingGuide.LEADING_LINES -> {
+                val vanish = Offset(frameLeft + frameW * 0.5f, frameTop + frameH * 0.40f)
+                drawLine(guideColor, Offset(frameLeft, frameTop + frameH), vanish, 1.8f, pathEffect = dashed)
+                drawLine(guideColor, Offset(frameLeft + frameW, frameTop + frameH), vanish, 1.8f, pathEffect = dashed)
+            }
+        }
+
+        subjectBox?.let { box ->
+            val boxColor = if (subjectPresence == SubjectPresenceState.OFF_FRAME) {
+                CinemaGold
+            } else {
+                CinemaTeal
+            }
+            val bLeft = box.left * screenW
+            val bTop = box.top * screenH
+            val bW = (box.right - box.left) * screenW
+            val bH = (box.bottom - box.top) * screenH
+            drawRoundRect(
+                color = boxColor.copy(alpha = 0.8f),
+                topLeft = Offset(bLeft, bTop),
+                size = Size(bW, bH),
+                cornerRadius = CornerRadius(14f, 14f),
+                style = Stroke(width = 3f)
+            )
+        }
+
+        focusTapPoint?.let { pt ->
+            drawCircle(
+                color = CinemaGold,
+                radius = 44f,
+                center = pt,
+                style = Stroke(width = 3f)
+            )
+        }
+    }
+}

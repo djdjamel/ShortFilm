@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "id": "coffee_moments_001",
+  "name": "Coffee Moments",
+  "tagline": "La poésie d'une pause café en 5 plans chaleureux",
+  "description": "Idéal pour s'initier au tournage guidé en intérieur : jeux de lumière près d'une fenêtre, gestes précis et ambiance feutrée.",
+  "category": "lifestyle",
+  "difficulty": "beginner",
+  "shootingConditions": ["Intérieur près d'une fenêtre", "Table dégagée", "5 plans courts"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#D49B6A",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 15,
+      "colorGrading": "vintage_film",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Lo-Fi chaleureux",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Éditorial Minimal",
+      "supportedRatios": ["9:16", "16:9"]
+    },
+    "social": {
+      "durationScale": 0.75,
+      "targetDurationSec": 11,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cut",
+      "musicTrackId": "coffee_acoustic_01",
+      "musicTitle": "Morning Warmth",
+      "musicMood": "Rythme cosy",
+      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "titleTypography": "Clean Reel",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_ambiance",
+      "title": "Scène 1 — L'atmosphère",
+      "narrativeRole": "Installer le calme du lieu",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Table & Lumière du matin",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Cadrez la table ou le comptoir baigné par la lumière latérale.",
+          "lightingOrSetupTip": "Coupez l'éclairage artificiel plafonnier pour garder une lumière douce.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_preparation",
+      "title": "Scène 2 — Le geste",
+      "narrativeRole": "Capturer la texture et le mouvement du liquide",
+      "shots": [
+        {
+          "id": "shot_02",
+          "title": "Extraction ou Versement",
+          "shotType": "detail",
+          "cameraMovement": "static",
+          "framingGuide": "close_detail",
+          "instruction": "Gros plan fixe sur le café versé dans la tasse.",
+          "lightingOrSetupTip": "Placez l'objectif à hauteur de la tasse plutôt qu'en plongée.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_03",
+          "title": "Mouvement orbital autour de la tasse",
+          "shotType": "close_up",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Tournez lentement en arc de cercle autour de la tasse fumante.",
+          "lightingOrSetupTip": "Un contre-jour fait ressortir la vapeur au-dessus de la tasse.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_degustation",
+      "title": "Scène 3 — L'instant",
+      "narrativeRole": "Humaniser et conclure",
+      "shots": [
+        {
+          "id": "shot_04",
+          "title": "Mains autour de la tasse",
+          "shotType": "close_up",
+          "cameraMovement": "push_in",
+          "framingGuide": "center_subject",
+          "instruction": "Avancez légèrement vers les mains saisissant la tasse.",
+          "lightingOrSetupTip": "Mouvement subtil de 10 à 15 cm seulement.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_05",
+          "title": "Regard par la fenêtre",
+          "shotType": "medium",
+          "cameraMovement": "pan_left",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Léger panoramique reliant la tasse à la vue extérieure.",
+          "lightingOrSetupTip": "Gardez un mouvement lent et régulier jusqu'à l'arrêt.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "id": "travel_cinematic_001",
+  "name": "Travel Cinematic",
+  "tagline": "Transformez une escapade en court-métrage d'aventure",
+  "description": "Un récit de voyage complet en 8 plans structurés : ouverture grand-angle, immersion en mouvement, détails sensoriels et plan final contemplatif.",
+  "category": "travel",
+  "difficulty": "beginner",
+  "shootingConditions": ["Lumière naturelle / Golden Hour", "Extérieur dégagé", "8 plans guidés"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9", "1:1"],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#E8A838",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 30,
+      "colorGrading": "warm_cinema",
+      "defaultTransition": "cross_dissolve",
+      "musicTrackId": "travel_ambient_01",
+      "musicTitle": "Horizon Drift",
+      "musicMood": "Ambiant & orchestral",
+      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "titleTypography": "Serif Cinéma Espacé",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.68,
+      "targetDurationSec": 20,
+      "colorGrading": "teal_orange",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Rythmé & percutant",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Sans-Serif Animé",
+      "supportedRatios": ["9:16", "1:1"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_intro",
+      "title": "Scène 1 — Introduction",
+      "narrativeRole": "Ancrer le lieu et l'atmosphère dès les premières secondes",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Plan d'ensemble (Establishing Shot)",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "horizon_level",
+          "instruction": "Cadrez le paysage principal en alignant l'horizon et gardez la caméra immobile.",
+          "lightingOrSetupTip": "Privilégiez une lumière rasante du matin ou de fin d'après-midi.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve",
+          "scoringWeights": { "sharpness": 0.35, "motion": 0.15, "exposure": 0.25, "framing": 0.25 }
+        },
+        {
+          "id": "shot_02",
+          "title": "Révélation du décor (Reveal)",
+          "shotType": "wide",
+          "cameraMovement": "reveal",
+          "framingGuide": "leading_lines",
+          "instruction": "Démarrez derrière un élément du premier plan (mur, arbre) puis décalez-vous doucement pour révéler la vue.",
+          "lightingOrSetupTip": "Gardez les coudes collés au buste pour un déplacement fluide.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_exploration",
+      "title": "Scène 2 — Exploration",
+      "narrativeRole": "Suivre le mouvement et capter les détails sensoriels du lieu",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Suivi latéral (Tracking Shot)",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Accompagnez latéralement une personne qui marche à vitesse régulière.",
+          "lightingOrSetupTip": "Placez le sujet sur le tiers gauche ou droit pour laisser de l'espace devant son regard.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut",
+          "scoringWeights": { "sharpness": 0.25, "motion": 0.40, "exposure": 0.20, "framing": 0.15 }
+        },
+        {
+          "id": "shot_04",
+          "title": "Texture & Détail local",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous très lentement d'un détail typique (pierre, feuillage, carte, enseigne).",
+          "lightingOrSetupTip": "Touchez l'écran sur le détail pour verrouiller la mise au point.",
+          "targetDurationMs": 2500,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_05",
+          "title": "Panoramique d'ambiance",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "horizon_level",
+          "instruction": "Balayez lentement la scène de gauche à droite sans accélérer à la fin.",
+          "lightingOrSetupTip": "Comptez environ 6 secondes régulières pour parcourir 45 degrés.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        },
+        {
+          "id": "shot_06",
+          "title": "Regard ou Silhouette",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Gros plan calme d'un regard tourné vers l'horizon ou d'une silhouette à contre-jour.",
+          "lightingOrSetupTip": "Évitez le soleil plein face : placez la source lumineuse de trois-quarts.",
+          "targetDurationMs": 3500,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_finale",
+      "title": "Scène 3 — Conclusion",
+      "narrativeRole": "Clôturer l'histoire sur une émotion durable",
+      "shots": [
+        {
+          "id": "shot_07",
+          "title": "Éloignement progressif (Pull Out)",
+          "shotType": "medium",
+          "cameraMovement": "pull_out",
+          "framingGuide": "center_subject",
+          "instruction": "Reculez de quelques pas tout en gardant le sujet au centre du cadre.",
+          "lightingOrSetupTip": "Vérifiez l'absence d'obstacle derrière vous avant d'enregistrer.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cross_dissolve"
+        },
+        {
+          "id": "shot_08",
+          "title": "Plan final contemplatif",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "horizon_level",
+          "instruction": "Inclinez doucement la caméra du sol vers le ciel ou l'horizon lointain.",
+          "lightingOrSetupTip": "Ralenti 60 fps pris en charge si votre appareil le permet.",
+          "targetDurationMs": 5000,
+          "minSourceDurationMs": 7000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

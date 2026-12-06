@@ -1,0 +1,51 @@
+package com.shortfilm.engine.renderer
+
+import com.shortfilm.domain.model.AspectRatio
+import com.shortfilm.domain.model.ColorGradingProfile
+import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.engine.timeline.FilmTimeline
+
+data class RenderRequestOptions(
+    val colorGradingOverride: ColorGradingProfile? = null,
+    val speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
+    val keepOriginalAudio: Boolean = false,
+    val showOpeningTitle: Boolean = true,
+    val shortEdgePx: Int = 1080,
+    val multiVersion: Boolean = false
+)
+
+data class ExportedFilmArtifact(
+    val versionLabel: String,
+    val renderProfile: RenderProfile,
+    val aspectRatio: AspectRatio,
+    val localMp4Path: String,
+    val galleryContentUri: String?,
+    val durationMs: Long,
+    val fileSizeBytes: Long,
+    val resolutionLabel: String
+)
+
+sealed interface ActiveRenderState {
+    data object Idle : ActiveRenderState
+    data class PreparingTimeline(val projectId: String) : ActiveRenderState
+    data class Rendering(
+        val projectId: String,
+        val progressPercent: Int,
+        val timeline: FilmTimeline,
+        val versionIndex: Int = 1,
+        val totalVersions: Int = 1,
+        val versionLabel: String = "",
+        val thermalWarning: Boolean = false
+    ) : ActiveRenderState
+    data class Completed(
+        val projectId: String,
+        val outputs: List<ExportedFilmArtifact>,
+        val thermalDowngradedTo1080p: Boolean = false
+    ) : ActiveRenderState
+    data class Failed(
+        val projectId: String,
+        val errorMessage: String
+    ) : ActiveRenderState
+    data class Cancelled(val projectId: String) : ActiveRenderState
+}

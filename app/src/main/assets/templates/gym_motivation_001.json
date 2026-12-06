@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "id": "gym_motivation_001",
+  "name": "Gym Motivation",
+  "tagline": "Intensité, concentration et dépassement en montage nerveux",
+  "description": "5 plans à fort impact mêlant cadrages serrés, suivi dynamique et contre-plongée sportive.",
+  "category": "sports",
+  "difficulty": "intermediate",
+  "shootingConditions": ["Salle de sport ou terrain extérieur", "Contraste marqué", "5 plans"],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": ["9:16", "16:9"],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#E24A4A",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 18,
+      "colorGrading": "moody_dark",
+      "defaultTransition": "cut",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Intense & dramatique",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Condensed Titling",
+      "supportedRatios": ["16:9", "9:16"]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 14,
+      "colorGrading": "teal_orange",
+      "defaultTransition": "whip_pan",
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Explosif",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "titleTypography": "Bold Impact",
+      "supportedRatios": ["9:16"]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_focus",
+      "title": "Scène 1 — Concentration",
+      "narrativeRole": "Faire monter la tension avant l'effort",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Préparation des mains / Équipement",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Gros plan sur les lacets serrés, les gants ou la barre saisie.",
+          "lightingOrSetupTip": "Baissez légèrement l'exposition pour densifier les ombres.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Regard déterminé",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "center_subject",
+          "instruction": "Cadrez le regard concentré juste avant le départ.",
+          "lightingOrSetupTip": "Laissez un éclairage zénithal sculpter le visage.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "whip_pan"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_effort",
+      "title": "Scène 2 — Action pure",
+      "narrativeRole": "Dynamisme maximal",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Mouvement explosif (Tracking)",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Accompagnez le mouvement sportif à hauteur de taille.",
+          "lightingOrSetupTip": "60 fps recommandé pour fluidifier l'action.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_04",
+          "title": "Contre-plongée de puissance",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "leading_lines",
+          "instruction": "Placez la caméra basse et remontez vers l'athlète en plein effort.",
+          "lightingOrSetupTip": "La contre-plongée renforce la stature du sujet.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_recovery",
+      "title": "Scène 3 — Accomplissement",
+      "narrativeRole": "Relâchement après l'effort",
+      "shots": [
+        {
+          "id": "shot_05",
+          "title": "Respiration finale",
+          "shotType": "medium",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Demi-orbite lente autour de l'athlète reprenant son souffle.",
+          "lightingOrSetupTip": "Ralentissez nettement votre pas pour contraster avec la scène précédente.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ]
+}

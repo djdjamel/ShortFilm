@@ -1,0 +1,250 @@
+package com.shortfilm.core.camera
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import com.shortfilm.domain.model.CameraMovement
+import com.shortfilm.domain.model.FramingGuide
+import com.shortfilm.domain.model.LiveAssistanceTelemetry
+import com.shortfilm.domain.model.ShotRecommendation
+import com.shortfilm.domain.model.ShotType
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+data class RecordingQualitySummary(
+    val averageScore: Float,
+    val recommendation: ShotRecommendation
+)
+
+/**
+ * Capteur d'assistance Niveaux 2 & 3 : fusionne les données inertielles (gyroscope multi-axes +
+ * accélération linéaire), l'analyse de luminance/netteté sur le plan Y et la détection sujet
+ * ML Kit locale à ~5 fps pour guider le cadreur et recommander une reprise en cas d'incohérence.
+ */
+class Level2AssistanceTracker(
+    context: Context
+) : SensorEventListener, ImageAnalysis.Analyzer {
+
+    private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    private val gyroSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val linearAccelSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+    private val subjectDetector = Level3SubjectDetector()
+    private val mlKitInFlight = AtomicBoolean(false)
+
+    @Volatile
+    var expectedMovement: CameraMovement = CameraMovement.STATIC
+
+    @Volatile
+    var expectedFraming: FramingGuide = FramingGuide.RULE_OF_THIRDS
+
+    @Volatile
+    var expectedShotType: ShotType = ShotType.MEDIUM
+
+    @Volatile
+    var isFrontCamera: Boolean = false
+
+    private var smoothedAngularDegPerSec = 0f
+    private var smoothedYawRadPerSec = 0f
+    private var smoothedPitchRadPerSec = 0f
+    private var smoothedLinearAccel = 0f
+    private var lastLuma = 120f
+    private var lastLaplacianVar = 42f
+    private var lastSubject: DetectedSubject? = null
+    private var lastSubjectSeenMs = 0L
+    private var lastFrameAnalyzedMs = 0L
+
+    private val recordedTelemetrySamples = mutableListOf<LiveAssistanceTelemetry>()
+
+    private val _telemetry = MutableStateFlow(LiveAssistanceTelemetry())
+    val telemetry: StateFlow<LiveAssistanceTelemetry> = _telemetry.asStateFlow()
+
+    fun startSensors() {
+        gyroSensor?.let {
+            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
+        linearAccelSensor?.let {
+            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+
+    fun stopSensors() {
+        sensorManager?.unregisterListener(this)
+    }
+
+    fun release() {
+        stopSensors()
+        subjectDetector.close()
+    }
+
+    fun resetRecordingQualityAccumulator() {
+        synchronized(this) {
+            recordedTelemetrySamples.clear()
+        }
+    }
+
+    fun consumeRecordingSummary(): RecordingQualitySummary = synchronized(this) {
+        val avg = if (recordedTelemetrySamples.isEmpty()) {
+            _telemetry.value.liveQualityScore
+        } else {
+            recordedTelemetrySamples.map { it.liveQualityScore }.average().toFloat()
+        }
+        val rec = SubjectFramingEvaluator.evaluateTakeRecommendation(
+            samples = recordedTelemetrySamples,
+            expectedMovement = expectedMovement,
+            expectSubject = SubjectFramingEvaluator.shouldExpectSubject(expectedShotType, expectedFraming)
+        )
+        RecordingQualitySummary(averageScore = avg, recommendation = rec)
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        when (event.sensor.type) {
+            Sensor.TYPE_GYROSCOPE -> {
+                val wx = event.values[0]
+                val wy = event.values[1]
+                val wz = event.values[2]
+                val radPerSec = sqrt(wx * wx + wy * wy + wz * wz)
+                val degPerSec = Math.toDegrees(radPerSec.toDouble()).toFloat()
+                smoothedAngularDegPerSec = smoothedAngularDegPerSec * 0.72f + degPerSec * 0.28f
+                smoothedPitchRadPerSec = smoothedPitchRadPerSec * 0.72f + wx * 0.28f
+                smoothedYawRadPerSec = smoothedYawRadPerSec * 0.72f + wy * 0.28f
+                publishEvaluation()
+            }
+            Sensor.TYPE_LINEAR_ACCELERATION -> {
+                val ax = event.values[0]
+                val ay = event.values[1]
+                val az = event.values[2]
+                val mag = sqrt(ax * ax + ay * ay + az * az)
+                smoothedLinearAccel = smoothedLinearAccel * 0.75f + mag * 0.25f
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    override fun analyze(image: ImageProxy) {
+        val now = System.currentTimeMillis()
+        if (now - lastFrameAnalyzedMs < 200L) {
+            image.close()
+            return
+        }
+        lastFrameAnalyzedMs = now
+
+        var handedOffToMlKit = false
+        try {
+            val plane = image.planes.firstOrNull()
+            if (plane != null) {
+                val buffer = plane.buffer
+                val rowStride = plane.rowStride
+                val pixelStride = plane.pixelStride
+                val width = image.width
+                val height = image.height
+
+                // Analyse d'une fenêtre centrale 48x48 échantillonnée pour minimiser le coût CPU (<0.5 ms)
+                val startX = (width * 0.25f).toInt().coerceAtLeast(2)
+                val endX = (width * 0.75f).toInt().coerceAtMost(width - 3)
+                val startY = (height * 0.25f).toInt().coerceAtLeast(2)
+                val endY = (height * 0.75f).toInt().coerceAtMost(height - 3)
+                val stepX = ((endX - startX) / 24).coerceAtLeast(2)
+                val stepY = ((endY - startY) / 24).coerceAtLeast(2)
+
+                var lumaSum = 0L
+                var lapSum = 0.0
+                var count = 0
+
+                fun yAt(x: Int, y: Int): Int {
+                    val idx = y * rowStride + x * pixelStride
+                    return if (idx in 0 until buffer.limit()) {
+                        buffer.get(idx).toInt() and 0xFF
+                    } else {
+                        128
+                    }
+                }
+
+                var y = startY
+                while (y < endY) {
+                    var x = startX
+                    while (x < endX) {
+                        val center = yAt(x, y)
+                        val left = yAt(x - 1, y)
+                        val right = yAt(x + 1, y)
+                        val up = yAt(x, y - 1)
+                        val down = yAt(x, y + 1)
+                        val lap = abs(4 * center - left - right - up - down)
+                        lumaSum += center
+                        lapSum += (lap * lap).toDouble()
+                        count++
+                        x += stepX
+                    }
+                    y += stepY
+                }
+
+                if (count > 0) {
+                    lastLuma = lumaSum.toFloat() / count
+                    lastLaplacianVar = sqrt(lapSum / count).toFloat()
+                    publishEvaluation(recordSample = true)
+                }
+            }
+
+            if (mlKitInFlight.compareAndSet(false, true)) {
+                handedOffToMlKit = true
+                subjectDetector.analyzeImageProxy(
+                    image = image,
+                    shotType = expectedShotType,
+                    isFrontCamera = isFrontCamera
+                ) { detected ->
+                    if (detected != null) {
+                        lastSubject = detected
+                        lastSubjectSeenMs = System.currentTimeMillis()
+                    } else if (System.currentTimeMillis() - lastSubjectSeenMs > 900L) {
+                        lastSubject = null
+                    }
+                    mlKitInFlight.set(false)
+                    publishEvaluation(recordSample = false)
+                }
+            }
+        } catch (_: Exception) {
+            if (handedOffToMlKit) mlKitInFlight.set(false)
+        } finally {
+            if (!handedOffToMlKit) {
+                image.close()
+            }
+        }
+    }
+
+    private fun publishEvaluation(recordSample: Boolean = false) {
+        val activeSubject = if (System.currentTimeMillis() - lastSubjectSeenMs <= 1_200L) {
+            lastSubject
+        } else {
+            null
+        }
+        val evaluated = AssistanceEvaluator.evaluate(
+            expectedMovement = expectedMovement,
+            angularSpeedDegPerSec = smoothedAngularDegPerSec,
+            linearAccelerationMps2 = smoothedLinearAccel,
+            meanLuminance = lastLuma,
+            laplacianVariance = lastLaplacianVar,
+            expectedFraming = expectedFraming,
+            subjectBox = activeSubject?.normalizedBox,
+            subjectKindFr = activeSubject?.kindFr,
+            yawRateRadPerSec = smoothedYawRadPerSec,
+            pitchRateRadPerSec = smoothedPitchRadPerSec
+        )
+        _telemetry.value = evaluated
+        if (recordSample) {
+            synchronized(this) {
+                recordedTelemetrySamples += evaluated
+                if (recordedTelemetrySamples.size > 600) {
+                    recordedTelemetrySamples.removeAt(0)
+                }
+            }
+        }
+    }
+}

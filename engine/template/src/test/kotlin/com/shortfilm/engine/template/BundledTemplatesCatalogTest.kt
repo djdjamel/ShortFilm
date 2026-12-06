@@ -1,0 +1,68 @@
+package com.shortfilm.engine.template
+
+import com.google.common.truth.Truth.assertThat
+import com.shortfilm.core.common.AppResult
+import com.shortfilm.domain.model.TemplateCategory
+import org.junit.Test
+import java.io.File
+
+class BundledTemplatesCatalogTest {
+
+    private val parser = TemplateParser()
+
+    private fun resolveAssetsRoot(): File {
+        val candidates = listOf(
+            File("../../app/src/main/assets"),
+            File("app/src/main/assets")
+        )
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate app/src/main/assets from ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun `all bundled JSON templates and synthetic audio assets in app assets are valid`() {
+        val assetsDir = resolveAssetsRoot()
+        val indexFile = File(assetsDir, "templates/index.json")
+        assertThat(indexFile.exists()).isTrue()
+
+        val indexRes = parser.parseIndex(indexFile.readText(Charsets.UTF_8))
+        assertThat(indexRes).isInstanceOf(AppResult.Success::class.java)
+        val index = (indexRes as AppResult.Success).data
+
+        assertThat(index.templateFiles).hasSize(11)
+        assertThat(index.musicTracks).hasSize(3)
+
+        index.musicTracks.forEach { track ->
+            val audioFile = File(assetsDir, track.assetPath)
+            assertThat(audioFile.exists()).isTrue()
+            assertThat(audioFile.length()).isGreaterThan(44L)
+        }
+
+        val categoriesCovered = mutableSetOf<TemplateCategory>()
+        index.templateFiles.forEach { relPath ->
+            val file = File(assetsDir, relPath)
+            assertThat(file.exists()).isTrue()
+            val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8))
+            assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
+            val tpl = (parseRes as AppResult.Success).data
+            categoriesCovered += tpl.category
+            assertThat(tpl.totalShots).isAtLeast(5)
+        }
+
+        assertThat(categoriesCovered).containsExactlyElementsIn(TemplateCategory.entries)
+    }
+
+    @Test
+    fun `all downloadable expansion pack templates are valid`() {
+        val assetsDir = resolveAssetsRoot()
+        val packFiles = listOf("packs/alpine_roadtrip_001.json", "packs/film_noir_001.json")
+        packFiles.forEach { relPath ->
+            val file = File(assetsDir, relPath)
+            assertThat(file.exists()).isTrue()
+            val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8))
+            assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
+            val tpl = (parseRes as AppResult.Success).data
+            assertThat(tpl.totalShots).isAtLeast(5)
+        }
+    }
+}
