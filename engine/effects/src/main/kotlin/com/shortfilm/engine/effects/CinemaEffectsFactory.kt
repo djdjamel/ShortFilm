@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SpeedChangingAudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
@@ -24,7 +25,6 @@ import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
-import androidx.media3.transformer.Effects
 import com.google.common.collect.ImmutableList
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.SpeedProfile
@@ -74,8 +74,7 @@ object CinemaEffectsFactory {
         }
 
         return if (keepOriginalAudio) {
-            val pair = Effects.createExperimentalSpeedChangingEffect(provider)
-            listOf(pair.first) to listOf(pair.second)
+            listOf(SpeedChangingAudioProcessor(provider)) to listOf(SpeedChangeEffect(provider))
         } else {
             emptyList<AudioProcessor>() to listOf(SpeedChangeEffect(provider))
         }
