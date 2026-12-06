@@ -4,6 +4,9 @@ Application Android native *local-first* combinant **tournage guidé intelligent
 
 - Spécification fonctionnelle d'origine : [description.md](description.md)
 - Rapport de baseline technique (Phase 0) : [docs/baseline_report.md](docs/baseline_report.md)
+- Licences des médias embarqués & audit Release (Phase 6) : [docs/media_licenses.md](docs/media_licenses.md)
+- Rapport de qualification finale (Phase 7) : [docs/qualification_report.md](docs/qualification_report.md)
+- Modèle produit : **Application 100 % gratuite** (tous les templates, packs, 6 LUTs 3D, Multi-Version 16:9 + 9:16 et export 4K selon capacité matérielle).
 
 ---
 
@@ -24,8 +27,8 @@ Application Android native *local-first* combinant **tournage guidé intelligent
 - **JDK** : **JDK 21** (ex. Android Studio JBR ou Eclipse Temurin 21).  
   > `gradle.properties` ne fixe pas `org.gradle.java.home` afin de rester portable entre Windows et Linux CI.  
   > Sous Windows, définissez `JAVA_HOME` vers le JBR Android Studio ou ajoutez `org.gradle.java.home=C\:/Program Files/Android/Android Studio/jbr` dans votre fichier personnel `%USERPROFILE%\.gradle\gradle.properties`.
-- **Android SDK** : plateforme API 35 (`compileSdk = 35`, `minSdk = 29`, `targetSdk = 35` sur `:app`) configurée via `local.properties` (`sdk.dir=...`) ou `ANDROID_HOME`.
-- **Outils de build** : Gradle Wrapper `8.13`, AGP `8.13.2`, Kotlin `2.1.20`.
+- **Android SDK** : Android 16 (**`compileSdk = 36`** sur `:app` et les 14 modules bibliothèques Android, **`minSdk = 29`**, **`targetSdk = 36`** exclusivement sur `:app`) configurée via `local.properties` (`sdk.dir=...`) ou `ANDROID_HOME`.
+- **Dépendances clés & outils de build** : Gradle Wrapper `8.13`, AGP `8.13.2`, Kotlin `2.1.20`, **Media3 `1.11.1`**, **CameraX `1.7.0`**.
 
 ---
 
@@ -44,8 +47,8 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 # Analyse Android Lint (debug)
 .\gradlew.bat lintDebug --console=plain
 
-# Construction de l'APK Debug
-.\gradlew.bat assembleDebug --console=plain
+# Construction de l'APK Debug et Release (R8 activé)
+.\gradlew.bat assembleDebug assembleRelease --console=plain
 ```
 
 ### Linux / macOS
@@ -53,7 +56,7 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 ./gradlew clean --console=plain
 ./gradlew test --console=plain
 ./gradlew lintDebug --console=plain
-./gradlew assembleDebug --console=plain
+./gradlew assembleDebug assembleRelease --console=plain
 ```
 
 ---

@@ -61,5 +61,14 @@ class MergedManifestForegroundServiceTest {
         val declaredTypes = renderServiceType!!.split("|").toSet()
         assertThat(declaredTypes).containsExactly("dataSync", "mediaProcessing")
         assertThat(declaredTypes).doesNotContain("shortService")
+
+        // Phase 6 product decision: 100% free app without Play Billing permission
+        assertThat(permissions).doesNotContain("com.android.vending.BILLING")
+
+        val usesSdk = doc.getElementsByTagName("uses-sdk").item(0)
+        assertThat(usesSdk).isNotNull()
+        val targetSdkAttr = usesSdk.attributes?.getNamedItemNS(androidNs, "targetSdkVersion")?.nodeValue
+            ?: usesSdk.attributes?.getNamedItem("android:targetSdkVersion")?.nodeValue
+        assertThat(targetSdkAttr).isEqualTo("36")
     }
 }

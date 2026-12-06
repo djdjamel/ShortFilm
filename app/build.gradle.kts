@@ -76,9 +76,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.google.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+tasks.matching { it.name == "testDebugUnitTest" || it.name == "testReleaseUnitTest" }.configureEach {
     dependsOn("processDebugMainManifest")
 }
