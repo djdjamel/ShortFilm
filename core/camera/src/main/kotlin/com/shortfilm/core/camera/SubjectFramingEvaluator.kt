@@ -1,5 +1,6 @@
 package com.shortfilm.core.camera
 
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.CameraMovement
 import com.shortfilm.domain.model.ExposureState
 import com.shortfilm.domain.model.FramingGuide
@@ -14,11 +15,16 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Évaluateur déterministe Niveau 3 : vérifie la conformité de positionnement du sujet
- * face au guide de cadrage, la cohérence directionnelle du mouvement caméra et la
- * recommandation proactive de reprise en fin de prise.
+ * Évaluateur déterministe Niveau 3 : vérifie le cadrage en 5 dimensions (présence sujet ML Kit,
+ * taille relative au [ShotType], placement [FramingGuide], composition scène sans sujet et
+ * inclinaison réelle de l'horizon), la cohérence cinématique et l'état d'analyse insuffisante.
  */
 object SubjectFramingEvaluator {
+
+    const val HORIZON_LEVEL_TOLERANCE_DEG = 2.5f
+    const val MIN_RELIABLE_DURATION_MS = 1_200L
+    const val MIN_RELIABLE_SAMPLES = 3
+    const val MIN_USABLE_LUMA = 8.0
 
     private val THIRDS_POWER_POINTS = listOf(
         1f / 3f to 1f / 3f,
@@ -29,15 +35,37 @@ object SubjectFramingEvaluator {
 
     fun evaluateFraming(
         framingGuide: FramingGuide,
-        subjectBox: NormalizedBoundingBox?
+        subjectBox: NormalizedBoundingBox?,
+        shotType: ShotType = ShotType.MEDIUM,
+        horizonTiltDeg: Float? = null
     ): Pair<SubjectPresenceState, Float> {
-        if (subjectBox == null) {
-            return SubjectPresenceState.NOT_FOUND to 60f
+        if (framingGuide == FramingGuide.HORIZON_LEVEL && horizonTiltDeg != null) {
+            val absTilt = abs(horizonTiltDeg)
+            return when {
+                absTilt <= HORIZON_LEVEL_TOLERANCE_DEG ->
+                    SubjectPresenceState.CENTERED to (100f - absTilt * 4f).coerceIn(90f, 100f)
+                absTilt <= 6.0f ->
+                    SubjectPresenceState.CENTERED to (88f - (absTilt - HORIZON_LEVEL_TOLERANCE_DEG) * 5.2f).coerceIn(70f, 88f)
+                else ->
+                    SubjectPresenceState.OFF_FRAME to (60f - (absTilt - 6.0f) * 3.5f).coerceIn(28f, 60f)
+            }
         }
+
+        if (subjectBox == null) {
+            // Pour un plan large / paysage sans sujet discret, composition neutre non pénalisante
+            val fallbackScore = if (shotType == ShotType.WIDE || framingGuide == FramingGuide.HORIZON_LEVEL) {
+                76f
+            } else {
+                60f
+            }
+            return SubjectPresenceState.NOT_FOUND to fallbackScore
+        }
+
         val cx = subjectBox.centerX
         val cy = subjectBox.centerY
+        val sizeScore = evaluateSubjectScaleScore(subjectBox.areaFraction, shotType)
 
-        return when (framingGuide) {
+        val (presence, placementScore) = when (framingGuide) {
             FramingGuide.CENTER_SUBJECT,
             FramingGuide.CLOSE_DETAIL -> {
                 val dist = hypot(cx - 0.5f, cy - 0.5f)
@@ -74,12 +102,26 @@ object SubjectFramingEvaluator {
                 }
             }
         }
+
+        val combined = (placementScore * 0.72f + sizeScore * 0.28f).coerceIn(30f, 100f)
+        return presence to combined
+    }
+
+    fun evaluateSubjectScaleScore(areaFraction: Float, shotType: ShotType): Float {
+        val (idealMin, idealMax) = when (shotType) {
+            ShotType.CLOSE_UP, ShotType.DETAIL -> 0.14f to 0.70f
+            ShotType.MEDIUM -> 0.05f to 0.48f
+            ShotType.WIDE -> 0.015f to 0.30f
+        }
+        return when {
+            areaFraction in idealMin..idealMax -> 100f
+            areaFraction < idealMin -> ((areaFraction / idealMin.coerceAtLeast(0.01f)) * 100f).coerceIn(35f, 95f)
+            else -> (100f - (areaFraction - idealMax) * 110f).coerceIn(40f, 95f)
+        }
     }
 
     /**
-     * Vérifie si la cinématique inertielle mesurée contredit franchement l'instruction du plan
-     * (ex. bascule verticale au lieu d'un panoramique horizontal, rotation rapide sur un plan fixe
-     * ou travelling, ou sens opposé marqué).
+     * Vérifie si la cinématique inertielle mesurée contredit franchement l'instruction du plan.
      */
     fun evaluateMovementConsistency(
         expectedMovement: CameraMovement,
@@ -161,12 +203,36 @@ object SubjectFramingEvaluator {
             framingGuide == FramingGuide.CENTER_SUBJECT ||
             framingGuide == FramingGuide.CLOSE_DETAIL
 
+    fun evaluateTakeConfidence(
+        samples: List<LiveAssistanceTelemetry>,
+        expectedMovement: CameraMovement,
+        recordedDurationMs: Long = 3_000L,
+        hasGyroscope: Boolean = true
+    ): AnalysisConfidence {
+        if (recordedDurationMs < MIN_RELIABLE_DURATION_MS) return AnalysisConfidence.INSUFFICIENT_DATA
+        if (samples.size < MIN_RELIABLE_SAMPLES) return AnalysisConfidence.INSUFFICIENT_DATA
+        if (!hasGyroscope && expectedMovement != CameraMovement.STATIC) return AnalysisConfidence.INSUFFICIENT_DATA
+        val meanLuma = samples.map { it.meanLuminance.toDouble() }.average()
+        if (meanLuma < MIN_USABLE_LUMA) return AnalysisConfidence.INSUFFICIENT_DATA
+        return if (samples.size < 6) AnalysisConfidence.LOW else AnalysisConfidence.HIGH
+    }
+
     fun evaluateTakeRecommendation(
         samples: List<LiveAssistanceTelemetry>,
         expectedMovement: CameraMovement,
-        expectSubject: Boolean
+        expectSubject: Boolean,
+        recordedDurationMs: Long = 3_000L,
+        hasGyroscope: Boolean = true
     ): ShotRecommendation {
-        if (samples.isEmpty()) return ShotRecommendation.GOOD_TAKE
+        val confidence = evaluateTakeConfidence(
+            samples = samples,
+            expectedMovement = expectedMovement,
+            recordedDurationMs = recordedDurationMs,
+            hasGyroscope = hasGyroscope
+        )
+        if (confidence == AnalysisConfidence.INSUFFICIENT_DATA) {
+            return ShotRecommendation.INSUFFICIENT_DATA
+        }
 
         val total = samples.size.toFloat()
         val unstableRatio = samples.count {
@@ -188,7 +254,7 @@ object SubjectFramingEvaluator {
             return ShotRecommendation.RETAKE_EXPOSURE_BLUR
         }
 
-        if (expectSubject) {
+        if (confidence == AnalysisConfidence.HIGH && expectSubject) {
             val subjectDetectedRatio = samples.count { it.subjectDetected } / total
             val offFrameRatio = samples.count { it.subjectPresenceState == SubjectPresenceState.OFF_FRAME } / total
             if (subjectDetectedRatio < 0.20f || offFrameRatio > 0.65f) {
@@ -196,7 +262,7 @@ object SubjectFramingEvaluator {
             }
         }
 
-        if (expectedMovement != CameraMovement.STATIC && unstableRatio > 0.35f) {
+        if (confidence == AnalysisConfidence.HIGH && expectedMovement != CameraMovement.STATIC && unstableRatio > 0.35f) {
             return ShotRecommendation.RETAKE_SHAKY
         }
 

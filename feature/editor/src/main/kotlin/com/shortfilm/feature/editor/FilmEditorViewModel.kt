@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shortfilm.core.camera.DeviceCapabilityManager
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.DeviceCapabilities
 import com.shortfilm.domain.model.EntitlementState
@@ -64,6 +65,7 @@ class FilmEditorViewModel @Inject constructor(
 
     private val controlsFlow = MutableStateFlow(EditorControlsState())
     private val analyzedWindowsFlow = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
+    private val analyzedConfidenceFlow = MutableStateFlow<Map<String, AnalysisConfidence>>(emptyMap())
     private val capabilitiesFlow = MutableStateFlow<DeviceCapabilities?>(null)
     private val isAnalyzingFlow = MutableStateFlow(true)
     private val lockedFeaturePromptFlow = MutableStateFlow<PremiumFeature?>(null)
@@ -81,10 +83,11 @@ class FilmEditorViewModel @Inject constructor(
     val uiState: StateFlow<FilmEditorUiState> = combine(
         projectRepository.observeProjectById(projectId),
         controlsFlow,
-        analyzedWindowsFlow,
+        combine(analyzedWindowsFlow, analyzedConfidenceFlow) { w, c -> w to c },
         capabilitiesAnalyzingAndTracksFlow,
         entitlementAndPromptFlow
-    ) { project, controls, autoWindows, capsTracks, entPrompt ->
+    ) { project, controls, windowsAndConfidence, capsTracks, entPrompt ->
+        val (autoWindows, autoConfidence) = windowsAndConfidence
         val (caps, analyzing, musicTracks) = capsTracks
         val (ent, prompt) = entPrompt
         if (project == null) {
@@ -123,7 +126,8 @@ class FilmEditorViewModel @Inject constructor(
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
             shortEdgePx = effectiveRes.shortEdgePx,
-            beatGrid = previewBeatGrid
+            beatGrid = previewBeatGrid,
+            analysisConfidenceByTakeId = autoConfidence
         )
         val safeClipIdx = controls.selectedClipIndex
             .coerceIn(0, (timeline.clips.size - 1).coerceAtLeast(0))
@@ -165,6 +169,7 @@ class FilmEditorViewModel @Inject constructor(
         isAnalyzingFlow.value = true
         val spec = project.activeProfileSpec
         val windows = mutableMapOf<String, Pair<Long, Long>>()
+        val confidences = mutableMapOf<String, AnalysisConfidence>()
         for (pShot in project.shots) {
             val take = pShot.selectedTake ?: continue
             val targetMs = pShot.templateShot.effectiveDurationMs(spec)
@@ -174,11 +179,14 @@ class FilmEditorViewModel @Inject constructor(
                 targetDurationMs = targetMs,
                 weights = pShot.templateShot.scoringWeights,
                 expectedMovement = pShot.templateShot.cameraMovement,
-                framingGuide = pShot.templateShot.framingGuide
+                framingGuide = pShot.templateShot.framingGuide,
+                shotType = pShot.templateShot.shotType
             )
             windows[take.id] = res.startMs to res.endMs
+            confidences[take.id] = res.confidence
         }
         analyzedWindowsFlow.value = windows
+        analyzedConfidenceFlow.value = confidences
         isAnalyzingFlow.value = false
     }
 

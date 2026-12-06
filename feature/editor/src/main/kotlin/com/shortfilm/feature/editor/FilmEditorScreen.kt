@@ -78,6 +78,7 @@ import com.shortfilm.core.designsystem.theme.CinemaOutline
 import com.shortfilm.core.designsystem.theme.CinemaSurface
 import com.shortfilm.core.designsystem.theme.CinemaSurfaceElevated
 import com.shortfilm.core.designsystem.theme.CinemaTeal
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.ExportResolution
@@ -712,10 +713,12 @@ private fun TimelineClipPill(
                 color = CinemaGold
             )
             Text(
-                text = when (clip.speedProfile) {
-                    SpeedProfile.SLOW_MO -> "0.5x"
-                    SpeedProfile.SPEED_RAMP -> "Ramp"
-                    SpeedProfile.NORMAL -> if (clip.isManualTrim) "Manuel" else "Auto IA"
+                text = when {
+                    clip.speedProfile == SpeedProfile.SLOW_MO -> "0.5x"
+                    clip.speedProfile == SpeedProfile.SPEED_RAMP -> "Ramp"
+                    clip.isManualTrim -> "Manuel"
+                    clip.analysisConfidence == AnalysisConfidence.INSUFFICIENT_DATA -> "Centré"
+                    else -> "Auto IA"
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = if (clip.speedProfile != SpeedProfile.NORMAL || clip.isManualTrim) {
@@ -802,6 +805,13 @@ private fun CreatorClipTrimCard(
                 }
             }
 
+            if (!clip.isManualTrim && clip.analysisConfidence == AnalysisConfidence.INSUFFICIENT_DATA) {
+                CinemaBadge(
+                    text = "Découpe centrée · analyse limitée",
+                    containerColor = CinemaTeal.copy(alpha = 0.16f),
+                    contentColor = CinemaTeal
+                )
+            }
             if (availableTakes.size > 1) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     availableTakes.forEach { take ->

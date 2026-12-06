@@ -1,13 +1,18 @@
 package com.shortfilm.core.camera
 
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.CameraMovement
 import com.shortfilm.domain.model.ExposureState
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.LiveAssistanceTelemetry
 import com.shortfilm.domain.model.NormalizedBoundingBox
 import com.shortfilm.domain.model.SharpnessState
+import com.shortfilm.domain.model.ShotRecommendation
+import com.shortfilm.domain.model.ShotType
 import com.shortfilm.domain.model.StabilityState
 import com.shortfilm.domain.model.SubjectPresenceState
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 object AssistanceEvaluator {
 
@@ -21,7 +26,10 @@ object AssistanceEvaluator {
         subjectBox: NormalizedBoundingBox? = null,
         subjectKindFr: String? = null,
         yawRateRadPerSec: Float = 0f,
-        pitchRateRadPerSec: Float = 0f
+        pitchRateRadPerSec: Float = 0f,
+        shotType: ShotType = ShotType.MEDIUM,
+        horizonTiltDeg: Float? = null,
+        hasGyroscope: Boolean = true
     ): LiveAssistanceTelemetry {
         val exposureState = when {
             meanLuminance < 36f -> ExposureState.UNDEREXPOSED
@@ -86,7 +94,9 @@ object AssistanceEvaluator {
 
         val (subjectPresence, framingAlignmentScore) = SubjectFramingEvaluator.evaluateFraming(
             framingGuide = expectedFraming,
-            subjectBox = subjectBox
+            subjectBox = subjectBox,
+            shotType = shotType,
+            horizonTiltDeg = horizonTiltDeg
         )
         val (movementConsistent, movementHint) = SubjectFramingEvaluator.evaluateMovementConsistency(
             expectedMovement = expectedMovement,
@@ -102,7 +112,19 @@ object AssistanceEvaluator {
             framingAlignmentScore * 0.15f
         val qualityScore = (if (movementConsistent) baseQuality else baseQuality - 12f).coerceIn(10f, 100f)
 
+        val liveConfidence = when {
+            meanLuminance < SubjectFramingEvaluator.MIN_USABLE_LUMA.toFloat() -> AnalysisConfidence.INSUFFICIENT_DATA
+            !hasGyroscope && expectedMovement != CameraMovement.STATIC -> AnalysisConfidence.INSUFFICIENT_DATA
+            else -> AnalysisConfidence.HIGH
+        }
+
+        val horizonSkewed = expectedFraming == FramingGuide.HORIZON_LEVEL &&
+            horizonTiltDeg != null &&
+            abs(horizonTiltDeg) > SubjectFramingEvaluator.HORIZON_LEVEL_TOLERANCE_DEG
+
         val (message, isWarn) = when {
+            liveConfidence == AnalysisConfidence.INSUFFICIENT_DATA ->
+                "Analyse limitée : vérifiez votre cadrage visuellement" to false
             !movementConsistent && movementHint != null ->
                 movementHint to true
             stabilityState == StabilityState.SHAKY && expectedMovement == CameraMovement.STATIC ->
@@ -111,6 +133,8 @@ object AssistanceEvaluator {
                 "Secousse détectée : gardez les coudes près du buste" to true
             stabilityState == StabilityState.TOO_FAST ->
                 "Mouvement trop rapide : ralentissez pour un rendu cinéma" to true
+            horizonSkewed ->
+                "Redressez l'horizon (${abs(horizonTiltDeg!!).roundToInt()}°)" to true
             exposureState == ExposureState.UNDEREXPOSED ->
                 "Scène sombre : orientez-vous vers une source lumineuse" to true
             exposureState == ExposureState.OVEREXPOSED ->
@@ -130,6 +154,12 @@ object AssistanceEvaluator {
                 expectedMovement.defaultGuidanceFr to false
         }
 
+        val recommendation = if (liveConfidence == AnalysisConfidence.INSUFFICIENT_DATA) {
+            ShotRecommendation.INSUFFICIENT_DATA
+        } else {
+            ShotRecommendation.GOOD_TAKE
+        }
+
         return LiveAssistanceTelemetry(
             stabilityState = stabilityState,
             exposureState = exposureState,
@@ -145,7 +175,11 @@ object AssistanceEvaluator {
             subjectNormalizedBox = subjectBox,
             framingAlignmentScore = framingAlignmentScore,
             subjectPresenceState = subjectPresence,
-            movementConsistencyOk = movementConsistent
+            movementConsistencyOk = movementConsistent,
+            recommendation = recommendation,
+            analysisConfidence = liveConfidence,
+            horizonTiltDeg = horizonTiltDeg,
+            hasGyroscope = hasGyroscope
         )
     }
 }

@@ -1,28 +1,38 @@
 package com.shortfilm.engine.analyzer
 
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.CameraMovement
 import com.shortfilm.domain.model.ScoringWeights
 import kotlin.math.abs
 
 data class FrameSampleMetrics(
     val timestampMs: Long,
-    val sharpnessNorm: Float,     // 0..1
-    val rawMotionNorm: Float,     // 0..1 (0 = immobile, 1 = mouvement très rapide)
-    val exposureNorm: Float,      // 0..1 (1 = exposition équilibrée)
-    val framingSalienceNorm: Float // 0..1 (contraste dans les zones d'intérêt du guide)
+    val sharpnessNorm: Float,       // 0..1
+    val rawMotionNorm: Float,       // 0..1 (0 = immobile, 1 = mouvement très rapide)
+    val exposureNorm: Float,        // 0..1 (1 = exposition équilibrée)
+    val framingSalienceNorm: Float, // 0..1 (score 5D ou composition scène)
+    val deltaTimeMs: Long = 400L,
+    val meanLuma: Float = 120f,
+    val motionCoherence: Float = 0.70f
 )
 
 data class SelectedWindowResult(
     val startMs: Long,
     val endMs: Long,
-    val windowScore: Float
+    val windowScore: Float,
+    val confidence: AnalysisConfidence = AnalysisConfidence.HIGH
 )
 
 /**
  * Sélecteur temporel 100% déterministe : identifie la sous-séquence [startMs, endMs]
- * maximisant Score = w1*S + w2*M + w3*E + w4*C selon le type de mouvement attendu.
+ * maximisant Score = w1*S + w2*M + w3*E + w4*C selon le type de mouvement attendu, et émet
+ * explicitement [AnalysisConfidence.INSUFFICIENT_DATA] lorsque les mesures sont trop pauvres.
  */
 object OptimalWindowSelector {
+
+    const val MIN_RELIABLE_SOURCE_MS = 1_200L
+    const val MIN_SAMPLES_REQUIRED = 3
+    const val MIN_USABLE_MEAN_LUMA = 8.0
 
     fun selectBestWindow(
         sourceDurationMs: Long,
@@ -34,6 +44,15 @@ object OptimalWindowSelector {
         val safeSource = sourceDurationMs.coerceAtLeast(100L)
         val clipDuration = targetDurationMs.coerceAtLeast(500L).coerceAtMost(safeSource)
 
+        val avgLuma = if (samples.isNotEmpty()) samples.map { it.meanLuma.toDouble() }.average() else 0.0
+        val confidence = when {
+            safeSource < MIN_RELIABLE_SOURCE_MS -> AnalysisConfidence.INSUFFICIENT_DATA
+            samples.size < MIN_SAMPLES_REQUIRED -> AnalysisConfidence.INSUFFICIENT_DATA
+            avgLuma < MIN_USABLE_MEAN_LUMA -> AnalysisConfidence.INSUFFICIENT_DATA
+            samples.size < 6 -> AnalysisConfidence.LOW
+            else -> AnalysisConfidence.HIGH
+        }
+
         if (safeSource <= clipDuration) {
             val avg = if (samples.isEmpty()) 0.80f else {
                 samples.map { scoreSample(it, weights, expectedMovement) }.average().toFloat()
@@ -41,7 +60,8 @@ object OptimalWindowSelector {
             return SelectedWindowResult(
                 startMs = 0L,
                 endMs = safeSource,
-                windowScore = avg
+                windowScore = avg,
+                confidence = confidence
             )
         }
 
@@ -50,13 +70,16 @@ object OptimalWindowSelector {
         val minStart = marginMs
         val maxStart = (safeSource - marginMs - clipDuration).coerceAtLeast(minStart)
 
-        if (samples.isEmpty()) {
-            // Centrage déterministe au milieu de la prise si aucune frame échantillonnée
+        if (samples.isEmpty() || confidence == AnalysisConfidence.INSUFFICIENT_DATA) {
+            // Centrage neutre déterministe sans verdict trompeur lorsque l'analyse est insuffisante
             val centeredStart = ((safeSource - clipDuration) / 2L).coerceIn(minStart, maxStart)
             return SelectedWindowResult(
                 startMs = centeredStart,
                 endMs = centeredStart + clipDuration,
-                windowScore = 0.80f
+                windowScore = if (samples.isEmpty()) 0.80f else {
+                    samples.map { scoreSample(it, weights, expectedMovement) }.average().toFloat()
+                },
+                confidence = confidence
             )
         }
 
@@ -90,7 +113,8 @@ object OptimalWindowSelector {
         return SelectedWindowResult(
             startMs = bestStart,
             endMs = (bestStart + clipDuration).coerceAtMost(safeSource),
-            windowScore = bestScore.coerceIn(0f, 1f)
+            windowScore = bestScore.coerceIn(0f, 1f),
+            confidence = confidence
         )
     }
 
@@ -102,9 +126,10 @@ object OptimalWindowSelector {
         val motionSuitability = when (expectedMovement) {
             CameraMovement.STATIC -> (1f - sample.rawMotionNorm * 1.4f).coerceIn(0f, 1f)
             else -> {
-                // Courbe en cloche centrée sur un mouvement fluide (rawMotionNorm ~ 0.30)
+                // Courbe en cloche centrée sur un mouvement fluide (0.30) pondérée par la cohérence spatiale
                 val diff = abs(sample.rawMotionNorm - 0.30f)
-                (1f - diff * 1.45f).coerceIn(0.1f, 1f)
+                val baseSpeedScore = (1f - diff * 1.45f).coerceIn(0.1f, 1f)
+                (baseSpeedScore * (0.65f + 0.35f * sample.motionCoherence.coerceIn(0f, 1f))).coerceIn(0.1f, 1f)
             }
         }
 

@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.CameraMovement
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.LiveAssistanceTelemetry
@@ -20,7 +21,8 @@ import kotlin.math.sqrt
 
 data class RecordingQualitySummary(
     val averageScore: Float,
-    val recommendation: ShotRecommendation
+    val recommendation: ShotRecommendation,
+    val confidence: AnalysisConfidence = AnalysisConfidence.HIGH
 )
 
 /**
@@ -35,6 +37,8 @@ class Level2AssistanceTracker(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val gyroSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val linearAccelSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+    private val gravitySensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+        ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val subjectDetector = Level3SubjectDetector()
     private val circuitBreaker = MlKitCircuitBreaker()
 
@@ -58,11 +62,14 @@ class Level2AssistanceTracker(
 
     private var lastGyroTimestampNs: Long = 0L
     private var lastAccelTimestampNs: Long = 0L
+    private var lastGravityTimestampNs: Long = 0L
+    private var recordingStartedAtMs: Long = 0L
 
     private var smoothedAngularDegPerSec = 0f
     private var smoothedYawRadPerSec = 0f
     private var smoothedPitchRadPerSec = 0f
     private var smoothedLinearAccel = 0f
+    private var lastHorizonTiltDeg: Float? = null
     private var lastLuma = 120f
     private var lastLaplacianVar = 42f
     private var lastSubject: DetectedSubject? = null
@@ -81,12 +88,16 @@ class Level2AssistanceTracker(
         linearAccelSensor?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
         }
+        gravitySensor?.let {
+            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
     }
 
     fun stopSensors() {
         sensorManager?.unregisterListener(this)
         lastGyroTimestampNs = 0L
         lastAccelTimestampNs = 0L
+        lastGravityTimestampNs = 0L
     }
 
     fun setPaused(paused: Boolean) {
@@ -109,21 +120,36 @@ class Level2AssistanceTracker(
     fun resetRecordingQualityAccumulator() {
         synchronized(this) {
             recordedTelemetrySamples.clear()
+            recordingStartedAtMs = System.currentTimeMillis()
         }
     }
 
     fun consumeRecordingSummary(): RecordingQualitySummary = synchronized(this) {
+        val elapsedMs = if (recordingStartedAtMs > 0L) {
+            (System.currentTimeMillis() - recordingStartedAtMs).coerceAtLeast(0L)
+        } else {
+            0L
+        }
         val avg = if (recordedTelemetrySamples.isEmpty()) {
             _telemetry.value.liveQualityScore
         } else {
             recordedTelemetrySamples.map { it.liveQualityScore }.average().toFloat()
         }
+        val hasGyro = gyroSensor != null
+        val confidence = SubjectFramingEvaluator.evaluateTakeConfidence(
+            samples = recordedTelemetrySamples,
+            expectedMovement = expectedMovement,
+            recordedDurationMs = elapsedMs,
+            hasGyroscope = hasGyro
+        )
         val rec = SubjectFramingEvaluator.evaluateTakeRecommendation(
             samples = recordedTelemetrySamples,
             expectedMovement = expectedMovement,
-            expectSubject = SubjectFramingEvaluator.shouldExpectSubject(expectedShotType, expectedFraming)
+            expectSubject = SubjectFramingEvaluator.shouldExpectSubject(expectedShotType, expectedFraming),
+            recordedDurationMs = elapsedMs,
+            hasGyroscope = hasGyro
         )
-        RecordingQualitySummary(averageScore = avg, recommendation = rec)
+        RecordingQualitySummary(averageScore = avg, recommendation = rec, confidence = confidence)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -174,6 +200,27 @@ class Level2AssistanceTracker(
                 val az = event.values[2]
                 val mag = sqrt(ax * ax + ay * ay + az * az)
                 smoothedLinearAccel = SensorAxisRemapper.smooth(smoothedLinearAccel, mag, dtSec)
+            }
+            Sensor.TYPE_GRAVITY,
+            Sensor.TYPE_ACCELEROMETER -> {
+                val dtSec = if (lastGravityTimestampNs > 0L && event.timestamp > lastGravityTimestampNs) {
+                    ((event.timestamp - lastGravityTimestampNs) * 1e-9f).coerceIn(0.001f, 0.2f)
+                } else {
+                    0.06f
+                }
+                lastGravityTimestampNs = event.timestamp
+                val tiltDeg = SensorAxisRemapper.computeHorizonTiltDegreesOrNull(
+                    gx = event.values[0],
+                    gy = event.values[1],
+                    gz = event.values[2],
+                    displayRotation = displayRotation
+                )
+                lastHorizonTiltDeg = if (tiltDeg == null) {
+                    null
+                } else {
+                    val prev = lastHorizonTiltDeg ?: tiltDeg
+                    SensorAxisRemapper.smooth(prev, tiltDeg, dtSec, tauSec = 0.14f)
+                }
             }
         }
     }
@@ -289,7 +336,10 @@ class Level2AssistanceTracker(
             subjectBox = activeSubject?.normalizedBox,
             subjectKindFr = activeSubject?.kindFr,
             yawRateRadPerSec = smoothedYawRadPerSec,
-            pitchRateRadPerSec = smoothedPitchRadPerSec
+            pitchRateRadPerSec = smoothedPitchRadPerSec,
+            shotType = expectedShotType,
+            horizonTiltDeg = lastHorizonTiltDeg,
+            hasGyroscope = gyroSensor != null
         )
         _telemetry.value = evaluated
         if (recordSample) {

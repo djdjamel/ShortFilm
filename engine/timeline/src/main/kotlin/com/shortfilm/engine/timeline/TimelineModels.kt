@@ -1,5 +1,6 @@
 package com.shortfilm.engine.timeline
 
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.RenderProfile
@@ -32,7 +33,8 @@ data class TimelineClip(
     val whipPanAxisX: Float = 0f,
     val whipPanAxisY: Float = 0f,
     val audioFadeInMs: Long = fadeInDurationMs,
-    val audioFadeOutMs: Long = fadeOutDurationMs
+    val audioFadeOutMs: Long = fadeOutDurationMs,
+    val analysisConfidence: AnalysisConfidence = AnalysisConfidence.HIGH
 ) {
     /** Durée du segment source sélectionné (avant application du speed profile). */
     val clipDurationMs: Long

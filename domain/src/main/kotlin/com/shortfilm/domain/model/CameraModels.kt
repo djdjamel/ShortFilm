@@ -77,5 +77,8 @@ data class LiveAssistanceTelemetry(
     val framingAlignmentScore: Float = 85f,
     val subjectPresenceState: SubjectPresenceState = SubjectPresenceState.NOT_FOUND,
     val movementConsistencyOk: Boolean = true,
-    val recommendation: ShotRecommendation = ShotRecommendation.GOOD_TAKE
+    val recommendation: ShotRecommendation = ShotRecommendation.GOOD_TAKE,
+    val analysisConfidence: AnalysisConfidence = AnalysisConfidence.HIGH,
+    val horizonTiltDeg: Float? = null,
+    val hasGyroscope: Boolean = true
 )

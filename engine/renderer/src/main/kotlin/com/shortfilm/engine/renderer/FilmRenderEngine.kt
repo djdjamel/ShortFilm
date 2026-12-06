@@ -11,6 +11,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.RenderJob
@@ -108,6 +109,7 @@ class FilmRenderEngine @Inject constructor(
         val targetProfile = renderProfileOverride ?: project.renderProfile
         val spec = project.template.profileSpec(targetProfile)
         val autoWindows = mutableMapOf<String, Pair<Long, Long>>()
+        val autoConfidence = mutableMapOf<String, AnalysisConfidence>()
 
         for (pShot in project.shots) {
             val take = pShot.selectedTake ?: continue
@@ -119,9 +121,11 @@ class FilmRenderEngine @Inject constructor(
                 targetDurationMs = targetMs,
                 weights = pShot.templateShot.scoringWeights,
                 expectedMovement = pShot.templateShot.cameraMovement,
-                framingGuide = pShot.templateShot.framingGuide
+                framingGuide = pShot.templateShot.framingGuide,
+                shotType = pShot.templateShot.shotType
             )
             autoWindows[take.id] = window.startMs to window.endMs
+            autoConfidence[take.id] = window.confidence
         }
 
         val musicTracks = runCatching { templateRepository.observeMusicTracks().firstOrNull().orEmpty() }
@@ -184,7 +188,8 @@ class FilmRenderEngine @Inject constructor(
             showOpeningTitle = options.showOpeningTitle,
             shortEdgePx = shortEdgeOverridePx ?: options.shortEdgePx,
             beatGrid = beatGrid,
-            boundaryProfilesByShotId = boundaryProfiles
+            boundaryProfilesByShotId = boundaryProfiles,
+            analysisConfidenceByTakeId = autoConfidence
         )
     }
 

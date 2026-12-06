@@ -971,21 +971,26 @@ private fun SmartShotRecommendationBanner(
     recommendation: ShotRecommendation,
     onDismiss: () -> Unit
 ) {
+    val isNeutralInfo = recommendation == ShotRecommendation.INSUFFICIENT_DATA
+    val accentColor = if (isNeutralInfo) CinemaTeal else CinemaGold
+    val bgColor = if (isNeutralInfo) Color(0xE6102A2E) else Color(0xE63D2508)
+    val prefix = if (isNeutralInfo) "Analyse limitée" else "Smart Shot Assistant · ${recommendation.labelFr}"
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xE63D2508))
-            .border(1.dp, CinemaGold, RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .border(1.dp, accentColor, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Smart Shot Assistant · ${recommendation.labelFr}",
+                text = prefix,
                 style = MaterialTheme.typography.labelLarge,
-                color = CinemaGold,
+                color = accentColor,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -996,7 +1001,7 @@ private fun SmartShotRecommendationBanner(
         }
         Button(
             onClick = onDismiss,
-            colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
+            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Text("Compris", color = Color.Black, style = MaterialTheme.typography.labelMedium)

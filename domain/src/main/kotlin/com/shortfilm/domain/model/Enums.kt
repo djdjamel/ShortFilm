@@ -259,6 +259,17 @@ enum class SubjectPresenceState(val labelFr: String) {
     NOT_FOUND("Aucun sujet verrouillé")
 }
 
+enum class AnalysisConfidence(val id: String, val labelFr: String) {
+    HIGH("high", "Confiance élevée"),
+    LOW("low", "Analyse partielle"),
+    INSUFFICIENT_DATA("insufficient_data", "Analyse insuffisante");
+
+    companion object {
+        fun fromId(id: String): AnalysisConfidence =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: HIGH
+    }
+}
+
 enum class ShotRecommendation(val labelFr: String, val adviceFr: String) {
     GOOD_TAKE(
         labelFr = "Prise conforme",
@@ -279,5 +290,9 @@ enum class ShotRecommendation(val labelFr: String, val adviceFr: String) {
     RETAKE_EXPOSURE_BLUR(
         labelFr = "Exposition / Netteté faible",
         adviceFr = "Sous-exposition ou flou détecté pendant l'enregistrement : vérifiez la mise au point avant de reprendre"
+    ),
+    INSUFFICIENT_DATA(
+        labelFr = "Analyse insuffisante",
+        adviceFr = "Données insuffisantes pour évaluer automatiquement cette prise — vérifiez-la en lecture"
     )
 }

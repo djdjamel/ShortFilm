@@ -118,4 +118,84 @@ class AssistanceEvaluatorTest {
         )
         assertThat(rec).isEqualTo(ShotRecommendation.RETAKE_MOVEMENT_MISMATCH)
     }
+
+    @Test
+    fun `HORIZON_LEVEL evaluates real tilt angle independently of bounding box`() {
+        val level = AssistanceEvaluator.evaluate(
+            expectedMovement = CameraMovement.STATIC,
+            angularSpeedDegPerSec = 0.5f,
+            linearAccelerationMps2 = 0.1f,
+            meanLuminance = 130f,
+            laplacianVariance = 45f,
+            expectedFraming = FramingGuide.HORIZON_LEVEL,
+            subjectBox = null,
+            horizonTiltDeg = 1.2f
+        )
+        assertThat(level.isWarning).isFalse()
+        assertThat(level.framingAlignmentScore).isAtLeast(90f)
+
+        val skewed = AssistanceEvaluator.evaluate(
+            expectedMovement = CameraMovement.STATIC,
+            angularSpeedDegPerSec = 0.5f,
+            linearAccelerationMps2 = 0.1f,
+            meanLuminance = 130f,
+            laplacianVariance = 45f,
+            expectedFraming = FramingGuide.HORIZON_LEVEL,
+            subjectBox = null,
+            horizonTiltDeg = 8.4f
+        )
+        assertThat(skewed.isWarning).isTrue()
+        assertThat(skewed.coachingMessageFr).contains("horizon")
+        assertThat(skewed.framingAlignmentScore).isLessThan(60f)
+    }
+
+    @Test
+    fun `INSUFFICIENT_DATA prevents false GOOD_TAKE or RETAKE on scarce samples, short clips, missing gyro or night black scenes`() {
+        val twoSamples = List(2) { LiveAssistanceTelemetry(meanLuminance = 120f) }
+        assertThat(
+            SubjectFramingEvaluator.evaluateTakeRecommendation(
+                samples = twoSamples,
+                expectedMovement = CameraMovement.STATIC,
+                expectSubject = true
+            )
+        ).isEqualTo(ShotRecommendation.INSUFFICIENT_DATA)
+
+        val validSamples = List(8) { LiveAssistanceTelemetry(meanLuminance = 120f, subjectDetected = true) }
+        assertThat(
+            SubjectFramingEvaluator.evaluateTakeRecommendation(
+                samples = validSamples,
+                expectedMovement = CameraMovement.PAN_RIGHT,
+                expectSubject = false,
+                recordedDurationMs = 900L
+            )
+        ).isEqualTo(ShotRecommendation.INSUFFICIENT_DATA)
+
+        assertThat(
+            SubjectFramingEvaluator.evaluateTakeRecommendation(
+                samples = validSamples,
+                expectedMovement = CameraMovement.PAN_RIGHT,
+                expectSubject = false,
+                recordedDurationMs = 4_000L,
+                hasGyroscope = false
+            )
+        ).isEqualTo(ShotRecommendation.INSUFFICIENT_DATA)
+
+        val darkSamples = List(8) { LiveAssistanceTelemetry(meanLuminance = 3f) }
+        assertThat(
+            SubjectFramingEvaluator.evaluateTakeRecommendation(
+                samples = darkSamples,
+                expectedMovement = CameraMovement.STATIC,
+                expectSubject = false
+            )
+        ).isEqualTo(ShotRecommendation.INSUFFICIENT_DATA)
+
+        val darkLive = AssistanceEvaluator.evaluate(
+            expectedMovement = CameraMovement.STATIC,
+            angularSpeedDegPerSec = 0.5f,
+            linearAccelerationMps2 = 0.1f,
+            meanLuminance = 4f,
+            laplacianVariance = 2f
+        )
+        assertThat(darkLive.recommendation).isEqualTo(ShotRecommendation.INSUFFICIENT_DATA)
+    }
 }

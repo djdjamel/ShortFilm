@@ -1,5 +1,6 @@
 package com.shortfilm.engine.timeline
 
+import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.FilmProject
@@ -37,7 +38,8 @@ class TimelineGenerator @Inject constructor() {
         showOpeningTitle: Boolean = true,
         shortEdgePx: Int = 1080,
         beatGrid: BeatGrid? = null,
-        boundaryProfilesByShotId: Map<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>> = emptyMap()
+        boundaryProfilesByShotId: Map<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>> = emptyMap(),
+        analysisConfidenceByTakeId: Map<String, AnalysisConfidence> = emptyMap()
     ): FilmTimeline {
         val effectiveRenderProfile = renderProfileOverride ?: project.renderProfile
         val effectiveAspectRatio = aspectRatioOverride ?: project.aspectRatio
@@ -301,7 +303,8 @@ class TimelineGenerator @Inject constructor() {
                 whipPanAxisX = outSeam.whipPanAxis.dirX,
                 whipPanAxisY = outSeam.whipPanAxis.dirY,
                 audioFadeInMs = audioFadeIn,
-                audioFadeOutMs = audioFadeOut
+                audioFadeOutMs = audioFadeOut,
+                analysisConfidence = analysisConfidenceByTakeId[take.id] ?: AnalysisConfidence.HIGH
             )
         }
 

@@ -1,5 +1,7 @@
 package com.shortfilm.core.camera
 
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.sqrt
 
 data class RemappedGyroRates(
@@ -57,5 +59,26 @@ object SensorAxisRemapper {
     ): Float {
         val alpha = exponentialAlpha(dtSec, tauSec)
         return previous * (1f - alpha) + sample * alpha
+    }
+
+    /**
+     * Computes real horizon roll tilt angle in degrees (`0°` = flat horizon) from a gravity
+     * or accelerometer vector `(gx, gy, gz)` remapped to the active display orientation.
+     * Returns `null` when filming near straight up/down where screen-plane gravity `< 2.5 m/s²`.
+     */
+    fun computeHorizonTiltDegreesOrNull(
+        gx: Float,
+        gy: Float,
+        gz: Float,
+        displayRotation: Int
+    ): Float? {
+        val (screenRight, screenUp) = when (displayRotation) {
+            ROTATION_90 -> -gy to gx
+            ROTATION_180 -> -gx to -gy
+            ROTATION_270 -> gy to -gx
+            else -> gx to gy
+        }
+        if (hypot(screenRight, screenUp) < 2.5f) return null
+        return Math.toDegrees(atan2(screenRight.toDouble(), screenUp.toDouble())).toFloat()
     }
 }

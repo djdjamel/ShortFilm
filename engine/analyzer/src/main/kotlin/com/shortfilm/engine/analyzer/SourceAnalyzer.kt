@@ -1,12 +1,12 @@
 package com.shortfilm.engine.analyzer
 
-import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
 import com.shortfilm.domain.model.CameraMovement
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.ScoringWeights
+import com.shortfilm.domain.model.ShotType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -20,15 +20,38 @@ import kotlin.math.sqrt
 class SourceAnalyzer @Inject constructor(
     @Dispatcher(SfDispatchers.Default) private val defaultDispatcher: CoroutineDispatcher
 ) {
-    private data class CacheKey(
+    internal data class CacheKey(
         val filePath: String,
         val fileLastModified: Long,
+        val fileSizeBytes: Long,
         val targetDurationMs: Long,
+        val weights: ScoringWeights,
+        val shotType: ShotType,
         val movement: CameraMovement,
-        val framingGuide: FramingGuide
+        val framingGuide: FramingGuide,
+        val algoVersion: Int = ANALYZER_ALGO_VERSION
     )
 
     private val cache = ConcurrentHashMap<CacheKey, SelectedWindowResult>()
+
+    internal fun buildCacheKey(
+        file: File,
+        targetDurationMs: Long,
+        weights: ScoringWeights,
+        shotType: ShotType,
+        expectedMovement: CameraMovement,
+        framingGuide: FramingGuide
+    ): CacheKey = CacheKey(
+        filePath = file.absolutePath,
+        fileLastModified = file.lastModified(),
+        fileSizeBytes = file.length(),
+        targetDurationMs = targetDurationMs,
+        weights = weights,
+        shotType = shotType,
+        movement = expectedMovement,
+        framingGuide = framingGuide,
+        algoVersion = ANALYZER_ALGO_VERSION
+    )
 
     suspend fun analyzeBestSubClip(
         videoFilePath: String,
@@ -36,7 +59,8 @@ class SourceAnalyzer @Inject constructor(
         targetDurationMs: Long,
         weights: ScoringWeights,
         expectedMovement: CameraMovement,
-        framingGuide: FramingGuide
+        framingGuide: FramingGuide,
+        shotType: ShotType = ShotType.MEDIUM
     ): SelectedWindowResult = withContext(defaultDispatcher) {
         val file = File(videoFilePath)
         if (!file.exists()) {
@@ -49,11 +73,12 @@ class SourceAnalyzer @Inject constructor(
             )
         }
 
-        val key = CacheKey(
-            filePath = file.absolutePath,
-            fileLastModified = file.lastModified(),
+        val key = buildCacheKey(
+            file = file,
             targetDurationMs = targetDurationMs,
-            movement = expectedMovement,
+            weights = weights,
+            shotType = shotType,
+            expectedMovement = expectedMovement,
             framingGuide = framingGuide
         )
         cache[key]?.let { return@withContext it }
@@ -70,41 +95,34 @@ class SourceAnalyzer @Inject constructor(
                 ?: sourceDurationMsHint
 
             if (actualDurationMs > targetDurationMs) {
-                // Pas d'échantillonnage déterministe borné à max 18 frames pour garantir rapidité & batterie
-                val stepMs = ((actualDurationMs / 16L).coerceAtLeast(400L))
+                val distinctFrames = VideoFrameSampler.sampleDistinctFrames(
+                    retriever = retriever,
+                    actualDurationMs = actualDurationMs
+                )
                 var prevLumaGrid: IntArray? = null
-                var tMs = 200L
-                var sampleIndex = 0
-                while (tMs < actualDurationMs - 100L) {
-                    val bmp = retriever.getScaledFrameAtTime(
-                        tMs * 1000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        192,
-                        192
-                    )
-                    if (bmp != null) {
-                        val mlKitFraming = if (sampleIndex % 2 == 0) {
-                            MlKitSubjectFramingDetector.detectFramingAlignmentNorm(bmp, framingGuide)
-                        } else {
-                            null
+                distinctFrames.forEach { sampled ->
+                    val subjectBox = sampled.bitmap?.let { bmp ->
+                        try {
+                            MlKitSubjectFramingDetector.detectPrimaryBox(bmp)
+                        } finally {
+                            bmp.recycle()
                         }
-                        val (metrics, lumaGrid) = extractBitmapMetrics(
-                            bmp = bmp,
-                            timestampMs = tMs,
-                            prevLuma = prevLumaGrid,
-                            framingGuide = framingGuide,
-                            mlKitFramingNorm = mlKitFraming
-                        )
-                        prevLumaGrid = lumaGrid
-                        samples += metrics
-                        bmp.recycle()
                     }
-                    sampleIndex++
-                    tMs += stepMs
+                    samples += buildFrameMetrics(
+                        luma = sampled.lumaGrid64,
+                        meanLuma = sampled.meanLuma,
+                        timestampMs = sampled.actualTimestampMs,
+                        deltaTimeMs = sampled.deltaTimeMs,
+                        prevLuma = prevLumaGrid,
+                        framingGuide = framingGuide,
+                        shotType = shotType,
+                        detectedSubjectBox = subjectBox
+                    )
+                    prevLumaGrid = sampled.lumaGrid64
                 }
             }
         } catch (_: Exception) {
-            // Fallback déterministe centré si le décodeur échoue sur un échantillon
+            // Fallback géré explicitement par OptimalWindowSelector (INSUFFICIENT_DATA si < 3 échantillons)
         } finally {
             runCatching { retriever.release() }
         }
@@ -120,49 +138,28 @@ class SourceAnalyzer @Inject constructor(
         selected
     }
 
-    private fun extractBitmapMetrics(
-        bmp: Bitmap,
+    private fun buildFrameMetrics(
+        luma: IntArray,
+        meanLuma: Float,
         timestampMs: Long,
+        deltaTimeMs: Long,
         prevLuma: IntArray?,
         framingGuide: FramingGuide,
-        mlKitFramingNorm: Float?
-    ): Pair<FrameSampleMetrics, IntArray> {
-        val w = bmp.width
-        val h = bmp.height
-        val pixels = IntArray(w * h)
-        bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-        val gridSize = 64
-        val luma = IntArray(gridSize * gridSize)
+        shotType: ShotType,
+        detectedSubjectBox: com.shortfilm.domain.model.NormalizedBoundingBox?
+    ): FrameSampleMetrics {
+        val gridSize = FrameMotionAnalyzer.GRID_SIZE
 
-        var lumaSum = 0L
-        for (gy in 0 until gridSize) {
-            val srcY = (gy * h / gridSize).coerceIn(0, h - 1)
-            for (gx in 0 until gridSize) {
-                val srcX = (gx * w / gridSize).coerceIn(0, w - 1)
-                val c = pixels[srcY * w + srcX]
-                val r = (c shr 16) and 0xFF
-                val g = (c shr 8) and 0xFF
-                val b = c and 0xFF
-                val y = (r * 77 + g * 150 + b * 29) shr 8
-                luma[gy * gridSize + gx] = y
-                lumaSum += y
-            }
-        }
-        val meanLuma = lumaSum.toFloat() / luma.size.coerceAtLeast(1)
-
-        // Exposition optimale autour de 120 (pénalité sous <35 ou sur >235)
+        // Exposition optimale autour de 122
         val exposureNorm = when {
             meanLuma < 35f -> (meanLuma / 35f) * 0.5f
             meanLuma > 235f -> ((255f - meanLuma) / 20f).coerceIn(0.1f, 0.6f)
             else -> (1f - abs(meanLuma - 122f) / 140f).coerceIn(0.3f, 1f)
         }
 
-        // Netteté Laplacienne & saillance zone de cadrage
+        // Netteté Laplacienne globale
         var lapSqSum = 0.0
-        var roiContrastSum = 0.0
-        var roiCount = 0
         var count = 0
-
         for (y in 1 until gridSize - 1 step 2) {
             for (x in 1 until gridSize - 1 step 2) {
                 val c = luma[y * gridSize + x]
@@ -175,47 +172,37 @@ class SourceAnalyzer @Inject constructor(
                 )
                 lapSqSum += (lap * lap).toDouble()
                 count++
-
-                val inRoi = when (framingGuide) {
-                    FramingGuide.CENTER_SUBJECT, FramingGuide.CLOSE_DETAIL ->
-                        x in (gridSize / 4)..(3 * gridSize / 4) && y in (gridSize / 4)..(3 * gridSize / 4)
-                    else ->
-                        x in (gridSize / 5)..(4 * gridSize / 5) && y in (gridSize / 5)..(4 * gridSize / 5)
-                }
-                if (inRoi) {
-                    roiContrastSum += lap.toDouble()
-                    roiCount++
-                }
             }
         }
-
         val lapRms = if (count > 0) sqrt(lapSqSum / count).toFloat() else 20f
         val sharpnessNorm = (lapRms / 48f).coerceIn(0f, 1f)
-        val roiFramingNorm = if (roiCount > 0) ((roiContrastSum / roiCount).toFloat() / 32f).coerceIn(0.2f, 1f) else 0.7f
-        val framingNorm = if (mlKitFramingNorm != null) {
-            (mlKitFramingNorm * 0.65f + roiFramingNorm * 0.35f).coerceIn(0f, 1f)
-        } else {
-            roiFramingNorm
-        }
 
-        // Mouvement inter-frames normalisé
-        val rawMotionNorm = if (prevLuma != null && prevLuma.size == luma.size) {
-            var diffSum = 0L
-            for (i in luma.indices step 2) {
-                diffSum += abs(luma[i] - prevLuma[i])
-            }
-            val avgDiff = diffSum.toFloat() / (luma.size / 2).coerceAtLeast(1)
-            (avgDiff / 36f).coerceIn(0f, 1f)
+        val framingReport = OfflineFramingEvaluator.evaluate(
+            lumaGrid64 = luma,
+            framingGuide = framingGuide,
+            shotType = shotType,
+            detectedSubjectBox = detectedSubjectBox
+        )
+
+        val motionMetrics = if (prevLuma != null && prevLuma.size == luma.size) {
+            FrameMotionAnalyzer.computeBlockMotionMetrics(prevLuma, luma, deltaTimeMs)
         } else {
-            0.22f
+            BlockMotionMetrics(normalizedMotionRate = 0.22f, spatialCoherence = 0.75f, opticalFlowMagNorm = 0.22f)
         }
 
         return FrameSampleMetrics(
             timestampMs = timestampMs,
             sharpnessNorm = sharpnessNorm,
-            rawMotionNorm = rawMotionNorm,
+            rawMotionNorm = motionMetrics.normalizedMotionRate,
             exposureNorm = exposureNorm,
-            framingSalienceNorm = framingNorm
-        ) to luma
+            framingSalienceNorm = framingReport.framingScoreNorm,
+            deltaTimeMs = deltaTimeMs,
+            meanLuma = meanLuma,
+            motionCoherence = motionMetrics.spatialCoherence
+        )
+    }
+
+    companion object {
+        const val ANALYZER_ALGO_VERSION = 2
     }
 }

@@ -74,4 +74,39 @@ class SensorAxisRemapperTest {
         assertThat(valueAt200Hz).isGreaterThan(5.5f)
         assertThat(valueAt200Hz).isLessThan(7.0f)
     }
+
+    @Test
+    fun `computeHorizonTiltDegreesOrNull returns exact roll across orientations and null when vertical`() {
+        val levelPortrait = SensorAxisRemapper.computeHorizonTiltDegreesOrNull(
+            gx = 0f,
+            gy = 9.81f,
+            gz = 0f,
+            displayRotation = SensorAxisRemapper.ROTATION_0
+        )
+        assertThat(levelPortrait).isWithin(0.1f).of(0f)
+
+        val tilted10Deg = SensorAxisRemapper.computeHorizonTiltDegreesOrNull(
+            gx = (9.81 * kotlin.math.sin(Math.toRadians(10.0))).toFloat(),
+            gy = (9.81 * kotlin.math.cos(Math.toRadians(10.0))).toFloat(),
+            gz = 0f,
+            displayRotation = SensorAxisRemapper.ROTATION_0
+        )
+        assertThat(tilted10Deg).isWithin(0.2f).of(10f)
+
+        val levelLandscape90 = SensorAxisRemapper.computeHorizonTiltDegreesOrNull(
+            gx = 9.81f,
+            gy = 0f,
+            gz = 0f,
+            displayRotation = SensorAxisRemapper.ROTATION_90
+        )
+        assertThat(levelLandscape90).isWithin(0.1f).of(0f)
+
+        val overheadFlat = SensorAxisRemapper.computeHorizonTiltDegreesOrNull(
+            gx = 0f,
+            gy = 0.5f,
+            gz = 9.7f,
+            displayRotation = SensorAxisRemapper.ROTATION_0
+        )
+        assertThat(overheadFlat).isNull()
+    }
 }
