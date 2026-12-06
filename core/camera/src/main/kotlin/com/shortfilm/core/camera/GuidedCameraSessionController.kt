@@ -10,6 +10,8 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
@@ -229,13 +231,20 @@ class GuidedCameraSessionController(
         assistanceTracker.setPaused(false)
     }
 
+    private val aspect16x9Selector: ResolutionSelector = ResolutionSelector.Builder()
+        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+        .build()
+
     private fun buildPreview(previewView: PreviewView): Preview =
-        Preview.Builder().build().also {
-            it.surfaceProvider = previewView.surfaceProvider
-        }
+        Preview.Builder()
+            .setResolutionSelector(aspect16x9Selector)
+            .build().also {
+                it.surfaceProvider = previewView.surfaceProvider
+            }
 
     private fun buildImageAnalysis(): ImageAnalysis =
         ImageAnalysis.Builder()
+            .setResolutionSelector(aspect16x9Selector)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
             .also { it.setAnalyzer(analysisExecutor, assistanceTracker) }

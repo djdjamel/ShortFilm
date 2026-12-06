@@ -12,6 +12,8 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.UseCase
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
@@ -193,9 +195,15 @@ class DeviceCapabilityManager @Inject constructor(
             .build()
         // Ne pas appeler setTargetFrameRate sur VideoCapture ici : CameraX SessionConfig.validateFrameRate()
         // lève IllegalArgumentException si un UseCase et SessionConfig fixent tous deux une plage FPS.
+        val aspect16x9Selector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .build()
         val videoCapture = VideoCapture.Builder(recorder).build()
-        val preview = Preview.Builder().build()
+        val preview = Preview.Builder()
+            .setResolutionSelector(aspect16x9Selector)
+            .build()
         val analysis = ImageAnalysis.Builder()
+            .setResolutionSelector(aspect16x9Selector)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
         val useCases = listOf<UseCase>(preview, videoCapture, analysis)
