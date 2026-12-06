@@ -3,6 +3,7 @@ package com.shortfilm.engine.renderer
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
@@ -140,7 +141,14 @@ object Media3CompositionFactory {
             }
         }
 
-        val videoSequence = EditedMediaItemSequence.Builder(editedVideoItems).build()
+        val videoTrackTypes = if (timeline.keepOriginalAudio) {
+            setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+        } else {
+            setOf(C.TRACK_TYPE_VIDEO)
+        }
+        val videoSequence = EditedMediaItemSequence.Builder(videoTrackTypes)
+            .addItems(editedVideoItems)
+            .build()
         val sequences = mutableListOf(videoSequence)
 
         val cachedMusicFile = materializeMusicAsset(context, timeline.musicAssetPath)
@@ -158,7 +166,8 @@ object Media3CompositionFactory {
                 .setEffects(Effects(listOf(musicGainProcessor), emptyList()))
                 .setRemoveVideo(true)
                 .build()
-            val musicSequence = EditedMediaItemSequence.Builder(listOf(musicItem))
+            val musicSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                .addItem(musicItem)
                 .setIsLooping(true)
                 .build()
             sequences += musicSequence
@@ -166,7 +175,6 @@ object Media3CompositionFactory {
 
         return Composition.Builder(sequences)
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
-            .experimentalSetForceAudioTrack(true)
             .build()
     }
 
