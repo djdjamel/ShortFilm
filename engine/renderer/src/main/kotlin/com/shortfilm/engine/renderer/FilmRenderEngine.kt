@@ -32,6 +32,7 @@ import com.shortfilm.engine.timeline.BeatGridGenerator
 import com.shortfilm.engine.timeline.FilmTimeline
 import com.shortfilm.engine.timeline.ShotBoundaryVisualProfile
 import com.shortfilm.engine.timeline.TimelineGenerator
+import com.shortfilm.engine.timeline.TransitionTimelineReconciler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -357,47 +358,17 @@ class FilmRenderEngine @Inject constructor(
                     }
 
                     val transitionsDir = File(exportsDir, "transitions_${jobId}_$passIdx").apply { mkdirs() }
-                    val preRenderedTransitions = mutableMapOf<Int, File>()
                     try {
-                        for (clipIdx in 0 until timeline.clips.lastIndex) {
-                            val outClip = timeline.clips[clipIdx]
-                            if (outClip.overlapOutMs <= 0L) continue
-                            if (outClip.transitionOut != TransitionType.CROSS_DISSOLVE &&
-                                outClip.transitionOut != TransitionType.WHIP_PAN
-                            ) continue
-                            val inClip = timeline.clips[clipIdx + 1]
-                            val outRatio = outClip.clipDurationMs.toDouble() / outClip.outputDurationMs.coerceAtLeast(1L)
-                            val inRatio = inClip.clipDurationMs.toDouble() / inClip.outputDurationMs.coerceAtLeast(1L)
-                            val srcOverlapOut = (outClip.overlapOutMs * outRatio).toLong().coerceAtLeast(50L)
-                            val srcOverlapIn = (outClip.overlapOutMs * inRatio).toLong().coerceAtLeast(50L)
-                            val bridgeOutFile = File(transitionsDir, "bridge_${clipIdx}.mp4")
-
-                            val res = transitionRenderer.renderTransition(
-                                TransitionRequest(
-                                    transitionType = outClip.transitionOut,
-                                    outgoingVideoPath = outClip.localVideoPath,
-                                    outgoingStartMs = (outClip.trimEndMs - srcOverlapOut).coerceAtLeast(outClip.trimStartMs),
-                                    outgoingEndMs = outClip.trimEndMs,
-                                    incomingVideoPath = inClip.localVideoPath,
-                                    incomingStartMs = inClip.trimStartMs,
-                                    incomingEndMs = (inClip.trimStartMs + srcOverlapIn).coerceAtMost(inClip.trimEndMs),
-                                    overlapDurationMs = outClip.overlapOutMs,
-                                    outputWidth = timeline.outputWidth,
-                                    outputHeight = timeline.outputHeight,
-                                    outputFile = bridgeOutFile,
-                                    whipPanDirectionX = outClip.whipPanAxisX,
-                                    whipPanDirectionY = outClip.whipPanAxisY
-                                )
-                            )
-                            if (res is TransitionResult.Rendered) {
-                                preRenderedTransitions[clipIdx] = res.outputFile
-                            }
-                        }
+                        val (effectiveTimeline, preRenderedTransitions) = renderBridgesAndReconcileTimeline(
+                            timeline = timeline,
+                            transitionsDir = transitionsDir,
+                            transitionRenderer = transitionRenderer
+                        )
 
                         val composition = withContext(ioDispatcher) {
                             Media3CompositionFactory.buildComposition(
                                 context = context,
-                                timeline = timeline,
+                                timeline = effectiveTimeline,
                                 preRenderedTransitions = preRenderedTransitions
                             )
                         }
@@ -420,7 +391,7 @@ class FilmRenderEngine @Inject constructor(
                         val exportResult = runTransformerPass(
                             projectId = projectId,
                             composition = composition,
-                            timeline = timeline,
+                            timeline = effectiveTimeline,
                             outputPath = tempFile.absolutePath,
                             versionIndex = passIdx + 1,
                             totalVersions = passes.size,
@@ -474,13 +445,13 @@ class FilmRenderEngine @Inject constructor(
 
                         artifacts += ExportedFilmArtifact(
                             versionLabel = pass.versionLabel,
-                            renderProfile = timeline.renderProfile,
-                            aspectRatio = timeline.aspectRatio,
+                            renderProfile = effectiveTimeline.renderProfile,
+                            aspectRatio = effectiveTimeline.aspectRatio,
                             localMp4Path = finalFile.absolutePath,
                             galleryContentUri = galleryUri?.toString(),
-                            durationMs = exportResult.durationMs.takeIf { it > 0 } ?: timeline.totalDurationMs,
+                            durationMs = exportResult.durationMs.takeIf { it > 0 } ?: effectiveTimeline.totalDurationMs,
                             fileSizeBytes = finalFile.length(),
-                            resolutionLabel = "${timeline.outputWidth}x${timeline.outputHeight}"
+                            resolutionLabel = "${effectiveTimeline.outputWidth}x${effectiveTimeline.outputHeight}"
                         )
                     } finally {
                         runCatching { transitionsDir.deleteRecursively() }
@@ -680,6 +651,85 @@ class FilmRenderEngine @Inject constructor(
             s !is ActiveRenderState.PublishingToGallery
         ) {
             _renderState.value = ActiveRenderState.Idle
+        }
+    }
+
+    companion object {
+        /**
+         * Exécute le rendu de chaque pont bi-texture éligible et réconcilie symétriquement
+         * la [FilmTimeline] pour convertir tout échec (`FallbackToCut`) ou fichier vide/invalide
+         * en coupe franche (`CUT`) sans chevauchement ni effet résiduel.
+         */
+        suspend fun renderBridgesAndReconcileTimeline(
+            timeline: FilmTimeline,
+            transitionsDir: File,
+            transitionRenderer: TransitionRenderer
+        ): Pair<FilmTimeline, Map<Int, File>> {
+            transitionsDir.mkdirs()
+            val preRenderedTransitions = mutableMapOf<Int, File>()
+            val renderedDurationsMs = mutableMapOf<Int, Long>()
+
+            for (clipIdx in 0 until timeline.clips.lastIndex) {
+                val outClip = timeline.clips[clipIdx]
+                if (outClip.overlapOutMs <= 0L) continue
+                if (outClip.transitionOut != TransitionType.CROSS_DISSOLVE &&
+                    outClip.transitionOut != TransitionType.WHIP_PAN
+                ) continue
+
+                val inClip = timeline.clips[clipIdx + 1]
+                val outRatio = outClip.clipDurationMs.toDouble() / outClip.outputDurationMs.coerceAtLeast(1L)
+                val inRatio = inClip.clipDurationMs.toDouble() / inClip.outputDurationMs.coerceAtLeast(1L)
+                val srcOverlapOut = (outClip.overlapOutMs * outRatio).toLong().coerceAtLeast(50L)
+                val srcOverlapIn = (outClip.overlapOutMs * inRatio).toLong().coerceAtLeast(50L)
+                val bridgeOutFile = File(transitionsDir, "bridge_${clipIdx}.mp4")
+
+                val res = runCatching {
+                    transitionRenderer.renderTransition(
+                        TransitionRequest(
+                            transitionType = outClip.transitionOut,
+                            outgoingVideoPath = outClip.localVideoPath,
+                            outgoingStartMs = (outClip.trimEndMs - srcOverlapOut).coerceAtLeast(outClip.trimStartMs),
+                            outgoingEndMs = outClip.trimEndMs,
+                            incomingVideoPath = inClip.localVideoPath,
+                            incomingStartMs = inClip.trimStartMs,
+                            incomingEndMs = (inClip.trimStartMs + srcOverlapIn).coerceAtMost(inClip.trimEndMs),
+                            overlapDurationMs = outClip.overlapOutMs,
+                            outputWidth = timeline.outputWidth,
+                            outputHeight = timeline.outputHeight,
+                            outputFile = bridgeOutFile,
+                            whipPanDirectionX = outClip.whipPanAxisX,
+                            whipPanDirectionY = outClip.whipPanAxisY
+                        )
+                    )
+                }.getOrElse { err ->
+                    TransitionResult.FallbackToCut(err.message ?: "Exception rendu transition")
+                }
+
+                if (res is TransitionResult.Rendered &&
+                    res.outputFile.isFile &&
+                    res.outputFile.length() > 0L &&
+                    res.durationMs > 0L
+                ) {
+                    preRenderedTransitions[clipIdx] = res.outputFile
+                    renderedDurationsMs[clipIdx] = res.durationMs
+                } else {
+                    runCatching { bridgeOutFile.delete() }
+                }
+            }
+
+            // Supprimer tout fichier intermédiaire non retenu
+            val activePaths = preRenderedTransitions.values.mapTo(mutableSetOf()) { it.canonicalPath }
+            transitionsDir.listFiles()?.forEach { child ->
+                if (child.canonicalPath !in activePaths) {
+                    runCatching { child.deleteRecursively() }
+                }
+            }
+
+            val effectiveTimeline = TransitionTimelineReconciler.reconcileAfterBridgeRender(
+                timeline = timeline,
+                renderedBridgeDurationsMs = renderedDurationsMs
+            )
+            return effectiveTimeline to preRenderedTransitions
         }
     }
 }

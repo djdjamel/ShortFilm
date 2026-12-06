@@ -60,15 +60,16 @@ object Media3CompositionFactory {
                 keepOriginalAudio = timeline.keepOriginalAudio
             )
 
+            val effectiveClipOutputMs = (clip.outputDurationMs -
+                (if (hasBridgedIn) clip.overlapInMs else 0L) -
+                (if (hasBridgedOut) clip.overlapOutMs else 0L)).coerceAtLeast(250L)
+
             val clipAudioProcessors = buildList<AudioProcessor> {
                 addAll(speedAudioProcessors)
                 if (timeline.keepOriginalAudio) {
-                    val clipAudioDurMs = (clip.outputDurationMs -
-                        (if (hasBridgedIn) clip.overlapInMs else 0L) -
-                        (if (hasBridgedOut) clip.overlapOutMs else 0L)).coerceAtLeast(250L)
                     add(
                         CrossfadeGainAudioProcessor(
-                            totalDurationMs = clipAudioDurMs,
+                            totalDurationMs = effectiveClipOutputMs,
                             fadeInMs = clip.audioFadeInMs,
                             fadeOutMs = clip.audioFadeOutMs,
                             masterGain = 0.65f
@@ -85,10 +86,18 @@ object Media3CompositionFactory {
             )
             videoEffects += CinemaEffectsFactory.createLut3DEffect(timeline.colorGrading)
 
-            val effectiveTransitionIn = if (hasBridgedIn) com.shortfilm.domain.model.TransitionType.CUT else clip.transitionIn
-            val effectiveTransitionOut = if (hasBridgedOut) com.shortfilm.domain.model.TransitionType.CUT else clip.transitionOut
+            val effectiveTransitionIn = if (hasBridgedIn || clip.overlapInMs <= 0L) {
+                com.shortfilm.domain.model.TransitionType.CUT
+            } else clip.transitionIn
+            val effectiveTransitionOut = if (hasBridgedOut || clip.overlapOutMs <= 0L) {
+                if (clip.transitionOut == com.shortfilm.domain.model.TransitionType.FADE_BLACK) {
+                    com.shortfilm.domain.model.TransitionType.FADE_BLACK
+                } else {
+                    com.shortfilm.domain.model.TransitionType.CUT
+                }
+            } else clip.transitionOut
             CinemaEffectsFactory.createDynamicTransitionGeometryEffect(
-                outputDurationMs = clip.outputDurationMs,
+                outputDurationMs = effectiveClipOutputMs,
                 transitionIn = effectiveTransitionIn,
                 transitionOut = effectiveTransitionOut,
                 whipPanAxisX = clip.whipPanAxisX,
@@ -96,7 +105,7 @@ object Media3CompositionFactory {
             )?.let { videoEffects += it }
 
             videoEffects += CinemaEffectsFactory.createClipFadeAndTransitionMatrixEffect(
-                outputDurationMs = clip.outputDurationMs,
+                outputDurationMs = effectiveClipOutputMs,
                 fadeInMs = if (hasBridgedIn) 0L else clip.fadeInDurationMs,
                 fadeOutMs = if (hasBridgedOut) 0L else clip.fadeOutDurationMs,
                 transitionOut = effectiveTransitionOut
