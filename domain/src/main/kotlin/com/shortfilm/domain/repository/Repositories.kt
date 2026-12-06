@@ -2,21 +2,18 @@ package com.shortfilm.domain.repository
 
 import com.shortfilm.core.common.AppResult
 import com.shortfilm.domain.model.AspectRatio
-import com.shortfilm.domain.model.EntitlementState
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.FilmTemplate
 import com.shortfilm.domain.model.MusicTrack
 import com.shortfilm.domain.model.RenderJob
 import com.shortfilm.domain.model.RenderProfile
-import com.shortfilm.domain.model.SubscriptionTier
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TemplatePackInfo
 import com.shortfilm.domain.model.TemplatePackSyncState
 import com.shortfilm.domain.model.UserSettings
 import com.shortfilm.domain.model.VideoTake
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 
 interface TemplateRepository {
     suspend fun ensureSeeded(): AppResult<Int>
@@ -78,19 +75,7 @@ interface SettingsRepository {
     suspend fun setPreferredRenderProfile(profile: RenderProfile)
     suspend fun setPreferredAspectRatio(ratio: AspectRatio)
     suspend fun setKeepUnusedTakes(keep: Boolean)
-}
-
-/**
- * Abstraction Freemium prête pour Google Play Billing (`BillingClient`).
- * En phase locale/pré-lancement, l'état est persisté dans DataStore et pilotable
- * depuis les réglages pour valider les parcours Gratuit vs Pro.
- */
-interface EntitlementManager {
-    val entitlementState: StateFlow<EntitlementState>
-    suspend fun refreshPurchases(): AppResult<Unit>
-    suspend fun activateProPlan(): AppResult<Unit>
-    suspend fun unlockTemplatePack(packId: String): AppResult<Unit>
-    suspend fun setTierForPreview(tier: SubscriptionTier)
+    suspend fun clearTemporaryCache(): AppResult<Long>
 }
 
 interface TemplatePackManager {

@@ -475,13 +475,6 @@ private fun FeaturedTemplateCard(
                         contentColor = accent
                     )
                     DifficultyBadge(difficulty = template.difficulty)
-                    if (template.isPremium) {
-                        CinemaBadge(
-                            text = "PRO",
-                            containerColor = CinemaGold.copy(alpha = 0.22f),
-                            contentColor = CinemaGold
-                        )
-                    }
                 }
                 Text(
                     text = template.name,

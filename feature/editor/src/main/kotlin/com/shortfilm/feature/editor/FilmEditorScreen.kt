@@ -70,8 +70,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.shortfilm.core.common.DurationFormatters
 import com.shortfilm.core.designsystem.component.CinemaBadge
-import com.shortfilm.core.designsystem.component.CinemaProBadge
-import com.shortfilm.core.designsystem.component.PremiumUpgradeDialog
 import com.shortfilm.core.designsystem.component.RenderProfileSelector
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaOutline
@@ -132,11 +130,6 @@ fun FilmEditorRoute(
                 encodedSpeeds
             )
         }
-    )
-    PremiumUpgradeDialog(
-        feature = state.lockedFeaturePrompt,
-        onDismiss = viewModel::dismissUpgradePrompt,
-        onUnlockPro = viewModel::activateProFromPrompt
     )
 }
 
@@ -323,17 +316,16 @@ fun FilmEditorScreen(
                         ) {
                             ExportResolution.entries.forEach { res ->
                                 val hardwareOk = res == ExportResolution.FULL_HD_1080P || supports4K
-                                val isProLocked = res.isPremium && !state.entitlement.isPro
                                 FilterChip(
                                     selected = state.controls.selectedResolution == res,
                                     onClick = { if (hardwareOk) onSelectResolution(res) },
                                     enabled = hardwareOk,
                                     label = {
                                         Text(
-                                            when {
-                                                res == ExportResolution.UHD_4K && !supports4K -> "4K (Indisponible)"
-                                                isProLocked -> "${res.labelFr} · PRO"
-                                                else -> res.labelFr
+                                            if (res == ExportResolution.UHD_4K && !supports4K) {
+                                                "4K (Indisponible)"
+                                            } else {
+                                                res.labelFr
                                             }
                                         )
                                     }
@@ -347,18 +339,10 @@ fun FilmEditorScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Multi-Version Film",
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                    if (!state.entitlement.isPro) {
-                                        CinemaProBadge()
-                                    }
-                                }
+                                Text(
+                                    text = "Multi-Version Film",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 Text(
                                     text = "Génère à la fois Cinema Edition (16:9) et Social Edition (9:16)",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -380,7 +364,6 @@ fun FilmEditorScreen(
                         selectedGrading = timeline.colorGrading,
                         keepOriginalAudio = timeline.keepOriginalAudio,
                         showOpeningTitle = timeline.showOpeningTitle,
-                        isProUser = state.entitlement.isPro,
                         onSelectGrading = onSelectColorGrading,
                         onToggleKeepAudio = onToggleKeepAudio,
                         onToggleTitle = onToggleOpeningTitle
@@ -623,7 +606,6 @@ private fun CreatorGradingAndAudioPanel(
     selectedGrading: ColorGradingProfile,
     keepOriginalAudio: Boolean,
     showOpeningTitle: Boolean,
-    isProUser: Boolean,
     onSelectGrading: (ColorGradingProfile) -> Unit,
     onToggleKeepAudio: (Boolean) -> Unit,
     onToggleTitle: (Boolean) -> Unit
@@ -642,15 +624,10 @@ private fun CreatorGradingAndAudioPanel(
             Text("Étalonnage LUT 3D (Creator Mode)", style = MaterialTheme.typography.titleMedium)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ColorGradingProfile.entries) { grading ->
-                    val label = if (grading.isPremium && !isProUser) {
-                        "${grading.labelFr} · PRO"
-                    } else {
-                        grading.labelFr
-                    }
                     FilterChip(
                         selected = grading == selectedGrading,
                         onClick = { onSelectGrading(grading) },
-                        label = { Text(label) }
+                        label = { Text(grading.labelFr) }
                     )
                 }
             }

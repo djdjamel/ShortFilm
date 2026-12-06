@@ -20,11 +20,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TemplateDao {
     @Transaction
-    @Query("SELECT * FROM templates ORDER BY isPremium ASC, name ASC")
+    @Query("SELECT * FROM templates ORDER BY name ASC")
     fun observeAllTemplatesWithShots(): Flow<List<TemplateWithShotsRelation>>
 
     @Transaction
-    @Query("SELECT * FROM templates WHERE category = :category ORDER BY isPremium ASC, name ASC")
+    @Query("SELECT * FROM templates WHERE category = :category ORDER BY name ASC")
     fun observeTemplatesByCategoryWithShots(category: String): Flow<List<TemplateWithShotsRelation>>
 
     @Transaction
@@ -226,6 +226,26 @@ interface ProjectDao {
         return target
     }
 
+    @Transaction
+    suspend fun deleteUnusedTakesForProject(projectId: String): List<VideoTakeEntity> {
+        val full = getProjectByIdOnce(projectId) ?: return emptyList()
+        val deleted = mutableListOf<VideoTakeEntity>()
+        for (shotRel in full.shots) {
+            val takes = shotRel.takes
+            if (takes.size <= 1) continue
+            val keptId = shotRel.projectShot.selectedTakeId
+                ?: takes.firstOrNull { it.isPreferred }?.id
+                ?: continue
+            for (take in takes) {
+                if (take.id != keptId && !take.isPreferred) {
+                    deleteVideoTakeById(take.id)
+                    deleted += take
+                }
+            }
+        }
+        return deleted
+    }
+
     suspend fun computeProjectStatusInTx(projectId: String): String {
         val full = getProjectByIdOnce(projectId) ?: return "shooting"
         if (full.project.status == "exported") return "exported"
@@ -241,7 +261,7 @@ interface ProjectDao {
 
 @Dao
 interface MusicTrackDao {
-    @Query("SELECT * FROM music_tracks ORDER BY isPremium ASC, title ASC")
+    @Query("SELECT * FROM music_tracks ORDER BY title ASC")
     fun observeAllMusicTracks(): Flow<List<MusicTrackEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

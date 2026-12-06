@@ -5,10 +5,10 @@ plugins {
 
 android {
     namespace = "com.shortfilm.engine.effects"
-    compileSdk = 35
+    compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        minSdk = 29
+        minSdk = libs.versions.minSdk.get().toInt()
     }
 
     compileOptions {

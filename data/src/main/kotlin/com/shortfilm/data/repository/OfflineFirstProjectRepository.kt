@@ -12,6 +12,7 @@ import com.shortfilm.core.database.dao.TemplateDao
 import com.shortfilm.core.database.entity.ProjectEntity
 import com.shortfilm.core.database.entity.ProjectShotEntity
 import com.shortfilm.core.database.entity.VideoTakeEntity
+import com.shortfilm.core.database.preferences.UserPreferencesDataSource
 import com.shortfilm.data.mapper.EntityMappers.toDomain
 import com.shortfilm.data.sync.AssetTemplateSynchronizer
 import com.shortfilm.domain.model.AspectRatio
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -42,6 +44,7 @@ class OfflineFirstProjectRepository @Inject constructor(
     private val projectDao: ProjectDao,
     private val templateDao: TemplateDao,
     private val synchronizer: AssetTemplateSynchronizer,
+    private val preferencesDataSource: UserPreferencesDataSource,
     @Dispatcher(SfDispatchers.IO) private val ioDispatcher: CoroutineDispatcher
 ) : ProjectRepository {
 
@@ -360,6 +363,12 @@ class OfflineFirstProjectRepository @Inject constructor(
                 status = ProjectStatus.EXPORTED.id,
                 updatedAtEpochMs = System.currentTimeMillis()
             )
+            val keepUnused = preferencesDataSource.userSettings.first().keepUnusedTakes
+            executePostExportRetention(
+                keepUnusedTakes = keepUnused,
+                purgeUnusedTakesInDb = { projectDao.deleteUnusedTakesForProject(projectId) },
+                deleteFile = { path -> runCatching { File(path).delete() } }
+            )
             AppResult.Success(Unit)
         } catch (e: Exception) {
             AppResult.Error("Impossible de mettre à jour le statut exporté: ${e.message}", e)
@@ -389,6 +398,20 @@ class OfflineFirstProjectRepository @Inject constructor(
                 deleteFile(it.localUri)
                 it.thumbnailUri?.let(deleteFile)
             }
+        }
+
+        internal suspend fun executePostExportRetention(
+            keepUnusedTakes: Boolean,
+            purgeUnusedTakesInDb: suspend () -> List<VideoTakeEntity>,
+            deleteFile: (String) -> Unit
+        ): Int {
+            if (keepUnusedTakes) return 0
+            val deletedTakes = purgeUnusedTakesInDb()
+            deletedTakes.forEach { take ->
+                deleteFile(take.localUri)
+                take.thumbnailUri?.let(deleteFile)
+            }
+            return deletedTakes.size
         }
     }
 }

@@ -3,15 +3,13 @@ package com.shortfilm.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shortfilm.core.camera.DeviceCapabilityManager
+import com.shortfilm.core.common.AppResult
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.DeviceCapabilities
-import com.shortfilm.domain.model.EntitlementState
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.RenderProfile
-import com.shortfilm.domain.model.SubscriptionTier
 import com.shortfilm.domain.model.TemplatePackInfo
 import com.shortfilm.domain.model.UserSettings
-import com.shortfilm.domain.repository.EntitlementManager
 import com.shortfilm.domain.repository.SettingsRepository
 import com.shortfilm.domain.repository.TemplatePackManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +25,6 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val capabilityManager: DeviceCapabilityManager,
-    private val entitlementManager: EntitlementManager,
     private val templatePackManager: TemplatePackManager
 ) : ViewModel() {
 
@@ -38,8 +35,6 @@ class SettingsViewModel @Inject constructor(
             initialValue = UserSettings()
         )
 
-    val entitlement: StateFlow<EntitlementState> = entitlementManager.entitlementState
-
     val packs: StateFlow<List<TemplatePackInfo>> = templatePackManager.observeAvailablePacks()
         .stateIn(
             scope = viewModelScope,
@@ -49,6 +44,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _capabilities = MutableStateFlow<DeviceCapabilities?>(null)
     val capabilities: StateFlow<DeviceCapabilities?> = _capabilities.asStateFlow()
+
+    private val _cacheCleanupMessage = MutableStateFlow<String?>(null)
+    val cacheCleanupMessage: StateFlow<String?> = _cacheCleanupMessage.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -73,16 +71,16 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setKeepUnusedTakes(keep) }
     }
 
-    fun setProTierPreview(isPro: Boolean) {
+    fun clearTemporaryCache() {
         viewModelScope.launch {
-            entitlementManager.setTierForPreview(
-                if (isPro) SubscriptionTier.PRO else SubscriptionTier.FREE
-            )
+            _cacheCleanupMessage.value = when (val res = settingsRepository.clearTemporaryCache()) {
+                is AppResult.Success -> {
+                    val mb = res.data / (1024f * 1024f)
+                    "Cache temporaire nettoyé (%.1f Mo libérés)".format(mb)
+                }
+                is AppResult.Error -> res.message
+            }
         }
-    }
-
-    fun refreshPurchases() {
-        viewModelScope.launch { entitlementManager.refreshPurchases() }
     }
 
     fun downloadPack(packId: String) {

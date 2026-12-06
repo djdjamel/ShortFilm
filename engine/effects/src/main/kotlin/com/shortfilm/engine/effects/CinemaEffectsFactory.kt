@@ -11,16 +11,17 @@ import android.text.style.StyleSpan
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
+import androidx.media3.common.OverlaySettings
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.OverlayEffect
-import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.SingleColorLut
 import androidx.media3.effect.SpeedChangeEffect
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Effects
@@ -247,7 +248,7 @@ object CinemaEffectsFactory {
             }
         }
 
-        val hiddenSettings = OverlaySettings.Builder()
+        val hiddenSettings = StaticOverlaySettings.Builder()
             .setAlphaScale(0f)
             .setScale(0.75f, 0.75f)
             .setBackgroundFrameAnchor(0f, 0.58f)
@@ -274,7 +275,7 @@ object CinemaEffectsFactory {
                     else -> 1f
                 }.coerceIn(0f, 1f)
 
-                return OverlaySettings.Builder()
+                return StaticOverlaySettings.Builder()
                     .setAlphaScale(alpha)
                     .setScale(0.75f, 0.75f)
                     .setBackgroundFrameAnchor(0f, 0.58f)

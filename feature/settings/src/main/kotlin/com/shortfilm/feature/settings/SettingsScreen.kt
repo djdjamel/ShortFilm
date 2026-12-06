@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shortfilm.core.designsystem.component.CinemaBadge
-import com.shortfilm.core.designsystem.component.CinemaProBadge
 import com.shortfilm.core.designsystem.component.RenderProfileSelector
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaOutline
@@ -36,7 +35,6 @@ import com.shortfilm.core.designsystem.theme.CinemaSurface
 import com.shortfilm.core.designsystem.theme.CinemaTeal
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.DeviceCapabilities
-import com.shortfilm.domain.model.EntitlementState
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.TemplatePackInfo
 import com.shortfilm.domain.model.UserSettings
@@ -47,19 +45,18 @@ fun SettingsRoute(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
-    val entitlement by viewModel.entitlement.collectAsStateWithLifecycle()
     val packs by viewModel.packs.collectAsStateWithLifecycle()
+    val cacheMessage by viewModel.cacheCleanupMessage.collectAsStateWithLifecycle()
     SettingsScreen(
         settings = settings,
         capabilities = capabilities,
-        entitlement = entitlement,
         packs = packs,
+        cacheCleanupMessage = cacheMessage,
         onSelectMode = viewModel::setExperienceMode,
         onSelectProfile = viewModel::setRenderProfile,
         onSelectRatio = viewModel::setAspectRatio,
         onToggleKeepTakes = viewModel::setKeepUnusedTakes,
-        onToggleProPreview = viewModel::setProTierPreview,
-        onRefreshPurchases = viewModel::refreshPurchases,
+        onClearCache = viewModel::clearTemporaryCache,
         onDownloadPack = viewModel::downloadPack
     )
 }
@@ -69,14 +66,13 @@ fun SettingsRoute(
 fun SettingsScreen(
     settings: UserSettings,
     capabilities: DeviceCapabilities?,
-    entitlement: EntitlementState,
     packs: List<TemplatePackInfo>,
+    cacheCleanupMessage: String?,
     onSelectMode: (ExperienceMode) -> Unit,
     onSelectProfile: (com.shortfilm.domain.model.RenderProfile) -> Unit,
     onSelectRatio: (AspectRatio) -> Unit,
     onToggleKeepTakes: (Boolean) -> Unit,
-    onToggleProPreview: (Boolean) -> Unit,
-    onRefreshPurchases: () -> Unit,
+    onClearCache: () -> Unit,
     onDownloadPack: (String) -> Unit
 ) {
     LazyColumn(
@@ -203,46 +199,18 @@ fun SettingsScreen(
                         onCheckedChange = onToggleKeepTakes
                     )
                 }
-            }
-        }
-
-        item {
-            SettingsCard(title = "Abonnement Freemium & Licence") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Plan : ${entitlement.tier.labelFr}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            if (entitlement.isPro) {
-                                CinemaProBadge(label = "ACTIF")
-                            }
-                        }
-                        Text(
-                            text = if (entitlement.isPro) {
-                                "Templates Pro, 6 LUTs 3D, Multi-Version et export 4K débloqués."
-                            } else {
-                                "Gratuit : 1080p, 3 LUTs de base et jusqu'à ${entitlement.maxFreeActiveProjects} projets actifs."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = entitlement.isPro,
-                        onCheckedChange = onToggleProPreview
-                    )
-                }
                 OutlinedButton(
-                    onClick = onRefreshPurchases,
+                    onClick = onClearCache,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Restaurer les achats (Google Play Billing)")
+                    Text("Nettoyer le cache et les rendus temporaires")
+                }
+                if (cacheCleanupMessage != null) {
+                    Text(
+                        text = cacheCleanupMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CinemaTeal
+                    )
                 }
             }
         }

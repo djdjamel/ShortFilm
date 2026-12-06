@@ -161,7 +161,6 @@ class WorkManagerTemplatePackManager @Inject constructor(
                     version = dto.version,
                     templateCount = maxOf(dto.templateFiles.size, dto.templateIds.size),
                     templateIds = dto.templateIds,
-                    isPremium = dto.isPremium,
                     isInstalled = dto.id in installedIds,
                     isDownloading = dto.id in runningPackIds,
                     accentHex = dto.accentHex,

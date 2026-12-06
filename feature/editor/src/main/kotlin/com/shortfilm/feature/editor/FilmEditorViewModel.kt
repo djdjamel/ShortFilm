@@ -7,14 +7,11 @@ import com.shortfilm.core.camera.DeviceCapabilityManager
 import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.DeviceCapabilities
-import com.shortfilm.domain.model.EntitlementState
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.ExportResolution
 import com.shortfilm.domain.model.FilmProject
-import com.shortfilm.domain.model.PremiumFeature
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
-import com.shortfilm.domain.repository.EntitlementManager
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.TemplateRepository
 import com.shortfilm.engine.analyzer.SourceAnalyzer
@@ -45,9 +42,7 @@ data class FilmEditorUiState(
     val project: FilmProject? = null,
     val timeline: FilmTimeline? = null,
     val capabilities: DeviceCapabilities? = null,
-    val controls: EditorControlsState = EditorControlsState(),
-    val entitlement: EntitlementState = EntitlementState(),
-    val lockedFeaturePrompt: PremiumFeature? = null
+    val controls: EditorControlsState = EditorControlsState()
 )
 
 @HiltViewModel
@@ -57,8 +52,7 @@ class FilmEditorViewModel @Inject constructor(
     templateRepository: TemplateRepository,
     private val sourceAnalyzer: SourceAnalyzer,
     private val timelineGenerator: TimelineGenerator,
-    private val capabilityManager: DeviceCapabilityManager,
-    private val entitlementManager: EntitlementManager
+    private val capabilityManager: DeviceCapabilityManager
 ) : ViewModel() {
 
     val projectId: String = checkNotNull(savedStateHandle["projectId"])
@@ -68,46 +62,36 @@ class FilmEditorViewModel @Inject constructor(
     private val analyzedConfidenceFlow = MutableStateFlow<Map<String, AnalysisConfidence>>(emptyMap())
     private val capabilitiesFlow = MutableStateFlow<DeviceCapabilities?>(null)
     private val isAnalyzingFlow = MutableStateFlow(true)
-    private val lockedFeaturePromptFlow = MutableStateFlow<PremiumFeature?>(null)
 
     private val capabilitiesAnalyzingAndTracksFlow = combine(
         capabilitiesFlow,
         isAnalyzingFlow,
         templateRepository.observeMusicTracks()
     ) { c, a, tracks -> Triple(c, a, tracks) }
-    private val entitlementAndPromptFlow = combine(
-        entitlementManager.entitlementState,
-        lockedFeaturePromptFlow
-    ) { ent, prompt -> ent to prompt }
 
     val uiState: StateFlow<FilmEditorUiState> = combine(
         projectRepository.observeProjectById(projectId),
         controlsFlow,
         combine(analyzedWindowsFlow, analyzedConfidenceFlow) { w, c -> w to c },
-        capabilitiesAnalyzingAndTracksFlow,
-        entitlementAndPromptFlow
-    ) { project, controls, windowsAndConfidence, capsTracks, entPrompt ->
+        capabilitiesAnalyzingAndTracksFlow
+    ) { project, controls, windowsAndConfidence, capsTracks ->
         val (autoWindows, autoConfidence) = windowsAndConfidence
         val (caps, analyzing, musicTracks) = capsTracks
-        val (ent, prompt) = entPrompt
         if (project == null) {
             return@combine FilmEditorUiState(
                 isAnalyzing = false,
                 project = null,
-                capabilities = caps,
-                entitlement = ent,
-                lockedFeaturePrompt = prompt
+                capabilities = caps
             )
         }
         val effectiveRes = if (
-            (caps?.supports4K == false || !ent.canUseResolution(controls.selectedResolution)) &&
+            caps?.supports4K == false &&
             controls.selectedResolution == ExportResolution.UHD_4K
         ) {
             ExportResolution.FULL_HD_1080P
         } else {
             controls.selectedResolution
         }
-        val effectiveMultiVersion = controls.multiVersionExport && ent.canExportMultiVersion()
         val activeSpec = project.activeProfileSpec
         val activeTrack = musicTracks.firstOrNull { it.id == activeSpec.musicTrackId }
         val previewBeatGrid = activeTrack
@@ -139,11 +123,8 @@ class FilmEditorViewModel @Inject constructor(
             capabilities = caps,
             controls = controls.copy(
                 selectedResolution = effectiveRes,
-                multiVersionExport = effectiveMultiVersion,
                 selectedClipIndex = safeClipIdx
-            ),
-            entitlement = ent,
-            lockedFeaturePrompt = prompt
+            )
         )
     }.stateIn(
         scope = viewModelScope,
@@ -216,10 +197,6 @@ class FilmEditorViewModel @Inject constructor(
     }
 
     fun selectColorGrading(profile: ColorGradingProfile) {
-        if (!uiState.value.entitlement.canUseColorGrading(profile)) {
-            lockedFeaturePromptFlow.value = PremiumFeature.LUT_PRO
-            return
-        }
         controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = profile)
     }
 
@@ -230,30 +207,11 @@ class FilmEditorViewModel @Inject constructor(
     }
 
     fun selectExportResolution(resolution: ExportResolution) {
-        if (!uiState.value.entitlement.canUseResolution(resolution)) {
-            lockedFeaturePromptFlow.value = PremiumFeature.EXPORT_4K
-            return
-        }
         controlsFlow.value = controlsFlow.value.copy(selectedResolution = resolution)
     }
 
     fun setMultiVersionExport(enabled: Boolean) {
-        if (enabled && !uiState.value.entitlement.canExportMultiVersion()) {
-            lockedFeaturePromptFlow.value = PremiumFeature.MULTI_VERSION_EXPORT
-            return
-        }
         controlsFlow.value = controlsFlow.value.copy(multiVersionExport = enabled)
-    }
-
-    fun dismissUpgradePrompt() {
-        lockedFeaturePromptFlow.value = null
-    }
-
-    fun activateProFromPrompt() {
-        viewModelScope.launch {
-            entitlementManager.activateProPlan()
-            lockedFeaturePromptFlow.value = null
-        }
     }
 
     fun setKeepOriginalAudio(keep: Boolean) {

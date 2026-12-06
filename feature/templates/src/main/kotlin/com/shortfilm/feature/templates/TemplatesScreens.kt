@@ -55,9 +55,7 @@ import com.shortfilm.core.common.DurationFormatters
 import com.shortfilm.core.designsystem.audio.rememberAssetAudioController
 import com.shortfilm.core.designsystem.component.CameraMovementGuideCanvas
 import com.shortfilm.core.designsystem.component.CinemaBadge
-import com.shortfilm.core.designsystem.component.CinemaProBadge
 import com.shortfilm.core.designsystem.component.DifficultyBadge
-import com.shortfilm.core.designsystem.component.PremiumUpgradeDialog
 import com.shortfilm.core.designsystem.component.RenderProfileSelector
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaOutline
@@ -88,11 +86,6 @@ fun TemplatesCatalogRoute(
         onSelectProfile = viewModel::selectPreviewProfile,
         onOpenTemplate = onOpenTemplate,
         onDownloadPack = viewModel::requestDownloadPack
-    )
-    PremiumUpgradeDialog(
-        feature = state.lockedFeaturePrompt,
-        onDismiss = viewModel::dismissUpgradePrompt,
-        onUnlockPro = viewModel::activateProFromPrompt
     )
 }
 
@@ -155,7 +148,6 @@ fun TemplatesCatalogScreen(
             CatalogTemplateCard(
                 template = template,
                 previewProfile = state.previewProfile,
-                isProUnlocked = state.entitlement.isPro,
                 onClick = { onOpenTemplate(template.id) }
             )
         }
@@ -184,7 +176,6 @@ fun TemplatesCatalogScreen(
             items(state.downloadablePacks, key = { it.id }) { pack ->
                 DownloadablePackCard(
                     pack = pack,
-                    isProUser = state.entitlement.isPro,
                     onDownloadClick = { onDownloadPack(pack) }
                 )
             }
@@ -195,7 +186,6 @@ fun TemplatesCatalogScreen(
 @Composable
 private fun DownloadablePackCard(
     pack: TemplatePackInfo,
-    isProUser: Boolean,
     onDownloadClick: () -> Unit
 ) {
     val accent = parseHexColorOrDefault(pack.accentHex)
@@ -229,9 +219,6 @@ private fun DownloadablePackCard(
                             is PackSource.RemoteHttps -> "HTTPS"
                         }
                     )
-                    if (pack.isPremium) {
-                        CinemaProBadge(label = if (isProUser) "PRO INCLUS" else "PRO")
-                    }
                 }
                 Text(pack.title, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -252,7 +239,6 @@ private fun DownloadablePackCard(
                     text = when {
                         pack.isInstalled -> "Installé"
                         pack.isDownloading -> "Sync..."
-                        pack.isPremium && !isProUser -> "Pro"
                         else -> "Télécharger"
                     },
                     fontWeight = FontWeight.Bold
@@ -267,7 +253,6 @@ private fun DownloadablePackCard(
 private fun CatalogTemplateCard(
     template: FilmTemplate,
     previewProfile: com.shortfilm.domain.model.RenderProfile,
-    isProUnlocked: Boolean,
     onClick: () -> Unit
 ) {
     val accent = parseHexColorOrDefault(template.accentHex)
@@ -321,9 +306,6 @@ private fun CatalogTemplateCard(
                             contentColor = accent
                         )
                         DifficultyBadge(template.difficulty)
-                        if (template.isPremium) {
-                            CinemaProBadge(label = if (isProUnlocked) "PRO DÉBLOQUÉ" else "PRO")
-                        }
                     }
                     Text(template.name, style = MaterialTheme.typography.titleLarge)
                     Text(
@@ -366,11 +348,6 @@ fun TemplateDetailRoute(
                 onProjectCreated = onProjectCreated
             )
         }
-    )
-    PremiumUpgradeDialog(
-        feature = state.lockedFeaturePrompt,
-        onDismiss = viewModel::dismissUpgradePrompt,
-        onUnlockPro = viewModel::activateProFromPrompt
     )
 }
 

@@ -7,10 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.shortfilm.domain.model.AspectRatio
-import com.shortfilm.domain.model.EntitlementState
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.RenderProfile
-import com.shortfilm.domain.model.SubscriptionTier
 import com.shortfilm.domain.model.UserSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -26,8 +24,6 @@ class UserPreferencesDataSource @Inject constructor(
         val PREFERRED_RENDER_PROFILE = stringPreferencesKey("preferred_render_profile")
         val PREFERRED_ASPECT_RATIO = stringPreferencesKey("preferred_aspect_ratio")
         val KEEP_UNUSED_TAKES = booleanPreferencesKey("keep_unused_takes")
-        val SUBSCRIPTION_TIER = stringPreferencesKey("subscription_tier")
-        val UNLOCKED_PACK_IDS = stringSetPreferencesKey("unlocked_pack_ids")
         val INSTALLED_PACK_IDS = stringSetPreferencesKey("installed_pack_ids")
     }
 
@@ -43,16 +39,6 @@ class UserPreferencesDataSource @Inject constructor(
                 ?.let(AspectRatio::fromCode)
                 ?: AspectRatio.VERTICAL_9_16,
             keepUnusedTakes = prefs[Keys.KEEP_UNUSED_TAKES] ?: true
-        )
-    }
-
-    val entitlementState: Flow<EntitlementState> = dataStore.data.map { prefs ->
-        EntitlementState(
-            tier = prefs[Keys.SUBSCRIPTION_TIER]
-                ?.let(SubscriptionTier::fromId)
-                ?: SubscriptionTier.FREE,
-            unlockedPackIds = prefs[Keys.UNLOCKED_PACK_IDS] ?: emptySet(),
-            isPlayBillingConnected = false
         )
     }
 
@@ -74,17 +60,6 @@ class UserPreferencesDataSource @Inject constructor(
 
     suspend fun setKeepUnusedTakes(keep: Boolean) {
         dataStore.edit { it[Keys.KEEP_UNUSED_TAKES] = keep }
-    }
-
-    suspend fun setSubscriptionTier(tier: SubscriptionTier) {
-        dataStore.edit { it[Keys.SUBSCRIPTION_TIER] = tier.id }
-    }
-
-    suspend fun addUnlockedPackId(packId: String) {
-        dataStore.edit { prefs ->
-            val current = prefs[Keys.UNLOCKED_PACK_IDS] ?: emptySet()
-            prefs[Keys.UNLOCKED_PACK_IDS] = current + packId
-        }
     }
 
     suspend fun markPackInstalled(packId: String) {

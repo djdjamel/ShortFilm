@@ -93,15 +93,14 @@ enum class ExperienceMode(val id: String, val labelFr: String, val descriptionFr
 
 enum class ColorGradingProfile(
     val id: String,
-    val labelFr: String,
-    val isPremium: Boolean = false
+    val labelFr: String
 ) {
-    WARM_CINEMA("warm_cinema", "Warm Cinema", isPremium = false),
-    TEAL_AND_ORANGE("teal_orange", "Teal & Orange", isPremium = true),
-    VINTAGE_FILM("vintage_film", "Vintage Film", isPremium = true),
-    NATURAL_LANDSCAPE("natural_landscape", "Natural Landscape", isPremium = false),
-    MOODY_DARK("moody_dark", "Moody Dark", isPremium = true),
-    CLEAN_COMMERCIAL("clean_commercial", "Clean Commercial", isPremium = false);
+    WARM_CINEMA("warm_cinema", "Warm Cinema"),
+    TEAL_AND_ORANGE("teal_orange", "Teal & Orange"),
+    VINTAGE_FILM("vintage_film", "Vintage Film"),
+    NATURAL_LANDSCAPE("natural_landscape", "Natural Landscape"),
+    MOODY_DARK("moody_dark", "Moody Dark"),
+    CLEAN_COMMERCIAL("clean_commercial", "Clean Commercial");
 
     companion object {
         fun fromIdStrict(id: String): ColorGradingProfile? =
@@ -237,52 +236,15 @@ enum class SpeedProfile(val id: String, val labelFr: String) {
 
 enum class ExportResolution(
     val shortEdgePx: Int,
-    val labelFr: String,
-    val isPremium: Boolean = false
+    val labelFr: String
 ) {
-    FULL_HD_1080P(1080, "1080p Full HD", isPremium = false),
-    UHD_4K(2160, "4K Ultra HD", isPremium = true);
+    FULL_HD_1080P(1080, "1080p Full HD"),
+    UHD_4K(2160, "4K Ultra HD");
 
     companion object {
         fun fromShortEdge(px: Int): ExportResolution =
             if (px >= 2160) UHD_4K else FULL_HD_1080P
     }
-}
-
-enum class SubscriptionTier(val id: String, val labelFr: String) {
-    FREE("free", "Gratuit"),
-    PRO("pro", "Short Film Pro");
-
-    companion object {
-        fun fromId(id: String): SubscriptionTier =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: FREE
-    }
-}
-
-enum class PremiumFeature(
-    val titleFr: String,
-    val subtitleFr: String
-) {
-    TEMPLATE_PRO(
-        titleFr = "Templates Pro & Scénarios Avancés",
-        subtitleFr = "Débloquez les templates cinématiques avancés et commerciaux"
-    ),
-    EXPORT_4K(
-        titleFr = "Export 4K Ultra HD (2160p)",
-        subtitleFr = "Exploitez le rendu 4K matériel avec régulation thermique"
-    ),
-    LUT_PRO(
-        titleFr = "LUTs 3D Cinéma Pro",
-        subtitleFr = "Accédez aux profils Teal & Orange, Vintage Film et Moody Dark"
-    ),
-    MULTI_VERSION_EXPORT(
-        titleFr = "Multi-Version Film (16:9 + 9:16)",
-        subtitleFr = "Exportez simultanément les éditions Cinéma et Réseaux Sociaux"
-    ),
-    UNLIMITED_PROJECTS(
-        titleFr = "Projets illimités",
-        subtitleFr = "La version gratuite autorise jusqu'à 3 projets actifs simultanés"
-    )
 }
 
 enum class SubjectPresenceState(val labelFr: String) {
