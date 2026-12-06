@@ -96,6 +96,7 @@ class SourceAnalyzer @Inject constructor(
 
             if (actualDurationMs > targetDurationMs) {
                 val distinctFrames = VideoFrameSampler.sampleDistinctFrames(
+                    file = file,
                     retriever = retriever,
                     actualDurationMs = actualDurationMs
                 )
