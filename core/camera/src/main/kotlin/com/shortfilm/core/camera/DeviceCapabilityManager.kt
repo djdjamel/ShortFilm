@@ -191,20 +191,21 @@ class DeviceCapabilityManager @Inject constructor(
         val recorder = Recorder.Builder()
             .setQualitySelector(QualitySelector.from(quality))
             .build()
-        val videoCapture = VideoCapture.Builder(recorder)
-            .setTargetFrameRate(Range(60, 60))
-            .build()
+        // Ne pas appeler setTargetFrameRate sur VideoCapture ici : CameraX SessionConfig.validateFrameRate()
+        // lève IllegalArgumentException si un UseCase et SessionConfig fixent tous deux une plage FPS.
+        val videoCapture = VideoCapture.Builder(recorder).build()
         val preview = Preview.Builder().build()
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
         val useCases = listOf<UseCase>(preview, videoCapture, analysis)
-        val sessionConfig = SessionConfig.Builder(useCases)
+        val baseSessionConfig = SessionConfig.Builder(useCases).build()
+        val fps60SessionConfig = SessionConfig.Builder(useCases)
             .setFrameRateRange(Range(60, 60))
             .build()
-        val supportedRanges = cameraInfo.getSupportedFrameRateRanges(sessionConfig)
+        val supportedRanges = cameraInfo.getSupportedFrameRateRanges(baseSessionConfig)
             .map { it.lower to it.upper }
-        cameraInfo.isSessionConfigSupported(sessionConfig) &&
+        cameraInfo.isSessionConfigSupported(fps60SessionConfig) &&
             DeviceCapabilityResolver.supportsExact60Fps(supportedRanges)
     }.getOrDefault(false)
 
