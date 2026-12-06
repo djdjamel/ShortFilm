@@ -38,15 +38,17 @@ class BundledTemplatesCatalogTest {
             assertThat(audioFile.length()).isGreaterThan(44L)
         }
 
+        val knownMusicIds = index.musicTracks.map { it.id }.toSet()
         val categoriesCovered = mutableSetOf<TemplateCategory>()
         index.templateFiles.forEach { relPath ->
             val file = File(assetsDir, relPath)
             assertThat(file.exists()).isTrue()
-            val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8))
+            val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8), knownMusicIds)
             assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
             val tpl = (parseRes as AppResult.Success).data
             categoriesCovered += tpl.category
             assertThat(tpl.totalShots).isAtLeast(5)
+            assertTemplatePreviewAssetsExist(assetsDir, tpl)
         }
 
         assertThat(categoriesCovered).containsExactlyElementsIn(TemplateCategory.entries)
@@ -63,6 +65,31 @@ class BundledTemplatesCatalogTest {
             assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
             val tpl = (parseRes as AppResult.Success).data
             assertThat(tpl.totalShots).isAtLeast(5)
+            assertTemplatePreviewAssetsExist(assetsDir, tpl)
         }
+    }
+
+    private fun assertTemplatePreviewAssetsExist(
+        assetsDir: File,
+        tpl: com.shortfilm.domain.model.FilmTemplate
+    ) {
+        val thumbRel = tpl.thumbnailUri
+        val videoRel = tpl.previewVideoUri
+        assertThat(thumbRel).isNotNull()
+        assertThat(videoRel).isNotNull()
+
+        val thumbFile = File(assetsDir, thumbRel!!)
+        assertThat(thumbFile.isFile).isTrue()
+        assertThat(thumbFile.length()).isGreaterThan(100L)
+        val pngHeader = thumbFile.inputStream().use { it.readNBytes(4) }
+        assertThat(pngHeader.toList()).containsExactly(
+            0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte()
+        ).inOrder()
+
+        val videoFile = File(assetsDir, videoRel!!)
+        assertThat(videoFile.isFile).isTrue()
+        assertThat(videoFile.length()).isGreaterThan(256L)
+        val mp4Header = videoFile.inputStream().use { String(it.readNBytes(16), Charsets.ISO_8859_1) }
+        assertThat(mp4Header).contains("ftyp")
     }
 }

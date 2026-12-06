@@ -79,7 +79,9 @@ object EntityMappers {
             renderProfilesJson = json.encodeToString(profilesMapSerializer, profilesDtoMap),
             isPremium = isPremium,
             accentHex = accentHex,
-            rawJsonHash = rawJsonHash
+            rawJsonHash = rawJsonHash,
+            thumbnailUri = thumbnailUri,
+            previewVideoUri = previewVideoUri
         )
 
         val shotEntities = scenes.flatMap { scene ->
@@ -176,7 +178,9 @@ object EntityMappers {
             renderProfiles = profilesMap,
             scenes = scenes,
             isPremium = template.isPremium,
-            accentHex = template.accentHex
+            accentHex = template.accentHex,
+            thumbnailUri = template.thumbnailUri,
+            previewVideoUri = template.previewVideoUri
         )
     }
 

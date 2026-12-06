@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "city_discovery_001",
   "name": "City Discovery",
   "tagline": "Architecture, rythme urbain et recoins secrets en 8 plans",
   "description": "Un portrait cinématographique de ville jouant sur la symétrie des façades, les mouvements de foule et l'ambiance nocturne ou crépusculaire.",
   "category": "travel",
   "difficulty": "intermediate",
-  "shootingConditions": ["Centre-ville ou quartier animé", "Architecture verticale", "8 plans"],
+  "shootingConditions": [
+    "Centre-ville ou quartier animé",
+    "Architecture verticale",
+    "8 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": false,
   "accentHex": "#4CC9F0",
@@ -23,10 +30,13 @@
       "musicMood": "Urbain & atmosphérique",
       "musicAssetPath": "audio/travel_ambient_01.wav",
       "titleTypography": "Architect Sans",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
-      "durationScale": 0.70,
+      "durationScale": 0.7,
       "targetDurationSec": 21,
       "colorGrading": "teal_orange",
       "defaultTransition": "whip_pan",
@@ -35,7 +45,10 @@
       "musicMood": "Rythmé & moderne",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Street Impact",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -166,5 +179,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/city_discovery_001_thumb.png",
+  "previewVideoUri": "previews/city_discovery_001_preview.mp4"
 }

@@ -13,8 +13,11 @@ enum class TemplateCategory(
     CINEMATIC("cinematic", "Cinematic", "Récits dramatiques & atmosphères");
 
     companion object {
+        fun fromIdStrict(id: String): TemplateCategory? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): TemplateCategory =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CINEMATIC
+            fromIdStrict(id) ?: CINEMATIC
     }
 }
 
@@ -24,8 +27,11 @@ enum class DifficultyLevel(val id: String, val labelFr: String) {
     PRO("pro", "Créateur avancé");
 
     companion object {
+        fun fromIdStrict(id: String): DifficultyLevel? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): DifficultyLevel =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: BEGINNER
+            fromIdStrict(id) ?: BEGINNER
     }
 }
 
@@ -35,8 +41,11 @@ enum class AspectRatio(val code: String, val ratioValue: Float, val labelFr: Str
     SQUARE_1_1("1:1", 1f, "Carré 1:1");
 
     companion object {
+        fun fromCodeStrict(code: String): AspectRatio? =
+            entries.firstOrNull { it.code == code }
+
         fun fromCode(code: String): AspectRatio =
-            entries.firstOrNull { it.code == code } ?: VERTICAL_9_16
+            fromCodeStrict(code) ?: VERTICAL_9_16
     }
 }
 
@@ -53,8 +62,11 @@ enum class RenderProfile(val id: String, val labelFr: String, val descriptionFr:
     );
 
     companion object {
+        fun fromIdStrict(id: String): RenderProfile? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): RenderProfile =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CINEMATIC
+            fromIdStrict(id) ?: CINEMATIC
     }
 }
 
@@ -71,8 +83,11 @@ enum class ExperienceMode(val id: String, val labelFr: String, val descriptionFr
     );
 
     companion object {
+        fun fromIdStrict(id: String): ExperienceMode? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): ExperienceMode =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: QUICK_CINEMA
+            fromIdStrict(id) ?: QUICK_CINEMA
     }
 }
 
@@ -89,8 +104,11 @@ enum class ColorGradingProfile(
     CLEAN_COMMERCIAL("clean_commercial", "Clean Commercial", isPremium = false);
 
     companion object {
+        fun fromIdStrict(id: String): ColorGradingProfile? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): ColorGradingProfile =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: WARM_CINEMA
+            fromIdStrict(id) ?: WARM_CINEMA
     }
 }
 
@@ -111,8 +129,11 @@ enum class CameraMovement(
     ORBIT("orbit", "Mouvement orbital (Orbit)", "Décrivez un arc de cercle fluide autour du sujet");
 
     companion object {
+        fun fromIdStrict(id: String): CameraMovement? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): CameraMovement =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: STATIC
+            fromIdStrict(id) ?: STATIC
     }
 }
 
@@ -123,8 +144,11 @@ enum class ShotType(val id: String, val labelFr: String) {
     DETAIL("detail", "Insert / Détail");
 
     companion object {
+        fun fromIdStrict(id: String): ShotType? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): ShotType =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: MEDIUM
+            fromIdStrict(id) ?: MEDIUM
     }
 }
 
@@ -136,8 +160,11 @@ enum class FramingGuide(val id: String, val labelFr: String) {
     LEADING_LINES("leading_lines", "Lignes de fuite");
 
     companion object {
+        fun fromIdStrict(id: String): FramingGuide? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): FramingGuide =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: RULE_OF_THIRDS
+            fromIdStrict(id) ?: RULE_OF_THIRDS
     }
 }
 
@@ -149,8 +176,11 @@ enum class TransitionType(val id: String, val labelFr: String) {
     FADE_BLACK("fade_black", "Fondu au noir");
 
     companion object {
+        fun fromIdStrict(id: String): TransitionType? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): TransitionType =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CUT
+            fromIdStrict(id) ?: CUT
     }
 }
 
@@ -197,8 +227,11 @@ enum class SpeedProfile(val id: String, val labelFr: String) {
     SPEED_RAMP("speed_ramp", "Speed Ramp");
 
     companion object {
+        fun fromIdStrict(id: String): SpeedProfile? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
         fun fromId(id: String): SpeedProfile =
-            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: NORMAL
+            fromIdStrict(id) ?: NORMAL
     }
 }
 

@@ -26,7 +26,7 @@ import com.shortfilm.core.database.entity.VideoTakeEntity
         MusicTrackEntity::class,
         RenderJobEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class ShortFilmDatabase : RoomDatabase() {
@@ -46,6 +46,17 @@ abstract class ShortFilmDatabase : RoomDatabase() {
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 MIGRATION_1_2_STATEMENTS.forEach { sql -> db.execSQL(sql) }
+            }
+        }
+
+        val MIGRATION_2_3_STATEMENTS: List<String> = listOf(
+            "ALTER TABLE templates ADD COLUMN thumbnailUri TEXT",
+            "ALTER TABLE templates ADD COLUMN previewVideoUri TEXT"
+        )
+
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_2_3_STATEMENTS.forEach { sql -> db.execSQL(sql) }
             }
         }
     }

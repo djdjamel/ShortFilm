@@ -29,22 +29,24 @@ object TemplateValidator {
     ): TemplateValidationResult {
         val errors = mutableListOf<String>()
 
-        if (dto.schemaVersion != 1) {
-            errors += "Unsupported schemaVersion=${dto.schemaVersion} (expected 1)"
+        if (dto.schemaVersion !in TemplateSchemaMigrator.MIN_SCHEMA_VERSION..TemplateSchemaMigrator.CURRENT_SCHEMA_VERSION) {
+            errors += "Unsupported schemaVersion=${dto.schemaVersion} (expected ${TemplateSchemaMigrator.MIN_SCHEMA_VERSION}..${TemplateSchemaMigrator.CURRENT_SCHEMA_VERSION})"
         }
         if (dto.id.isBlank()) errors += "Template id must not be blank"
         if (dto.name.isBlank()) errors += "Template name must not be blank"
         if (!HEX_COLOR.matches(dto.accentHex)) {
             errors += "Template '${dto.id}' accentHex='${dto.accentHex}' must match #RRGGBB"
         }
+        validateOptionalRelativeAssetUri(dto.thumbnailUri, "thumbnailUri", dto.id, errors)
+        validateOptionalRelativeAssetUri(dto.previewVideoUri, "previewVideoUri", dto.id, errors)
 
-        if (TemplateCategory.entries.none { it.id.equals(dto.category, true) }) {
+        if (TemplateCategory.fromIdStrict(dto.category) == null) {
             errors += "Template '${dto.id}' has unknown category '${dto.category}'"
         }
-        if (DifficultyLevel.entries.none { it.id.equals(dto.difficulty, true) }) {
+        if (DifficultyLevel.fromIdStrict(dto.difficulty) == null) {
             errors += "Template '${dto.id}' has unknown difficulty '${dto.difficulty}'"
         }
-        if (RenderProfile.entries.none { it.id.equals(dto.defaultRenderProfile, true) }) {
+        if (RenderProfile.fromIdStrict(dto.defaultRenderProfile) == null) {
             errors += "Template '${dto.id}' has unknown defaultRenderProfile '${dto.defaultRenderProfile}'"
         }
 
@@ -52,7 +54,7 @@ object TemplateValidator {
             errors += "Template '${dto.id}' must support at least one aspect ratio"
         }
         (dto.supportedAspectRatios + dto.defaultAspectRatio).forEach { code ->
-            if (AspectRatio.entries.none { it.code == code }) {
+            if (AspectRatio.fromCodeStrict(code) == null) {
                 errors += "Template '${dto.id}' has unknown aspect ratio '$code'"
             }
         }
@@ -67,7 +69,7 @@ object TemplateValidator {
             errors += "Template '${dto.id}' defaultRenderProfile '${dto.defaultRenderProfile}' has no matching renderProfile"
         }
         dto.renderProfiles.forEach { (key, profile) ->
-            if (RenderProfile.entries.none { it.id.equals(key, true) }) {
+            if (RenderProfile.fromIdStrict(key) == null) {
                 errors += "RenderProfile key '$key' is unknown"
             }
             if (!profile.durationScale.isFinite() || profile.durationScale !in 0.25f..2.5f) {
@@ -76,14 +78,14 @@ object TemplateValidator {
             if (profile.targetDurationSec !in 3..300) {
                 errors += "RenderProfile '$key' targetDurationSec=${profile.targetDurationSec} out of [3..300]"
             }
-            if (ColorGradingProfile.entries.none { it.id.equals(profile.colorGrading, true) }) {
+            if (ColorGradingProfile.fromIdStrict(profile.colorGrading) == null) {
                 errors += "RenderProfile '$key' has unknown colorGrading '${profile.colorGrading}'"
             }
-            if (TransitionType.entries.none { it.id.equals(profile.defaultTransition, true) }) {
+            if (TransitionType.fromIdStrict(profile.defaultTransition) == null) {
                 errors += "RenderProfile '$key' has unknown defaultTransition '${profile.defaultTransition}'"
             }
             profile.supportedRatios.forEach { code ->
-                if (AspectRatio.entries.none { it.code == code }) {
+                if (AspectRatio.fromCodeStrict(code) == null) {
                     errors += "RenderProfile '$key' has unknown ratio '$code'"
                 }
             }
@@ -117,16 +119,16 @@ object TemplateValidator {
                 } else if (!seenShotIds.add(shot.id)) {
                     errors += "Duplicate shot id '${shot.id}' in template '${dto.id}'"
                 }
-                if (ShotType.entries.none { it.id.equals(shot.shotType, true) }) {
+                if (ShotType.fromIdStrict(shot.shotType) == null) {
                     errors += "Shot '${shot.id}' has unknown shotType '${shot.shotType}'"
                 }
-                if (CameraMovement.entries.none { it.id.equals(shot.cameraMovement, true) }) {
+                if (CameraMovement.fromIdStrict(shot.cameraMovement) == null) {
                     errors += "Shot '${shot.id}' has unknown cameraMovement '${shot.cameraMovement}'"
                 }
-                if (FramingGuide.entries.none { it.id.equals(shot.framingGuide, true) }) {
+                if (FramingGuide.fromIdStrict(shot.framingGuide) == null) {
                     errors += "Shot '${shot.id}' has unknown framingGuide '${shot.framingGuide}'"
                 }
-                if (TransitionType.entries.none { it.id.equals(shot.transitionOut, true) }) {
+                if (TransitionType.fromIdStrict(shot.transitionOut) == null) {
                     errors += "Shot '${shot.id}' has unknown transitionOut '${shot.transitionOut}'"
                 }
                 if (shot.targetDurationMs !in 500L..30_000L) {
@@ -156,10 +158,30 @@ object TemplateValidator {
     fun validateMusicTrack(track: MusicTrackJsonDto): List<String> {
         val errors = mutableListOf<String>()
         if (track.id.isBlank()) errors += "Music track id must not be blank"
+        if (track.title.isBlank()) errors += "Music track '${track.id}' title must not be blank"
+        if (track.assetPath.isBlank()) errors += "Music track '${track.id}' assetPath must not be blank"
         if (track.bpm !in 0..260) errors += "Music track '${track.id}' bpm=${track.bpm} out of [0..260]"
         if (track.durationMs !in 1_000L..600_000L) {
             errors += "Music track '${track.id}' durationMs=${track.durationMs} out of [1000..600000]"
         }
         return errors
+    }
+
+    private fun validateOptionalRelativeAssetUri(
+        uri: String?,
+        fieldName: String,
+        templateId: String,
+        errors: MutableList<String>
+    ) {
+        if (uri == null) return
+        if (uri.isBlank()) {
+            errors += "Template '$templateId' $fieldName must not be blank when provided"
+            return
+        }
+        val normalized = uri.replace('\\', '/')
+        val segments = normalized.split('/')
+        if (segments.any { it == ".." || it == "." } || uri.any { it.code < 32 }) {
+            errors += "Template '$templateId' $fieldName '$uri' contains forbidden path traversal or control characters"
+        }
     }
 }

@@ -29,23 +29,47 @@ class TemplateParser @Inject constructor() {
     }
 
     fun parseIndex(rawJson: String): AppResult<TemplateIndexJsonDto> = try {
-        AppResult.Success(json.decodeFromString(TemplateIndexJsonDto.serializer(), rawJson))
+        val dto = json.decodeFromString(TemplateIndexJsonDto.serializer(), rawJson)
+        val errors = mutableListOf<String>()
+        if (dto.templateFiles.isEmpty()) {
+            errors += "Template index must declare at least one template file"
+        }
+        val seenTrackIds = mutableSetOf<String>()
+        dto.musicTracks.forEach { track ->
+            if (!seenTrackIds.add(track.id)) {
+                errors += "Duplicate music track id '${track.id}'"
+            }
+            errors += TemplateValidator.validateMusicTrack(track)
+        }
+        if (errors.isNotEmpty()) {
+            AppResult.Error("Invalid template index: ${errors.joinToString("; ")}")
+        } else {
+            AppResult.Success(dto)
+        }
     } catch (e: Exception) {
         AppResult.Error("Invalid template index JSON: ${e.message}", e)
     }
 
-    fun parseAndValidate(rawJson: String): AppResult<FilmTemplate> {
+    fun parseAndValidate(
+        rawJson: String,
+        knownMusicTrackIds: Set<String>? = null
+    ): AppResult<FilmTemplate> {
         val dto = try {
             json.decodeFromString(TemplateJsonDto.serializer(), rawJson)
         } catch (e: Exception) {
             return AppResult.Error("Malformed template JSON: ${e.message}", e)
         }
 
-        return when (val validation = TemplateValidator.validate(dto)) {
+        val migrated = when (val migration = TemplateSchemaMigrator.migrateToLatest(dto)) {
+            is AppResult.Error -> return migration
+            is AppResult.Success -> migration.data
+        }
+
+        return when (val validation = TemplateValidator.validate(migrated, knownMusicTrackIds)) {
             is TemplateValidationResult.Invalid -> AppResult.Error(
-                "Template '${dto.id}' failed validation: ${validation.errors.joinToString("; ")}"
+                "Template '${migrated.id}' failed validation: ${validation.errors.joinToString("; ")}"
             )
-            TemplateValidationResult.Valid -> AppResult.Success(dto.toDomain())
+            TemplateValidationResult.Valid -> AppResult.Success(migrated.toDomain())
         }
     }
 
@@ -140,7 +164,9 @@ class TemplateParser @Inject constructor() {
             renderProfiles = mappedProfiles,
             scenes = mappedScenes,
             isPremium = isPremium,
-            accentHex = accentHex
+            accentHex = accentHex,
+            thumbnailUri = thumbnailUri,
+            previewVideoUri = previewVideoUri
         )
     }
 }

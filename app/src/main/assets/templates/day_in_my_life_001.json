@@ -1,14 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "day_in_my_life_001",
   "name": "A Day in My Life",
   "tagline": "Votre journée du réveil au soir en 9 plans narratifs",
   "description": "Le format vlog cinématographique par excellence : matin calme, trajets, travail ou création, pause et fin de journée apaisée.",
   "category": "lifestyle",
   "difficulty": "beginner",
-  "shootingConditions": ["Chez soi + extérieur", "Journée complète ou demi-journée", "9 plans"],
+  "shootingConditions": [
+    "Chez soi + extérieur",
+    "Journée complète ou demi-journée",
+    "9 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9", "1:1"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9",
+    "1:1"
+  ],
   "defaultRenderProfile": "social",
   "isPremium": false,
   "accentHex": "#81B29A",
@@ -23,7 +31,10 @@
       "musicMood": "Intimiste & posé",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Journal Cinéma",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.72,
@@ -35,7 +46,10 @@
       "musicMood": "Vlog moderne",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Minimal Daily",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -178,5 +192,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/day_in_my_life_001_thumb.png",
+  "previewVideoUri": "previews/day_in_my_life_001_preview.mp4"
 }

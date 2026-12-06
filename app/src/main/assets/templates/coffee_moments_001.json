@@ -1,14 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "coffee_moments_001",
   "name": "Coffee Moments",
   "tagline": "La poésie d'une pause café en 5 plans chaleureux",
   "description": "Idéal pour s'initier au tournage guidé en intérieur : jeux de lumière près d'une fenêtre, gestes précis et ambiance feutrée.",
   "category": "lifestyle",
   "difficulty": "beginner",
-  "shootingConditions": ["Intérieur près d'une fenêtre", "Table dégagée", "5 plans courts"],
+  "shootingConditions": [
+    "Intérieur près d'une fenêtre",
+    "Table dégagée",
+    "5 plans courts"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": false,
   "accentHex": "#D49B6A",
@@ -23,7 +31,10 @@
       "musicMood": "Lo-Fi chaleureux",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Éditorial Minimal",
-      "supportedRatios": ["9:16", "16:9"]
+      "supportedRatios": [
+        "9:16",
+        "16:9"
+      ]
     },
     "social": {
       "durationScale": 0.75,
@@ -35,7 +46,10 @@
       "musicMood": "Rythme cosy",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Clean Reel",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -126,5 +140,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/coffee_moments_001_thumb.png",
+  "previewVideoUri": "previews/coffee_moments_001_preview.mp4"
 }

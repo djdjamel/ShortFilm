@@ -1,14 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "food_commercial_001",
   "name": "Food Commercial",
   "tagline": "Sublimez un plat ou une recette en vidéo gastronomique appétissante",
   "description": "7 plans pensés pour restaurants, chefs et passionnés de cuisine : mise en place, geste culinaire, textures macro, vapeur et dressage final.",
   "category": "commercial",
   "difficulty": "intermediate",
-  "shootingConditions": ["Lumière latérale ou contre-jour doux", "Plat fraîchement dressé", "7 plans"],
+  "shootingConditions": [
+    "Lumière latérale ou contre-jour doux",
+    "Plat fraîchement dressé",
+    "7 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
   "defaultRenderProfile": "social",
   "isPremium": true,
   "accentHex": "#F77F00",
@@ -23,7 +31,10 @@
       "musicMood": "Gourmand & raffiné",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Bistro Serif",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.75,
@@ -35,7 +46,10 @@
       "musicMood": "Appétissant & punchy",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Gastro Bold",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -153,5 +167,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/food_commercial_001_thumb.png",
+  "previewVideoUri": "previews/food_commercial_001_preview.mp4"
 }

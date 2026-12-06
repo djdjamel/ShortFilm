@@ -53,11 +53,16 @@ class AssetTemplateSynchronizer @Inject constructor(
                 val existingHashes = templateDao.getTemplateHashes()
                     .associate { it.id to it.rawJsonHash }
 
+                val knownMusicIds = indexDto.musicTracks
+                    .map { it.id }
+                    .toSet()
+                    .takeIf { it.isNotEmpty() }
+
                 var updatedCount = 0
                 for (filePath in indexDto.templateFiles) {
                     val rawJson = readAssetText(filePath)
                     val hash = templateParser.computeSha256(rawJson)
-                    val parsed = templateParser.parseAndValidate(rawJson)
+                    val parsed = templateParser.parseAndValidate(rawJson, knownMusicIds)
                     if (parsed is AppResult.Error) {
                         return@withContext parsed
                     }

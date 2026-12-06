@@ -1,8 +1,10 @@
 package com.shortfilm.data.sync
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -14,6 +16,8 @@ import com.shortfilm.core.common.SfDispatchers
 import com.shortfilm.core.database.dao.TemplateDao
 import com.shortfilm.core.database.preferences.UserPreferencesDataSource
 import com.shortfilm.data.mapper.EntityMappers.toEntities
+import com.shortfilm.domain.model.FilmTemplate
+import com.shortfilm.domain.model.PackSource
 import com.shortfilm.domain.model.TemplatePackInfo
 import com.shortfilm.domain.model.TemplatePackSyncState
 import com.shortfilm.domain.repository.TemplatePackManager
@@ -32,6 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,9 +53,26 @@ data class TemplatePackEntryDto(
     val version: Int = 1,
     val isPremium: Boolean = false,
     val accentHex: String = "#F5B841",
+    val sourceType: String = "bundled_asset",
+    val downloadUrl: String? = null,
+    val expectedSizeBytes: Long? = null,
+    val sha256: String? = null,
+    val schemaVersion: Int = 2,
     val templateFiles: List<String> = emptyList(),
     val templateIds: List<String> = emptyList()
-)
+) {
+    fun toPackSource(): PackSource =
+        if (sourceType.equals("remote_https", ignoreCase = true) || !downloadUrl.isNullOrBlank()) {
+            PackSource.RemoteHttps(
+                url = downloadUrl.orEmpty(),
+                expectedSizeBytes = expectedSizeBytes,
+                sha256 = sha256.orEmpty(),
+                schemaVersion = schemaVersion
+            )
+        } else {
+            PackSource.BundledAsset
+        }
+}
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -99,6 +121,7 @@ class WorkManagerTemplatePackManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val templateDao: TemplateDao,
     private val templateParser: TemplateParser,
+    private val packArchiveInstaller: PackArchiveInstaller,
     private val preferencesDataSource: UserPreferencesDataSource,
     @Dispatcher(SfDispatchers.IO) private val ioDispatcher: CoroutineDispatcher
 ) : TemplatePackManager {
@@ -136,12 +159,13 @@ class WorkManagerTemplatePackManager @Inject constructor(
                     title = dto.title,
                     description = dto.description,
                     version = dto.version,
-                    templateCount = dto.templateFiles.size,
+                    templateCount = maxOf(dto.templateFiles.size, dto.templateIds.size),
                     templateIds = dto.templateIds,
                     isPremium = dto.isPremium,
                     isInstalled = dto.id in installedIds,
                     isDownloading = dto.id in runningPackIds,
-                    accentHex = dto.accentHex
+                    accentHex = dto.accentHex,
+                    source = dto.toPackSource()
                 )
             }
         }
@@ -179,16 +203,24 @@ class WorkManagerTemplatePackManager @Inject constructor(
             }
 
     override fun schedulePackDownload(packId: String) {
-        val request = OneTimeWorkRequestBuilder<TemplatePackDownloadWorker>()
+        val pack = readCatalogEntries().firstOrNull { it.id == packId }
+        val builder = OneTimeWorkRequestBuilder<TemplatePackDownloadWorker>()
             .addTag(TAG_PACK_DOWNLOAD)
             .addTag("$PACK_TAG_PREFIX$packId")
             .setInputData(workDataOf(TemplatePackDownloadWorker.KEY_PACK_ID to packId))
-            .build()
+
+        if (pack?.toPackSource() is PackSource.RemoteHttps) {
+            builder.setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+        }
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             "pack_download_$packId",
             ExistingWorkPolicy.KEEP,
-            request
+            builder.build()
         )
     }
 
@@ -197,31 +229,116 @@ class WorkManagerTemplatePackManager @Inject constructor(
             val pack = readCatalogEntries().firstOrNull { it.id == packId }
                 ?: return@withContext AppResult.Error("Pack introuvable: $packId")
 
-            val packCacheDir = File(context.filesDir, "templates/packs/$packId").apply { mkdirs() }
-            var installedCount = 0
+            val knownMusicIds = readKnownMusicTrackIds()
+            val stagingRoot = File(context.cacheDir, "pack_staging").apply { mkdirs() }
+            val packsRoot = File(context.filesDir, "templates/packs").apply { mkdirs() }
 
+            val installResult: AppResult<Int> = when (val source = pack.toPackSource()) {
+                PackSource.BundledAsset -> installBundledPack(
+                    pack = pack,
+                    knownMusicIds = knownMusicIds,
+                    stagingRoot = stagingRoot,
+                    packsRoot = packsRoot
+                )
+                is PackSource.RemoteHttps -> installRemoteHttpsPack(
+                    packId = pack.id,
+                    source = source,
+                    knownMusicIds = knownMusicIds,
+                    stagingRoot = stagingRoot,
+                    packsRoot = packsRoot
+                )
+            }
+
+            if (installResult is AppResult.Success) {
+                preferencesDataSource.markPackInstalled(packId)
+            }
+            installResult
+        } catch (e: Exception) {
+            AppResult.Error("Erreur d'installation du pack $packId : ${e.message}", e)
+        }
+    }
+
+    private suspend fun installBundledPack(
+        pack: TemplatePackEntryDto,
+        knownMusicIds: Set<String>?,
+        stagingRoot: File,
+        packsRoot: File
+    ): AppResult<Int> {
+        val stagingDir = File(stagingRoot, "${pack.id}_${UUID.randomUUID()}").apply { mkdirs() }
+        return try {
+            val validatedEntries = mutableListOf<Pair<FilmTemplate, String>>()
             for (assetPath in pack.templateFiles) {
                 val rawJson = context.assets.open(assetPath)
                     .bufferedReader(Charsets.UTF_8)
                     .use { it.readText() }
                 val hash = templateParser.computeSha256(rawJson)
-                val parsed = templateParser.parseAndValidate(rawJson)
+                val parsed = templateParser.parseAndValidate(rawJson, knownMusicIds)
                 if (parsed is AppResult.Error) {
-                    return@withContext parsed
+                    return parsed
                 }
                 val domainTemplate = (parsed as AppResult.Success).data
-                File(packCacheDir, "${domainTemplate.id}.json").writeText(rawJson, Charsets.UTF_8)
-                val (templateEntity, shotEntities) = domainTemplate.toEntities(hash)
-                templateDao.upsertTemplateWithShots(templateEntity, shotEntities)
-                installedCount++
+                File(stagingDir, "${domainTemplate.id}.json").writeText(rawJson, Charsets.UTF_8)
+                validatedEntries += domainTemplate to hash
             }
 
-            preferencesDataSource.markPackInstalled(packId)
-            AppResult.Success(installedCount)
-        } catch (e: Exception) {
-            AppResult.Error("Erreur d'installation du pack $packId : ${e.message}", e)
+            val finalPackDir = File(packsRoot, pack.id)
+            packArchiveInstaller.swapDirectoryAndCommit(
+                packId = pack.id,
+                stagingDir = stagingDir,
+                finalPackDir = finalPackDir,
+                packsRootDir = packsRoot,
+                commitAction = {
+                    val entityPairs = validatedEntries.map { (tpl, hash) -> tpl.toEntities(hash) }
+                    templateDao.upsertTemplatesWithShots(entityPairs)
+                }
+            )
+            AppResult.Success(validatedEntries.size)
+        } finally {
+            stagingDir.deleteRecursively()
         }
     }
+
+    private suspend fun installRemoteHttpsPack(
+        packId: String,
+        source: PackSource.RemoteHttps,
+        knownMusicIds: Set<String>?,
+        stagingRoot: File,
+        packsRoot: File
+    ): AppResult<Int> {
+        if (source.sha256.isBlank()) {
+            return AppResult.Error("SHA-256 manquant dans le catalogue pour le pack distant '$packId'")
+        }
+        val partFile = File(stagingRoot, "${packId}_${UUID.randomUUID()}.part")
+        return try {
+            packArchiveInstaller.downloadHttpsToFile(source.url, partFile)
+            packArchiveInstaller.stageValidateAndSwapZipArchive(
+                packId = packId,
+                archiveFile = partFile,
+                expectedSizeBytes = source.expectedSizeBytes,
+                expectedSha256 = source.sha256,
+                stagingRootDir = stagingRoot,
+                packsRootDir = packsRoot,
+                knownMusicTrackIds = knownMusicIds
+            ) { entries ->
+                val entityPairs = entries.map { (tpl, hash) -> tpl.toEntities(hash) }
+                templateDao.upsertTemplatesWithShots(entityPairs)
+            }
+        } finally {
+            partFile.delete()
+        }
+    }
+
+    private fun readKnownMusicTrackIds(): Set<String>? = runCatching {
+        val raw = context.assets.open("templates/index.json")
+            .bufferedReader(Charsets.UTF_8)
+            .use { it.readText() }
+        val parsed = templateParser.parseIndex(raw)
+        if (parsed is AppResult.Success) {
+            parsed.data.musicTracks.map { it.id }.toSet().takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+    }.getOrNull()
 
     companion object {
         private const val TAG_PACK_DOWNLOAD = "template_pack_download"

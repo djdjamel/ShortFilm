@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "gym_motivation_001",
   "name": "Gym Motivation",
   "tagline": "Intensité, concentration et dépassement en montage nerveux",
   "description": "5 plans à fort impact mêlant cadrages serrés, suivi dynamique et contre-plongée sportive.",
   "category": "sports",
   "difficulty": "intermediate",
-  "shootingConditions": ["Salle de sport ou terrain extérieur", "Contraste marqué", "5 plans"],
+  "shootingConditions": [
+    "Salle de sport ou terrain extérieur",
+    "Contraste marqué",
+    "5 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
   "defaultRenderProfile": "social",
   "isPremium": false,
   "accentHex": "#E24A4A",
@@ -23,7 +30,10 @@
       "musicMood": "Intense & dramatique",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Condensed Titling",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.78,
@@ -35,7 +45,9 @@
       "musicMood": "Explosif",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Bold Impact",
-      "supportedRatios": ["9:16"]
+      "supportedRatios": [
+        "9:16"
+      ]
     }
   },
   "scenes": [
@@ -126,5 +138,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/gym_motivation_001_thumb.png",
+  "previewVideoUri": "previews/gym_motivation_001_preview.mp4"
 }

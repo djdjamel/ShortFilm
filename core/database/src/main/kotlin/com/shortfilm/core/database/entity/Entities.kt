@@ -26,7 +26,9 @@ data class TemplateEntity(
     val renderProfilesJson: String,
     val isPremium: Boolean,
     val accentHex: String,
-    val rawJsonHash: String
+    val rawJsonHash: String,
+    val thumbnailUri: String? = null,
+    val previewVideoUri: String? = null
 )
 
 @Entity(

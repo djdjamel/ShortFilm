@@ -35,7 +35,10 @@ object DatabaseModule {
         ShortFilmDatabase::class.java,
         "short_film_maker.db"
     )
-        .addMigrations(ShortFilmDatabase.MIGRATION_1_2)
+        .addMigrations(
+            ShortFilmDatabase.MIGRATION_1_2,
+            ShortFilmDatabase.MIGRATION_2_3
+        )
         .fallbackToDestructiveMigrationOnDowngrade(true)
         .build()
 

@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "birthday_memories_001",
   "name": "Birthday Memories",
   "tagline": "Immortalisez une fête en un souvenir émouvant et vivant",
   "description": "Préparatifs, éclats de rire, bougies et complicité : un guide discret pour ne rater aucun moment fort.",
   "category": "memories",
   "difficulty": "beginner",
-  "shootingConditions": ["Intérieur ou jardin", "Événement familial", "6 plans"],
+  "shootingConditions": [
+    "Intérieur ou jardin",
+    "Événement familial",
+    "6 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": false,
   "accentHex": "#E26D8A",
@@ -23,10 +30,13 @@
       "musicMood": "Tendre & nostalgique",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Souvenir Classique",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
-      "durationScale": 0.70,
+      "durationScale": 0.7,
       "targetDurationSec": 17,
       "colorGrading": "warm_cinema",
       "defaultTransition": "cut",
@@ -35,7 +45,9 @@
       "musicMood": "Festif & spontané",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Story Moderne",
-      "supportedRatios": ["9:16"]
+      "supportedRatios": [
+        "9:16"
+      ]
     }
   },
   "scenes": [
@@ -139,5 +151,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/birthday_memories_001_thumb.png",
+  "previewVideoUri": "previews/birthday_memories_001_preview.mp4"
 }

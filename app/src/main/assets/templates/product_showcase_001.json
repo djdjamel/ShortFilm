@@ -1,14 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "product_showcase_001",
   "name": "Product Showcase",
   "tagline": "Mettez en valeur un objet ou une création comme une pub studio",
   "description": "6 plans précis pensés pour les artisans, marques et créateurs : reveal dramatique, macro-textures, orbite 3D et mise en situation.",
   "category": "commercial",
   "difficulty": "intermediate",
-  "shootingConditions": ["Surface épurée", "Éclairage directionnel doux", "6 plans"],
+  "shootingConditions": [
+    "Surface épurée",
+    "Éclairage directionnel doux",
+    "6 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "1:1", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
   "defaultRenderProfile": "social",
   "isPremium": false,
   "accentHex": "#3AAFA9",
@@ -23,7 +31,10 @@
       "musicMood": "Épuré & premium",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Futura Studio",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.75,
@@ -35,7 +46,10 @@
       "musicMood": "Impact immédiat",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Impact Produit",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -139,5 +153,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/product_showcase_001_thumb.png",
+  "previewVideoUri": "previews/product_showcase_001_preview.mp4"
 }

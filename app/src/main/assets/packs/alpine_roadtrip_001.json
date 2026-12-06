@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "alpine_roadtrip_001",
   "name": "Alpine Roadtrip",
   "tagline": "Une virée grand angle des routes de col jusqu'au sommet",
   "description": "5 plans fluides conçus pour raconter un trajet en voiture ou moto dans de grands paysages ouverts.",
   "category": "travel",
   "difficulty": "intermediate",
-  "shootingConditions": ["Lumière extérieure ou fin d'après-midi", "Vue dégagée", "5 plans"],
+  "shootingConditions": [
+    "Lumière extérieure ou fin d'après-midi",
+    "Vue dégagée",
+    "5 plans"
+  ],
   "defaultAspectRatio": "16:9",
-  "supportedAspectRatios": ["16:9", "9:16"],
+  "supportedAspectRatios": [
+    "16:9",
+    "9:16"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": false,
   "accentHex": "#38BDF8",
@@ -23,7 +30,10 @@
       "musicMood": "Grand air & contemplation",
       "musicAssetPath": "audio/travel_ambient_01.wav",
       "titleTypography": "Cinéma Large",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.78,
@@ -35,7 +45,9 @@
       "musicMood": "Aventure dynamique",
       "musicAssetPath": "audio/travel_ambient_01.wav",
       "titleTypography": "Travel Reel",
-      "supportedRatios": ["9:16"]
+      "supportedRatios": [
+        "9:16"
+      ]
     }
   },
   "scenes": [
@@ -119,5 +131,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/alpine_roadtrip_001_thumb.png",
+  "previewVideoUri": "previews/alpine_roadtrip_001_preview.mp4"
 }

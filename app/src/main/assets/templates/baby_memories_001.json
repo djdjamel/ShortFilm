@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "baby_memories_001",
   "name": "Baby Memories",
   "tagline": "Petites mains, éclats de rire et tendresse familiale",
   "description": "8 plans tout en douceur pour capturer les gestes quotidiens, les découvertes et la complicité parent-enfant sans mise en scène artificielle.",
   "category": "memories",
   "difficulty": "beginner",
-  "shootingConditions": ["Lumière naturelle douce", "Hauteur d'enfant", "8 plans"],
+  "shootingConditions": [
+    "Lumière naturelle douce",
+    "Hauteur d'enfant",
+    "8 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": false,
   "accentHex": "#F2B5D4",
@@ -23,10 +30,13 @@
       "musicMood": "Tendre & lumineux",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Album Douceur",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
-      "durationScale": 0.70,
+      "durationScale": 0.7,
       "targetDurationSec": 21,
       "colorGrading": "warm_cinema",
       "defaultTransition": "cross_dissolve",
@@ -35,7 +45,10 @@
       "musicMood": "Doux & familial",
       "musicAssetPath": "audio/coffee_acoustic_01.wav",
       "titleTypography": "Story Tendresse",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -167,5 +180,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/baby_memories_001_thumb.png",
+  "previewVideoUri": "previews/baby_memories_001_preview.mp4"
 }

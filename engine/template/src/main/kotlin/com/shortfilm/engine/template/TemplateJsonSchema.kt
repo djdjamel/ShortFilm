@@ -35,6 +35,8 @@ data class TemplateJsonDto(
     val defaultRenderProfile: String = "cinematic",
     val isPremium: Boolean = false,
     val accentHex: String = "#E8A838",
+    val thumbnailUri: String? = null,
+    val previewVideoUri: String? = null,
     val renderProfiles: Map<String, RenderProfileJsonDto>,
     val scenes: List<SceneJsonDto>
 )

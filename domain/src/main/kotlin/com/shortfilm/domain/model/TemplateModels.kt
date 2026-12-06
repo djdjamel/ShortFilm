@@ -70,7 +70,9 @@ data class FilmTemplate(
     val renderProfiles: Map<RenderProfile, RenderProfileSpec>,
     val scenes: List<TemplateScene>,
     val isPremium: Boolean,
-    val accentHex: String
+    val accentHex: String,
+    val thumbnailUri: String? = null,
+    val previewVideoUri: String? = null
 ) {
     val allShots: List<TemplateShot>
         get() = scenes.flatMap { it.shots }.sortedBy { it.orderIndex }

@@ -1,14 +1,21 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "film_noir_001",
   "name": "Film Noir Shadows",
   "tagline": "Un court récit nocturne à forts contrastes façon cinéma noir",
   "description": "5 plans dramatiques privilégiant silhouettes, clair-obscur urbain et transitions nettes.",
   "category": "cinematic",
   "difficulty": "pro",
-  "shootingConditions": ["Éclairage nocturne ou pièce contrastée", "1 personnage", "5 plans"],
+  "shootingConditions": [
+    "Éclairage nocturne ou pièce contrastée",
+    "1 personnage",
+    "5 plans"
+  ],
   "defaultAspectRatio": "16:9",
-  "supportedAspectRatios": ["16:9", "9:16"],
+  "supportedAspectRatios": [
+    "16:9",
+    "9:16"
+  ],
   "defaultRenderProfile": "cinematic",
   "isPremium": true,
   "accentHex": "#A855F7",
@@ -23,7 +30,10 @@
       "musicMood": "Sombre, tendu & atmosphérique",
       "musicAssetPath": "audio/travel_ambient_01.wav",
       "titleTypography": "Noir Classique",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.78,
@@ -35,7 +45,9 @@
       "musicMood": "Suspense rythmé",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Tension Reel",
-      "supportedRatios": ["9:16"]
+      "supportedRatios": [
+        "9:16"
+      ]
     }
   },
   "scenes": [
@@ -119,5 +131,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/film_noir_001_thumb.png",
+  "previewVideoUri": "previews/film_noir_001_preview.mp4"
 }

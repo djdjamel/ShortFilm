@@ -41,6 +41,16 @@ data class EntitlementState(
     }
 }
 
+sealed interface PackSource {
+    data object BundledAsset : PackSource
+    data class RemoteHttps(
+        val url: String,
+        val expectedSizeBytes: Long? = null,
+        val sha256: String,
+        val schemaVersion: Int = 2
+    ) : PackSource
+}
+
 data class TemplatePackInfo(
     val id: String,
     val title: String,
@@ -51,7 +61,8 @@ data class TemplatePackInfo(
     val isPremium: Boolean,
     val isInstalled: Boolean,
     val isDownloading: Boolean = false,
-    val accentHex: String = "#F5B841"
+    val accentHex: String = "#F5B841",
+    val source: PackSource = PackSource.BundledAsset
 )
 
 sealed interface TemplatePackSyncState {

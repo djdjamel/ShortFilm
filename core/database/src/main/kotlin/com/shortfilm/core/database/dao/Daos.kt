@@ -52,6 +52,15 @@ interface TemplateDao {
         deleteShotsForTemplate(template.id)
         insertTemplateShots(shots)
     }
+
+    @Transaction
+    suspend fun upsertTemplatesWithShots(items: List<Pair<TemplateEntity, List<TemplateShotEntity>>>) {
+        items.forEach { (template, shots) ->
+            upsertTemplate(template)
+            deleteShotsForTemplate(template.id)
+            insertTemplateShots(shots)
+        }
+    }
 }
 
 data class TemplateHashProjection(

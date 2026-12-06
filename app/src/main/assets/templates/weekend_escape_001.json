@@ -1,14 +1,22 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "weekend_escape_001",
   "name": "Weekend Escape",
   "tagline": "Résumez une escapade de deux jours en 20 secondes solaires",
   "description": "6 plans rythmés conçus pour raconter un départ spontané, l'arrivée à destination, un instant de détente et le retour au coucher du soleil.",
   "category": "travel",
   "difficulty": "beginner",
-  "shootingConditions": ["Route, train ou sentier", "Lumière de fin de journée", "6 plans"],
+  "shootingConditions": [
+    "Route, train ou sentier",
+    "Lumière de fin de journée",
+    "6 plans"
+  ],
   "defaultAspectRatio": "9:16",
-  "supportedAspectRatios": ["9:16", "16:9", "1:1"],
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9",
+    "1:1"
+  ],
   "defaultRenderProfile": "social",
   "isPremium": false,
   "accentHex": "#F4A261",
@@ -23,7 +31,10 @@
       "musicMood": "Solaire & contemplatif",
       "musicAssetPath": "audio/travel_ambient_01.wav",
       "titleTypography": "Serif Voyage",
-      "supportedRatios": ["16:9", "9:16"]
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
     },
     "social": {
       "durationScale": 0.75,
@@ -35,7 +46,10 @@
       "musicMood": "Dynamique & entraînant",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
       "titleTypography": "Bold Story",
-      "supportedRatios": ["9:16", "1:1"]
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
     }
   },
   "scenes": [
@@ -139,5 +153,7 @@
         }
       ]
     }
-  ]
+  ],
+  "thumbnailUri": "previews/weekend_escape_001_thumb.png",
+  "previewVideoUri": "previews/weekend_escape_001_preview.mp4"
 }

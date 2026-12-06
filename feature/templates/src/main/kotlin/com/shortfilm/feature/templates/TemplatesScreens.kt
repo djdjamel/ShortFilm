@@ -1,5 +1,6 @@
 package com.shortfilm.feature.templates
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -66,6 +68,7 @@ import com.shortfilm.core.designsystem.theme.CinemaTeal
 import com.shortfilm.core.designsystem.theme.parseHexColorOrDefault
 import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.FilmTemplate
+import com.shortfilm.domain.model.PackSource
 import com.shortfilm.domain.model.RenderProfileSpec
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TemplatePackInfo
@@ -220,6 +223,12 @@ private fun DownloadablePackCard(
                         containerColor = accent.copy(alpha = 0.2f),
                         contentColor = accent
                     )
+                    CinemaBadge(
+                        text = when (pack.source) {
+                            PackSource.BundledAsset -> "Hors ligne"
+                            is PackSource.RemoteHttps -> "HTTPS"
+                        }
+                    )
                     if (pack.isPremium) {
                         CinemaProBadge(label = if (isProUser) "PRO INCLUS" else "PRO")
                     }
@@ -264,6 +273,7 @@ private fun CatalogTemplateCard(
     val accent = parseHexColorOrDefault(template.accentHex)
     val spec = template.profileSpec(previewProfile)
     val leadShot = template.allShots.firstOrNull()
+    val thumbnail = rememberTemplateThumbnail(template.thumbnailUri)
 
     Card(
         modifier = Modifier
@@ -281,7 +291,17 @@ private fun CatalogTemplateCard(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (leadShot != null) {
+                if (thumbnail != null) {
+                    Image(
+                        bitmap = thumbnail,
+                        contentDescription = "Miniature ${template.name}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 112.dp, height = 72.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    )
+                } else if (leadShot != null) {
                     CameraMovementGuideCanvas(
                         movement = leadShot.cameraMovement,
                         framingGuide = leadShot.framingGuide,
@@ -319,6 +339,7 @@ private fun CatalogTemplateCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 CinemaBadge("${spec.targetDurationSec}s · ${previewProfile.labelFr}")
+                CinemaBadge(template.defaultAspectRatio.code)
                 CinemaBadge("${template.scenes.size} scènes · ${template.totalShots} plans")
                 CinemaBadge(spec.colorGrading.labelFr)
             }
@@ -440,6 +461,14 @@ fun TemplateDetailScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                TemplateVideoPreviewPlayer(
+                    previewVideoUri = template.previewVideoUri,
+                    thumbnailUri = template.thumbnailUri,
+                    accentColor = accent
+                )
             }
 
             item {
