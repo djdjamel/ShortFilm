@@ -1,7 +1,6 @@
 package com.shortfilm.engine.renderer
 
 import android.content.Context
-import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -14,8 +13,11 @@ import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.FilmProject
+import com.shortfilm.domain.model.RenderJob
+import com.shortfilm.domain.model.RenderJobStatus
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.repository.ProjectRepository
+import com.shortfilm.domain.repository.RenderJobRepository
 import com.shortfilm.engine.analyzer.SourceAnalyzer
 import com.shortfilm.engine.timeline.FilmTimeline
 import com.shortfilm.engine.timeline.TimelineGenerator
@@ -24,17 +26,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -45,6 +49,10 @@ import kotlin.coroutines.resumeWithException
 class FilmRenderEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val projectRepository: ProjectRepository,
+    private val renderJobRepository: RenderJobRepository,
+    private val thermalMonitor: ThermalMonitor,
+    private val storageSpaceProvider: StorageSpaceProvider,
+    private val mediaContainerValidator: MediaContainerValidator,
     private val sourceAnalyzer: SourceAnalyzer,
     private val timelineGenerator: TimelineGenerator,
     @Dispatcher(SfDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -59,9 +67,14 @@ class FilmRenderEngine @Inject constructor(
     private var activeRenderJob: Job? = null
     private var currentTempOutputFile: File? = null
     private var activeProjectId: String? = null
+    private var activeJobId: String? = null
+    private var activeCancellationGate: RenderCancellationGate? = null
 
     @Volatile
     private var isThermalElevated: Boolean = false
+
+    @Volatile
+    private var isPassDowngradedTo1080p: Boolean = false
 
     private data class RenderPassSpec(
         val versionLabel: String,
@@ -118,29 +131,59 @@ class FilmRenderEngine @Inject constructor(
         options: RenderRequestOptions,
         onFinishedCallback: () -> Unit = {}
     ) {
-        if (_renderState.value is ActiveRenderState.Rendering ||
-            _renderState.value is ActiveRenderState.PreparingTimeline
+        val currentState = _renderState.value
+        if (currentState is ActiveRenderState.Rendering ||
+            currentState is ActiveRenderState.PreparingTimeline ||
+            currentState is ActiveRenderState.PublishingToGallery
         ) {
             return
         }
 
+        val jobId = UUID.randomUUID().toString()
+        val gate = RenderCancellationGate()
         activeProjectId = projectId
+        activeJobId = jobId
+        activeCancellationGate = gate
         _renderState.value = ActiveRenderState.PreparingTimeline(projectId)
 
         activeRenderJob = engineScope.launch {
-            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            isThermalElevated = (powerManager?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE
-            val thermalListener = PowerManager.OnThermalStatusChangedListener { status ->
-                isThermalElevated = status >= PowerManager.THERMAL_STATUS_SEVERE
-            }
-            runCatching { powerManager?.addThermalStatusListener(thermalListener) }
-
             var downgradedForThermal = false
+            var lastPersistedProgress = 0
+            var thermalWatcherJob: Job? = null
 
             try {
                 val project = projectRepository.getProjectById(projectId)
                 if (project == null) {
                     _renderState.value = ActiveRenderState.Failed(projectId, "Projet introuvable")
+                    return@launch
+                }
+
+                val nowCreated = System.currentTimeMillis()
+                renderJobRepository.createQueuedJob(
+                    RenderJob(
+                        id = jobId,
+                        projectId = projectId,
+                        renderProfile = project.renderProfile,
+                        aspectRatio = project.aspectRatio,
+                        resolutionHeight = options.shortEdgePx,
+                        status = RenderJobStatus.QUEUED,
+                        progressPercent = 0,
+                        outputUri = null,
+                        errorMessage = null,
+                        createdAtEpochMs = nowCreated,
+                        optionsJson = RenderRequestOptionsCodec.encode(options),
+                        tempFilePath = null,
+                        startedAtEpochMs = null,
+                        finishedAtEpochMs = null
+                    )
+                )
+
+                val sourcesCheck = withContext(ioDispatcher) {
+                    RenderPreflightValidator.validateSources(project)
+                }
+                if (sourcesCheck is PreflightResult.Invalid) {
+                    renderJobRepository.markFailed(jobId, sourcesCheck.errorMessage, System.currentTimeMillis())
+                    _renderState.value = ActiveRenderState.Failed(projectId, sourcesCheck.errorMessage)
                     return@launch
                 }
 
@@ -170,16 +213,50 @@ class FilmRenderEngine @Inject constructor(
                     )
                 }
 
-                val artifacts = mutableListOf<ExportedFilmArtifact>()
                 val exportsDir = File(context.filesDir, "projects/$projectId/exports").apply { mkdirs() }
+                val estimatedDurationMs = project.activeProfileSpec.targetDurationSec * 1_000L
+                val storageCheck = withContext(ioDispatcher) {
+                    RenderPreflightValidator.validateStorage(
+                        exportsDir = exportsDir,
+                        totalDurationMs = estimatedDurationMs,
+                        shortEdgePx = options.shortEdgePx,
+                        passCount = passes.size,
+                        storageProvider = storageSpaceProvider
+                    )
+                }
+                if (storageCheck is PreflightResult.Invalid) {
+                    renderJobRepository.markFailed(jobId, storageCheck.errorMessage, System.currentTimeMillis())
+                    _renderState.value = ActiveRenderState.Failed(projectId, storageCheck.errorMessage)
+                    return@launch
+                }
+
+                val artifacts = mutableListOf<ExportedFilmArtifact>()
 
                 for ((passIdx, pass) in passes.withIndex()) {
-                    val effectiveShortEdge = if (options.shortEdgePx >= 2160 && isThermalElevated) {
-                        downgradedForThermal = true
-                        1080
-                    } else {
-                        options.shortEdgePx
+                    if (gate.isCancelled()) return@launch
+
+                    val prePassDecision = ThermalRenderPolicy.decideBeforePass(
+                        requestedShortEdgePx = options.shortEdgePx,
+                        level = thermalMonitor.currentThermalLevel()
+                    )
+                    if (prePassDecision is PrePassThermalDecision.AbortBeforePass) {
+                        if (gate.tryClaimCancel()) {
+                            renderJobRepository.markInterrupted(
+                                jobId = jobId,
+                                reason = prePassDecision.reason,
+                                finishedAtEpochMs = System.currentTimeMillis()
+                            )
+                            _renderState.value = ActiveRenderState.Interrupted(projectId, prePassDecision.reason)
+                        }
+                        return@launch
                     }
+
+                    val proceed = prePassDecision as PrePassThermalDecision.Proceed
+                    if (proceed.downgradedTo1080p) {
+                        downgradedForThermal = true
+                    }
+                    isPassDowngradedTo1080p = proceed.downgradedTo1080p
+                    isThermalElevated = proceed.thermalWarning
 
                     val timeline = withContext(ioDispatcher) {
                         buildAnalyzedTimeline(
@@ -187,30 +264,92 @@ class FilmRenderEngine @Inject constructor(
                             options = options,
                             renderProfileOverride = pass.renderProfileOverride,
                             aspectRatioOverride = pass.aspectRatioOverride,
-                            shortEdgeOverridePx = effectiveShortEdge
+                            shortEdgeOverridePx = proceed.effectiveShortEdgePx
                         )
                     }
 
                     if (timeline.clips.isEmpty()) {
-                        _renderState.value = ActiveRenderState.Failed(
-                            projectId,
-                            "Aucune prise vidéo disponible à assembler. Filmez au moins un plan."
-                        )
+                        val emptyMsg = "Aucune prise vidéo disponible à assembler. Filmez au moins un plan."
+                        renderJobRepository.markFailed(jobId, emptyMsg, System.currentTimeMillis())
+                        _renderState.value = ActiveRenderState.Failed(projectId, emptyMsg)
                         return@launch
                     }
 
-                    val outFile = File(exportsDir, "render_${pass.fileSuffix}_${System.currentTimeMillis()}.mp4")
-                    currentTempOutputFile = outFile
+                    val tempFile = File(exportsDir, "render_${jobId}_${pass.fileSuffix}.mp4.tmp")
+                    val finalFile = File(exportsDir, "render_${jobId}_${pass.fileSuffix}_${System.currentTimeMillis()}.mp4")
+                    currentTempOutputFile = tempFile
+
+                    if (passIdx == 0) {
+                        renderJobRepository.markRunning(
+                            jobId = jobId,
+                            startedAtEpochMs = System.currentTimeMillis(),
+                            tempFilePath = tempFile.absolutePath
+                        )
+                    } else {
+                        renderJobRepository.updateTempFilePath(jobId, tempFile.absolutePath)
+                    }
 
                     val composition = withContext(ioDispatcher) {
                         Media3CompositionFactory.buildComposition(context, timeline)
+                    }
+
+                    thermalWatcherJob?.cancel()
+                    thermalWatcherJob = engineScope.launch {
+                        thermalMonitor.observeThermalLevels().collect { level ->
+                            when (ThermalRenderPolicy.decideDuringActivePass(level)) {
+                                InPassThermalAction.CONTINUE -> Unit
+                                InPassThermalAction.WARN_ONLY -> {
+                                    isThermalElevated = true
+                                }
+                                InPassThermalAction.ABORT_CRITICAL -> {
+                                    interruptActiveRender(ThermalRenderPolicy.IN_PASS_CRITICAL_MESSAGE)
+                                }
+                            }
+                        }
                     }
 
                     val exportResult = runTransformerPass(
                         projectId = projectId,
                         composition = composition,
                         timeline = timeline,
-                        outputPath = outFile.absolutePath,
+                        outputPath = tempFile.absolutePath,
+                        versionIndex = passIdx + 1,
+                        totalVersions = passes.size,
+                        versionLabel = pass.versionLabel,
+                        onProgressPct = { passPct ->
+                            val overallPct = (((passIdx * 100) + passPct) / passes.size).coerceIn(1, 99)
+                            if (overallPct >= lastPersistedProgress + 5 || (passIdx == passes.lastIndex && overallPct == 99)) {
+                                lastPersistedProgress = overallPct
+                                engineScope.launch {
+                                    runCatching { renderJobRepository.updateProgress(jobId, overallPct) }
+                                }
+                            }
+                        }
+                    )
+
+                    thermalWatcherJob.cancel()
+                    thermalWatcherJob = null
+
+                    val containerValidation = withContext(ioDispatcher) {
+                        mediaContainerValidator.validateMp4(tempFile)
+                    }
+                    if (containerValidation is ContainerValidationResult.Invalid) {
+                        runCatching { tempFile.delete() }
+                        currentTempOutputFile = null
+                        throw IOException(containerValidation.reason)
+                    }
+
+                    withContext(ioDispatcher) {
+                        if (!tempFile.renameTo(finalFile)) {
+                            tempFile.copyTo(finalFile, overwrite = true)
+                            tempFile.delete()
+                        }
+                    }
+                    currentTempOutputFile = null
+                    renderJobRepository.updateTempFilePath(jobId, null)
+
+                    _renderState.value = ActiveRenderState.PublishingToGallery(
+                        projectId = projectId,
                         versionIndex = passIdx + 1,
                         totalVersions = passes.size,
                         versionLabel = pass.versionLabel
@@ -219,7 +358,7 @@ class FilmRenderEngine @Inject constructor(
                     val galleryUri = withContext(ioDispatcher) {
                         GalleryMediaExporter.exportMp4ToGallery(
                             context = context,
-                            sourceFile = outFile,
+                            sourceFile = finalFile,
                             displayTitle = "${project.title}_${pass.fileSuffix}"
                         )
                     }
@@ -228,43 +367,66 @@ class FilmRenderEngine @Inject constructor(
                         versionLabel = pass.versionLabel,
                         renderProfile = timeline.renderProfile,
                         aspectRatio = timeline.aspectRatio,
-                        localMp4Path = outFile.absolutePath,
+                        localMp4Path = finalFile.absolutePath,
                         galleryContentUri = galleryUri?.toString(),
                         durationMs = exportResult.durationMs.takeIf { it > 0 } ?: timeline.totalDurationMs,
-                        fileSizeBytes = outFile.length(),
+                        fileSizeBytes = finalFile.length(),
                         resolutionLabel = "${timeline.outputWidth}x${timeline.outputHeight}"
                     )
-                    currentTempOutputFile = null
                 }
 
                 projectRepository.markProjectExported(projectId)
+                renderJobRepository.markCompleted(
+                    jobId = jobId,
+                    outputUri = artifacts.firstOrNull()?.galleryContentUri ?: artifacts.firstOrNull()?.localMp4Path,
+                    finishedAtEpochMs = System.currentTimeMillis()
+                )
                 _renderState.value = ActiveRenderState.Completed(
                     projectId = projectId,
                     outputs = artifacts,
                     thermalDowngradedTo1080p = downgradedForThermal
                 )
             } catch (_: CancellationException) {
-                currentTempOutputFile?.let { runCatching { it.delete() } }
-                currentTempOutputFile = null
-                _renderState.value = ActiveRenderState.Cancelled(projectId)
+                deleteTempFileSafely()
+                if (gate.tryClaimCancel()) {
+                    withContext(NonCancellable) {
+                        runCatching {
+                            renderJobRepository.markCancelled(jobId, System.currentTimeMillis())
+                        }
+                    }
+                    _renderState.value = ActiveRenderState.Cancelled(projectId)
+                }
             } catch (e: ExportException) {
-                currentTempOutputFile?.let { runCatching { it.delete() } }
-                currentTempOutputFile = null
+                deleteTempFileSafely()
                 val causeDetail = e.cause?.message ?: e.localizedMessage ?: "erreur interne"
-                _renderState.value = ActiveRenderState.Failed(
-                    projectId = projectId,
-                    errorMessage = "Échec d'encodage (${e.errorCodeName}) : $causeDetail"
-                )
+                val message = "Échec d'encodage (${e.errorCodeName}) : $causeDetail"
+                if (gate.tryClaimCancel()) {
+                    withContext(NonCancellable) {
+                        runCatching {
+                            renderJobRepository.markFailed(jobId, message, System.currentTimeMillis())
+                        }
+                    }
+                    _renderState.value = ActiveRenderState.Failed(projectId, message)
+                }
             } catch (e: Exception) {
-                currentTempOutputFile?.let { runCatching { it.delete() } }
-                currentTempOutputFile = null
-                _renderState.value = ActiveRenderState.Failed(
-                    projectId = projectId,
-                    errorMessage = "Impossible d'exporter le film : ${e.message ?: "erreur inconnue"}"
-                )
+                deleteTempFileSafely()
+                val message = "Impossible d'exporter le film : ${e.message ?: "erreur inconnue"}"
+                if (gate.tryClaimCancel()) {
+                    withContext(NonCancellable) {
+                        runCatching {
+                            renderJobRepository.markFailed(jobId, message, System.currentTimeMillis())
+                        }
+                    }
+                    _renderState.value = ActiveRenderState.Failed(projectId, message)
+                }
             } finally {
+                thermalWatcherJob?.cancel()
                 activeTransformer = null
-                runCatching { powerManager?.removeThermalStatusListener(thermalListener) }
+                isPassDowngradedTo1080p = false
+                if (activeJobId == jobId) {
+                    activeJobId = null
+                    activeCancellationGate = null
+                }
                 onFinishedCallback()
             }
         }
@@ -277,7 +439,8 @@ class FilmRenderEngine @Inject constructor(
         outputPath: String,
         versionIndex: Int,
         totalVersions: Int,
-        versionLabel: String
+        versionLabel: String,
+        onProgressPct: (Int) -> Unit
     ): ExportResult {
         var progressPollingJob: Job? = null
         return try {
@@ -312,7 +475,8 @@ class FilmRenderEngine @Inject constructor(
                     versionIndex = versionIndex,
                     totalVersions = totalVersions,
                     versionLabel = versionLabel,
-                    thermalWarning = isThermalElevated
+                    thermalWarning = isThermalElevated,
+                    thermalDowngradedTo1080p = isPassDowngradedTo1080p
                 )
 
                 cont.invokeOnCancellation {
@@ -336,8 +500,10 @@ class FilmRenderEngine @Inject constructor(
                                 versionIndex = versionIndex,
                                 totalVersions = totalVersions,
                                 versionLabel = versionLabel,
-                                thermalWarning = isThermalElevated
+                                thermalWarning = isThermalElevated,
+                                thermalDowngradedTo1080p = isPassDowngradedTo1080p
                             )
+                            onProgressPct(pct)
                         }
                         delay(200L)
                     }
@@ -349,19 +515,58 @@ class FilmRenderEngine @Inject constructor(
     }
 
     fun cancelActiveRender() {
+        val gate = activeCancellationGate ?: return
+        if (!gate.tryClaimCancel()) return
         val pid = activeProjectId ?: return
+        val jid = activeJobId
         activeRenderJob?.cancel()
         activeRenderJob = null
         runCatching { activeTransformer?.cancel() }
         activeTransformer = null
-        currentTempOutputFile?.let { runCatching { it.delete() } }
-        currentTempOutputFile = null
+        deleteTempFileSafely()
         _renderState.value = ActiveRenderState.Cancelled(pid)
+        if (jid != null) {
+            engineScope.launch {
+                runCatching {
+                    renderJobRepository.markCancelled(jid, System.currentTimeMillis())
+                }
+            }
+        }
+    }
+
+    fun interruptActiveRender(reason: String) {
+        val gate = activeCancellationGate ?: return
+        if (!gate.tryClaimCancel()) return
+        val pid = activeProjectId ?: return
+        val jid = activeJobId
+        activeRenderJob?.cancel()
+        activeRenderJob = null
+        runCatching { activeTransformer?.cancel() }
+        activeTransformer = null
+        deleteTempFileSafely()
+        _renderState.value = ActiveRenderState.Interrupted(pid, reason)
+        if (jid != null) {
+            engineScope.launch {
+                runCatching {
+                    renderJobRepository.markInterrupted(jid, reason, System.currentTimeMillis())
+                }
+            }
+        }
+    }
+
+    private fun deleteTempFileSafely() {
+        currentTempOutputFile?.let { file ->
+            runCatching { file.delete() }
+        }
+        currentTempOutputFile = null
     }
 
     fun resetIfFinished() {
         val s = _renderState.value
-        if (s !is ActiveRenderState.Rendering && s !is ActiveRenderState.PreparingTimeline) {
+        if (s !is ActiveRenderState.Rendering &&
+            s !is ActiveRenderState.PreparingTimeline &&
+            s !is ActiveRenderState.PublishingToGallery
+        ) {
             _renderState.value = ActiveRenderState.Idle
         }
     }

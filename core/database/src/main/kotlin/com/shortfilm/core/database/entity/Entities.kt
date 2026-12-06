@@ -205,5 +205,9 @@ data class RenderJobEntity(
     val progressPercent: Int,
     val outputUri: String?,
     val errorMessage: String?,
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
+    val optionsJson: String? = null,
+    val tempFilePath: String? = null,
+    val startedAtEpochMs: Long? = null,
+    val finishedAtEpochMs: Long? = null
 )

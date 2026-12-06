@@ -29,7 +29,9 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MovieFilter
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,6 +76,7 @@ import com.shortfilm.core.designsystem.theme.CinemaSurfaceVariant
 import com.shortfilm.core.designsystem.theme.CinemaTeal
 import com.shortfilm.core.designsystem.theme.parseHexColorOrDefault
 import com.shortfilm.domain.model.FilmProject
+import com.shortfilm.domain.model.RenderJob
 import kotlinx.coroutines.launch
 
 @Composable
@@ -271,29 +274,35 @@ fun ProjectPreparationRoute(
     onBack: () -> Unit,
     onLaunchGuidedCamera: (projectId: String, shotIndex: Int) -> Unit,
     onOpenFilmEditor: (projectId: String) -> Unit,
+    onResumeInterruptedExport: (projectId: String, job: RenderJob) -> Unit = { _, _ -> },
     viewModel: ProjectPreparationViewModel = hiltViewModel()
 ) {
     val project by viewModel.projectState.collectAsStateWithLifecycle()
+    val interruptedJob by viewModel.latestInterruptedJob.collectAsStateWithLifecycle()
     ProjectPreparationScreen(
         project = project,
+        interruptedJob = interruptedJob,
         onBack = onBack,
         onDeleteProject = { viewModel.deleteCurrentProject(onDeleted = onBack) },
         onSelectShotIndex = viewModel::selectShotIndex,
         onSwitchProfile = viewModel::switchRenderProfile,
         onLaunchGuidedCamera = onLaunchGuidedCamera,
-        onOpenFilmEditor = onOpenFilmEditor
+        onOpenFilmEditor = onOpenFilmEditor,
+        onResumeInterruptedExport = onResumeInterruptedExport
     )
 }
 
 @Composable
 fun ProjectPreparationScreen(
     project: FilmProject?,
+    interruptedJob: RenderJob? = null,
     onBack: () -> Unit,
     onDeleteProject: () -> Unit,
     onSelectShotIndex: (Int) -> Unit,
     onSwitchProfile: (com.shortfilm.domain.model.RenderProfile) -> Unit,
     onLaunchGuidedCamera: (projectId: String, shotIndex: Int) -> Unit,
-    onOpenFilmEditor: (projectId: String) -> Unit
+    onOpenFilmEditor: (projectId: String) -> Unit,
+    onResumeInterruptedExport: (projectId: String, job: RenderJob) -> Unit = { _, _ -> }
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val audioController = rememberAssetAudioController()
@@ -506,6 +515,60 @@ fun ProjectPreparationScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(if (isPlayingAudio) "Stop" else "Bande-son")
+                    }
+                }
+            }
+
+            if (interruptedJob != null && project.completedShotsCount > 0) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = CinemaGold.copy(alpha = 0.14f)),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, CinemaGold, RoundedCornerShape(16.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.WarningAmber,
+                                    contentDescription = null,
+                                    tint = CinemaGold
+                                )
+                                Text(
+                                    text = "Export précédent interrompu (${interruptedJob.progressPercent}%)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = CinemaGold
+                                )
+                            }
+                            Text(
+                                text = interruptedJob.errorMessage
+                                    ?: "Le rendu a été interrompu avant sa fin. Relancez l'export en un clic sans perte de prises.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Button(
+                                onClick = {
+                                    audioController.stop()
+                                    onResumeInterruptedExport(project.id, interruptedJob)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Relancer l'export", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

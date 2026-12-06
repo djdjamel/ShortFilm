@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -89,7 +88,9 @@ class FilmRenderForegroundService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        renderEngine.cancelActiveRender()
+        val reason = "Limite système d'exécution atteinte — relancez l'export en un clic."
+        renderEngine.interruptActiveRender(reason)
+        postInterruptedNotification(reason)
         stopForegroundSafely()
         stopSelf()
     }
@@ -117,12 +118,34 @@ class FilmRenderForegroundService : Service() {
                         val versionPrefix = if (state.totalVersions > 1) {
                             "[${state.versionIndex}/${state.totalVersions}] "
                         } else ""
+                        val detailText = when {
+                            state.thermalDowngradedTo1080p ->
+                                "Température élevée : export ajusté en 1080p pour protéger l'appareil"
+                            state.thermalWarning ->
+                                "Température élevée : régulation thermique active"
+                            else -> "Montage cinéma local Media3 · Annulable sans perte"
+                        }
                         nm.notify(
                             NOTIFICATION_ID,
                             buildProgressNotification(
                                 title = "${versionPrefix}Export « ${state.timeline.title} » (${state.progressPercent}%)",
+                                contentText = detailText,
                                 progress = state.progressPercent,
                                 indeterminate = false
+                            )
+                        )
+                    }
+                    is ActiveRenderState.PublishingToGallery -> {
+                        val versionPrefix = if (state.totalVersions > 1) {
+                            "[${state.versionIndex}/${state.totalVersions}] "
+                        } else ""
+                        nm.notify(
+                            NOTIFICATION_ID,
+                            buildProgressNotification(
+                                title = "${versionPrefix}Publication dans la Galerie...",
+                                contentText = "Copie vérifiée vers Movies/ShortFilmMaker",
+                                progress = 99,
+                                indeterminate = true
                             )
                         )
                     }
@@ -133,11 +156,7 @@ class FilmRenderForegroundService : Service() {
     }
 
     private fun promoteToForeground(notification: Notification) {
-        val fgsType = when {
-            Build.VERSION.SDK_INT >= 35 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-            Build.VERSION.SDK_INT >= 34 -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
-            else -> 0
-        }
+        val fgsType = ForegroundServiceTypeSelector.resolveForegroundServiceType(Build.VERSION.SDK_INT)
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
     }
 
@@ -160,7 +179,8 @@ class FilmRenderForegroundService : Service() {
     private fun buildProgressNotification(
         title: String,
         progress: Int,
-        indeterminate: Boolean
+        indeterminate: Boolean,
+        contentText: String = "Montage cinéma local Media3 · Annulable sans perte"
     ): Notification {
         val cancelIntent = Intent(this, FilmRenderForegroundService::class.java).apply {
             action = ACTION_CANCEL
@@ -175,7 +195,7 @@ class FilmRenderForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setContentTitle(title)
-            .setContentText("Montage cinéma local Media3 · Annulable sans perte")
+            .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, progress, indeterminate)
@@ -183,9 +203,22 @@ class FilmRenderForegroundService : Service() {
             .build()
     }
 
+    private fun postInterruptedNotification(reason: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val notif = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle("Export interrompu")
+            .setContentText(reason)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+            .setAutoCancel(true)
+            .build()
+        nm.notify(INTERRUPTED_NOTIFICATION_ID, notif)
+    }
+
     companion object {
         private const val CHANNEL_ID = "shortfilm_render_channel"
         private const val NOTIFICATION_ID = 4201
+        private const val INTERRUPTED_NOTIFICATION_ID = 4202
         private const val ACTION_START = "com.shortfilm.engine.renderer.START"
         private const val ACTION_CANCEL = "com.shortfilm.engine.renderer.CANCEL"
 

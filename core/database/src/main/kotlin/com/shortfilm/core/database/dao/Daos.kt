@@ -243,6 +243,68 @@ interface RenderJobDao {
     @Query("SELECT * FROM render_jobs WHERE projectId = :projectId ORDER BY createdAtEpochMs DESC")
     fun observeJobsForProject(projectId: String): Flow<List<RenderJobEntity>>
 
+    @Query("SELECT * FROM render_jobs WHERE projectId = :projectId AND status = :status ORDER BY createdAtEpochMs DESC LIMIT 1")
+    fun observeLatestJobWithStatus(projectId: String, status: String): Flow<RenderJobEntity?>
+
+    @Query("SELECT * FROM render_jobs WHERE id = :jobId")
+    suspend fun getJobById(jobId: String): RenderJobEntity?
+
+    @Query("SELECT * FROM render_jobs WHERE status IN (:statuses)")
+    suspend fun getJobsByStatuses(statuses: List<String>): List<RenderJobEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRenderJob(job: RenderJobEntity)
+
+    @Query(
+        "UPDATE render_jobs SET status = :status, startedAtEpochMs = :startedAtEpochMs, " +
+            "tempFilePath = :tempFilePath WHERE id = :jobId"
+    )
+    suspend fun markRunning(
+        jobId: String,
+        status: String,
+        startedAtEpochMs: Long,
+        tempFilePath: String?
+    )
+
+    @Query("UPDATE render_jobs SET tempFilePath = :tempFilePath WHERE id = :jobId")
+    suspend fun updateTempFilePath(jobId: String, tempFilePath: String?)
+
+    @Query("UPDATE render_jobs SET progressPercent = :progressPercent WHERE id = :jobId")
+    suspend fun updateProgress(jobId: String, progressPercent: Int)
+
+    @Query(
+        "UPDATE render_jobs SET status = :status, " +
+            "progressPercent = COALESCE(:progressPercent, progressPercent), " +
+            "outputUri = :outputUri, errorMessage = :errorMessage, " +
+            "tempFilePath = NULL, finishedAtEpochMs = :finishedAtEpochMs WHERE id = :jobId"
+    )
+    suspend fun markTerminal(
+        jobId: String,
+        status: String,
+        progressPercent: Int?,
+        outputUri: String?,
+        errorMessage: String?,
+        finishedAtEpochMs: Long
+    )
+
+    @Transaction
+    suspend fun reconcileOrphanedJobsTransaction(
+        nowEpochMs: Long,
+        reason: String,
+        activeJobId: String? = null
+    ): List<RenderJobEntity> {
+        val candidates = getJobsByStatuses(listOf("queued", "running"))
+            .filter { activeJobId == null || it.id != activeJobId }
+        candidates.forEach { orphan ->
+            markTerminal(
+                jobId = orphan.id,
+                status = "interrupted",
+                progressPercent = null,
+                outputUri = null,
+                errorMessage = reason,
+                finishedAtEpochMs = nowEpochMs
+            )
+        }
+        return candidates
+    }
 }

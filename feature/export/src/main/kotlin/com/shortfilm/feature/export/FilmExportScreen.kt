@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -177,7 +178,13 @@ fun FilmExportScreen(
                             CinemaBadge("H.264 + AAC")
                             CinemaBadge("LUT 3D ${renderState.timeline.colorGrading.labelFr}")
                         }
-                        if (renderState.thermalWarning) {
+                        if (renderState.thermalDowngradedTo1080p) {
+                            CinemaBadge(
+                                text = "Température élevée : export ajusté en 1080p pour protéger l'appareil",
+                                containerColor = CinemaGold.copy(alpha = 0.2f),
+                                contentColor = CinemaGold
+                            )
+                        } else if (renderState.thermalWarning) {
                             CinemaBadge(
                                 text = "Température élevée : régulation thermique active",
                                 containerColor = CinemaCrimson.copy(alpha = 0.2f),
@@ -193,6 +200,65 @@ fun FilmExportScreen(
                         OutlinedButton(onClick = onCancelExport) {
                             Text("Annuler le rendu", color = CinemaCrimson)
                         }
+                    }
+                }
+            }
+
+            is ActiveRenderState.PublishingToGallery -> {
+                CircularProgressIndicator(color = CinemaGold, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(20.dp))
+                if (renderState.totalVersions > 1) {
+                    CinemaBadge(
+                        text = "Version ${renderState.versionIndex}/${renderState.totalVersions} · ${renderState.versionLabel}",
+                        containerColor = CinemaTeal.copy(alpha = 0.2f),
+                        contentColor = CinemaTeal
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text("Publication dans la Galerie...", style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Validation du conteneur MP4 et copie vérifiée vers Movies/ShortFilmMaker.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            is ActiveRenderState.Interrupted -> {
+                Icon(
+                    imageVector = Icons.Default.WarningAmber,
+                    contentDescription = null,
+                    tint = CinemaGold,
+                    modifier = Modifier.size(56.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                Text("Export interrompu", style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = renderState.reason,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Aucune prise n'a été perdue.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CinemaTeal
+                )
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onBackToEditor) {
+                        Text("Retour à l'éditeur")
+                    }
+                    Button(
+                        onClick = onRetryExport,
+                        colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Relancer l'export", fontWeight = FontWeight.Bold)
                     }
                 }
             }

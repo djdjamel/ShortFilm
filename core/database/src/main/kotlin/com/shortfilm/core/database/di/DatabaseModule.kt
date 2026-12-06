@@ -34,7 +34,10 @@ object DatabaseModule {
         context,
         ShortFilmDatabase::class.java,
         "short_film_maker.db"
-    ).fallbackToDestructiveMigration(true).build()
+    )
+        .addMigrations(ShortFilmDatabase.MIGRATION_1_2)
+        .fallbackToDestructiveMigrationOnDowngrade(true)
+        .build()
 
     @Provides
     fun provideTemplateDao(db: ShortFilmDatabase): TemplateDao = db.templateDao()

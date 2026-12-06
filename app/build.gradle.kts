@@ -77,3 +77,7 @@ dependencies {
     testImplementation(libs.google.truth)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn("processDebugMainManifest")
+}

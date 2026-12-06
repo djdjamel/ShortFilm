@@ -28,6 +28,8 @@ import androidx.navigation.navArgument
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaSurface
 import com.shortfilm.core.designsystem.theme.CinemaSurfaceElevated
+import com.shortfilm.engine.renderer.FilmRenderForegroundService
+import com.shortfilm.engine.renderer.RenderRequestOptionsCodec
 import com.shortfilm.feature.editor.FilmEditorRoute
 import com.shortfilm.feature.export.FilmExportRoute
 import com.shortfilm.feature.guidedcamera.GuidedCameraRoute
@@ -183,6 +185,14 @@ fun ShortFilmAppShell(
                     },
                     onOpenFilmEditor = { projectId ->
                         navController.navigate("editor/$projectId")
+                    },
+                    onResumeInterruptedExport = { projectId, job ->
+                        val opts = RenderRequestOptionsCodec.decodeOrDefault(job.optionsJson)
+                        val gradingId = opts.colorGradingOverride?.id.orEmpty()
+                        val encodedSpeeds = FilmRenderForegroundService.encodeSpeedOverrides(opts.speedOverridesByShotId)
+                        navController.navigate(
+                            "export/$projectId?grading=$gradingId&keepAudio=${opts.keepOriginalAudio}&showTitle=${opts.showOpeningTitle}&shortEdge=${opts.shortEdgePx}&multiVersion=${opts.multiVersion}&speeds=$encodedSpeeds"
+                        )
                     }
                 )
             }

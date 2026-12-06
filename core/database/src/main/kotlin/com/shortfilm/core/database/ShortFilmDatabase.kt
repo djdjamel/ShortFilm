@@ -2,6 +2,8 @@ package com.shortfilm.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.shortfilm.core.database.dao.MusicTrackDao
 import com.shortfilm.core.database.dao.ProjectDao
 import com.shortfilm.core.database.dao.RenderJobDao
@@ -24,7 +26,7 @@ import com.shortfilm.core.database.entity.VideoTakeEntity
         MusicTrackEntity::class,
         RenderJobEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class ShortFilmDatabase : RoomDatabase() {
@@ -32,4 +34,19 @@ abstract class ShortFilmDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun musicTrackDao(): MusicTrackDao
     abstract fun renderJobDao(): RenderJobDao
+
+    companion object {
+        val MIGRATION_1_2_STATEMENTS: List<String> = listOf(
+            "ALTER TABLE render_jobs ADD COLUMN optionsJson TEXT",
+            "ALTER TABLE render_jobs ADD COLUMN tempFilePath TEXT",
+            "ALTER TABLE render_jobs ADD COLUMN startedAtEpochMs INTEGER",
+            "ALTER TABLE render_jobs ADD COLUMN finishedAtEpochMs INTEGER"
+        )
+
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_1_2_STATEMENTS.forEach { sql -> db.execSQL(sql) }
+            }
+        }
+    }
 }

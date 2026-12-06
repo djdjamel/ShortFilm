@@ -2,6 +2,7 @@ package com.shortfilm.data.mapper
 
 import com.shortfilm.core.database.entity.MusicTrackEntity
 import com.shortfilm.core.database.entity.ProjectFullRelation
+import com.shortfilm.core.database.entity.RenderJobEntity
 import com.shortfilm.core.database.entity.TemplateEntity
 import com.shortfilm.core.database.entity.TemplateShotEntity
 import com.shortfilm.core.database.entity.TemplateWithShotsRelation
@@ -16,6 +17,8 @@ import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.MusicTrack
 import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.ProjectStatus
+import com.shortfilm.domain.model.RenderJob
+import com.shortfilm.domain.model.RenderJobStatus
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.RenderProfileSpec
 import com.shortfilm.domain.model.ScoringWeights
@@ -272,5 +275,39 @@ object EntityMappers {
         durationMs = durationMs,
         assetPath = assetPath,
         isPremium = isPremium
+    )
+
+    fun RenderJobEntity.toDomain(): RenderJob = RenderJob(
+        id = id,
+        projectId = projectId,
+        renderProfile = RenderProfile.fromId(renderProfile),
+        aspectRatio = AspectRatio.fromCode(aspectRatio),
+        resolutionHeight = resolutionHeight,
+        status = RenderJobStatus.fromId(status),
+        progressPercent = progressPercent,
+        outputUri = outputUri,
+        errorMessage = errorMessage,
+        createdAtEpochMs = createdAtEpochMs,
+        optionsJson = optionsJson,
+        tempFilePath = tempFilePath,
+        startedAtEpochMs = startedAtEpochMs,
+        finishedAtEpochMs = finishedAtEpochMs
+    )
+
+    fun RenderJob.toEntity(): RenderJobEntity = RenderJobEntity(
+        id = id,
+        projectId = projectId,
+        renderProfile = renderProfile.id,
+        aspectRatio = aspectRatio.code,
+        resolutionHeight = resolutionHeight,
+        status = status.id,
+        progressPercent = progressPercent,
+        outputUri = outputUri,
+        errorMessage = errorMessage,
+        createdAtEpochMs = createdAtEpochMs,
+        optionsJson = optionsJson,
+        tempFilePath = tempFilePath,
+        startedAtEpochMs = startedAtEpochMs,
+        finishedAtEpochMs = finishedAtEpochMs
     )
 }

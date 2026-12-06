@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shortfilm.domain.model.FilmProject
+import com.shortfilm.domain.model.RenderJob
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.repository.ProjectRepository
+import com.shortfilm.domain.repository.RenderJobRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +44,8 @@ class MyFilmsViewModel @Inject constructor(
 @HiltViewModel
 class ProjectPreparationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val projectRepository: ProjectRepository
+    private val projectRepository: ProjectRepository,
+    renderJobRepository: RenderJobRepository
 ) : ViewModel() {
 
     private val projectId: String = checkNotNull(savedStateHandle["projectId"])
@@ -53,6 +56,14 @@ class ProjectPreparationViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null
         )
+
+    val latestInterruptedJob: StateFlow<RenderJob?> =
+        renderJobRepository.observeLatestInterruptedJob(projectId)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null
+            )
 
     fun selectShotIndex(index: Int) {
         viewModelScope.launch {

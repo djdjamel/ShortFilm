@@ -1,0 +1,57 @@
+package com.shortfilm.engine.renderer
+
+sealed interface PrePassThermalDecision {
+    data class Proceed(
+        val effectiveShortEdgePx: Int,
+        val downgradedTo1080p: Boolean,
+        val thermalWarning: Boolean
+    ) : PrePassThermalDecision
+
+    data class AbortBeforePass(val reason: String) : PrePassThermalDecision
+}
+
+enum class InPassThermalAction {
+    CONTINUE,
+    WARN_ONLY,
+    ABORT_CRITICAL
+}
+
+/**
+ * Enforces deterministic pre-pass resolution selection and active-pass thermal protection.
+ * Media3 `Transformer` resolution cannot be mutated once started; downgrades are locked
+ * strictly before the next pass begins.
+ */
+object ThermalRenderPolicy {
+
+    const val PRE_PASS_CRITICAL_MESSAGE: String =
+        "Température critique : laissez refroidir l'appareil quelques minutes avant de relancer l'export."
+
+    const val IN_PASS_CRITICAL_MESSAGE: String =
+        "Surchauffe critique détectée pendant l'encodage : export interrompu pour protéger l'appareil. Aucune prise n'a été perdue."
+
+    fun decideBeforePass(
+        requestedShortEdgePx: Int,
+        level: ThermalLevel
+    ): PrePassThermalDecision = when {
+        level >= ThermalLevel.CRITICAL -> PrePassThermalDecision.AbortBeforePass(PRE_PASS_CRITICAL_MESSAGE)
+        level == ThermalLevel.SEVERE -> {
+            val downgraded = requestedShortEdgePx >= 2160
+            PrePassThermalDecision.Proceed(
+                effectiveShortEdgePx = if (downgraded) 1080 else requestedShortEdgePx,
+                downgradedTo1080p = downgraded,
+                thermalWarning = true
+            )
+        }
+        else -> PrePassThermalDecision.Proceed(
+            effectiveShortEdgePx = requestedShortEdgePx,
+            downgradedTo1080p = false,
+            thermalWarning = false
+        )
+    }
+
+    fun decideDuringActivePass(level: ThermalLevel): InPassThermalAction = when {
+        level >= ThermalLevel.CRITICAL -> InPassThermalAction.ABORT_CRITICAL
+        level == ThermalLevel.SEVERE -> InPassThermalAction.WARN_ONLY
+        else -> InPassThermalAction.CONTINUE
+    }
+}

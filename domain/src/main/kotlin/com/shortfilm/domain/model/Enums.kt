@@ -182,7 +182,8 @@ enum class RenderJobStatus(val id: String, val labelFr: String) {
     RUNNING("running", "Rendu en cours"),
     COMPLETED("completed", "Terminé"),
     FAILED("failed", "Échec"),
-    CANCELLED("cancelled", "Annulé");
+    CANCELLED("cancelled", "Annulé"),
+    INTERRUPTED("interrupted", "Interrompu");
 
     companion object {
         fun fromId(id: String): RenderJobStatus =

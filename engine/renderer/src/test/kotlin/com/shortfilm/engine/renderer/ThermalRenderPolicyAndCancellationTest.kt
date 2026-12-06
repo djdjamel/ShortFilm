@@ -1,0 +1,89 @@
+package com.shortfilm.engine.renderer
+
+import com.google.common.truth.Truth.assertThat
+import com.shortfilm.domain.model.ColorGradingProfile
+import com.shortfilm.domain.model.SpeedProfile
+import org.junit.Test
+
+class ThermalRenderPolicyAndCancellationTest {
+
+    @Test
+    fun `pre-pass SEVERE downgrades 4K to 1080p with thermal warning`() {
+        val decision = ThermalRenderPolicy.decideBeforePass(
+            requestedShortEdgePx = 2160,
+            level = ThermalLevel.SEVERE
+        )
+        assertThat(decision).isEqualTo(
+            PrePassThermalDecision.Proceed(
+                effectiveShortEdgePx = 1080,
+                downgradedTo1080p = true,
+                thermalWarning = true
+            )
+        )
+    }
+
+    @Test
+    fun `multi-version pass 1 ignores live SEVERE mutation then pass 2 starts at 1080p`() {
+        val pass1Start = ThermalRenderPolicy.decideBeforePass(2160, ThermalLevel.MODERATE)
+        assertThat(pass1Start).isEqualTo(
+            PrePassThermalDecision.Proceed(
+                effectiveShortEdgePx = 2160,
+                downgradedTo1080p = false,
+                thermalWarning = false
+            )
+        )
+
+        // Mid-pass 1 becomes SEVERE: active Transformer resolution is NOT mutated
+        val duringPass1 = ThermalRenderPolicy.decideDuringActivePass(ThermalLevel.SEVERE)
+        assertThat(duringPass1).isEqualTo(InPassThermalAction.WARN_ONLY)
+
+        // Before pass 2 starts, policy evaluates SEVERE and locks pass 2 at 1080p
+        val pass2Start = ThermalRenderPolicy.decideBeforePass(2160, ThermalLevel.SEVERE)
+        assertThat(pass2Start).isEqualTo(
+            PrePassThermalDecision.Proceed(
+                effectiveShortEdgePx = 1080,
+                downgradedTo1080p = true,
+                thermalWarning = true
+            )
+        )
+    }
+
+    @Test
+    fun `CRITICAL aborts before pass and aborts active pass`() {
+        val prePass = ThermalRenderPolicy.decideBeforePass(1080, ThermalLevel.CRITICAL)
+        assertThat(prePass).isInstanceOf(PrePassThermalDecision.AbortBeforePass::class.java)
+
+        val duringPass = ThermalRenderPolicy.decideDuringActivePass(ThermalLevel.CRITICAL)
+        assertThat(duringPass).isEqualTo(InPassThermalAction.ABORT_CRITICAL)
+
+        val emergencyDuringPass = ThermalRenderPolicy.decideDuringActivePass(ThermalLevel.EMERGENCY)
+        assertThat(emergencyDuringPass).isEqualTo(InPassThermalAction.ABORT_CRITICAL)
+    }
+
+    @Test
+    fun `RenderCancellationGate allows strictly one claim per job`() {
+        val gate = RenderCancellationGate()
+        assertThat(gate.isCancelled()).isFalse()
+        assertThat(gate.tryClaimCancel()).isTrue()
+        assertThat(gate.isCancelled()).isTrue()
+        assertThat(gate.tryClaimCancel()).isFalse()
+        assertThat(gate.tryClaimCancel()).isFalse()
+    }
+
+    @Test
+    fun `RenderRequestOptionsCodec round-trips options cleanly and handles corrupt input`() {
+        val original = RenderRequestOptions(
+            colorGradingOverride = ColorGradingProfile.TEAL_AND_ORANGE,
+            speedOverridesByShotId = mapOf("ps1" to SpeedProfile.SLOW_MO, "ps2" to SpeedProfile.SPEED_RAMP),
+            keepOriginalAudio = true,
+            showOpeningTitle = false,
+            shortEdgePx = 2160,
+            multiVersion = true
+        )
+        val encoded = RenderRequestOptionsCodec.encode(original)
+        val decoded = RenderRequestOptionsCodec.decodeOrDefault(encoded)
+        assertThat(decoded).isEqualTo(original)
+
+        assertThat(RenderRequestOptionsCodec.decodeOrDefault("{not valid json")).isEqualTo(RenderRequestOptions())
+    }
+}

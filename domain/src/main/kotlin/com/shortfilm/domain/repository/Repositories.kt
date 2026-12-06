@@ -7,6 +7,7 @@ import com.shortfilm.domain.model.ExperienceMode
 import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.FilmTemplate
 import com.shortfilm.domain.model.MusicTrack
+import com.shortfilm.domain.model.RenderJob
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SubscriptionTier
 import com.shortfilm.domain.model.TemplateCategory
@@ -97,4 +98,19 @@ interface TemplatePackManager {
     fun observeSyncState(): Flow<TemplatePackSyncState>
     fun schedulePackDownload(packId: String)
     suspend fun installPackNow(packId: String): AppResult<Int>
+}
+
+interface RenderJobRepository {
+    fun observeJobsForProject(projectId: String): Flow<List<RenderJob>>
+    fun observeLatestInterruptedJob(projectId: String): Flow<RenderJob?>
+    suspend fun getJobById(jobId: String): RenderJob?
+    suspend fun createQueuedJob(job: RenderJob)
+    suspend fun markRunning(jobId: String, startedAtEpochMs: Long, tempFilePath: String?)
+    suspend fun updateTempFilePath(jobId: String, tempFilePath: String?)
+    suspend fun updateProgress(jobId: String, progressPercent: Int)
+    suspend fun markCompleted(jobId: String, outputUri: String?, finishedAtEpochMs: Long)
+    suspend fun markFailed(jobId: String, errorMessage: String, finishedAtEpochMs: Long)
+    suspend fun markCancelled(jobId: String, finishedAtEpochMs: Long)
+    suspend fun markInterrupted(jobId: String, reason: String, finishedAtEpochMs: Long)
+    suspend fun reconcileOrphanedJobs(nowEpochMs: Long, activeJobId: String? = null): List<RenderJob>
 }
