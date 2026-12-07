@@ -56,7 +56,7 @@ class FullExportLifecycleIntegrationAndroidTest {
     }
 
     @Test
-    fun fullForegroundServiceExportLifecyclePublishesToMediaStoreAndUpdatesRoom() = runBlocking {
+    fun fullForegroundServiceExportLifecyclePublishesToMediaStoreAndUpdatesRoom() = runBlocking<Unit> {
         val engine = entryPoint.filmRenderEngine()
         val projectRepo = entryPoint.projectRepository()
         val templateRepo = entryPoint.templateRepository()
@@ -227,7 +227,7 @@ class FullExportLifecycleIntegrationAndroidTest {
     }
 
     @Test
-    fun foregroundServiceCancellationCleansTempFileAndKeepsProjectIntact() = runBlocking {
+    fun foregroundServiceCancellationCleansTempFileAndKeepsProjectIntact() = runBlocking<Unit> {
         val engine = entryPoint.filmRenderEngine()
         val projectRepo = entryPoint.projectRepository()
         val templateRepo = entryPoint.templateRepository()
@@ -328,7 +328,7 @@ class FullExportLifecycleIntegrationAndroidTest {
     }
 
     @Test
-    fun corruptTakeFailurePersistsErrorKeepsProjectIntactAndRecoversOnReexport() = runBlocking {
+    fun corruptTakeFailurePersistsErrorKeepsProjectIntactAndRecoversOnReexport() = runBlocking<Unit> {
         val engine = entryPoint.filmRenderEngine()
         val projectRepo = entryPoint.projectRepository()
         val templateRepo = entryPoint.templateRepository()
@@ -446,7 +446,7 @@ class FullExportLifecycleIntegrationAndroidTest {
     }
 
     @Test
-    fun simulatedOrphanedRenderJobRecoveryRestoresProjectAndCleansTempFile() = runBlocking {
+    fun simulatedOrphanedRenderJobRecoveryRestoresProjectAndCleansTempFile() = runBlocking<Unit> {
         // Explicit note: simulates an interrupted RUNNING RenderJob row + .mp4.tmp file in Room
         // (does not perform an OS SIGKILL of the instrumentation process itself).
         val projectRepo = entryPoint.projectRepository()

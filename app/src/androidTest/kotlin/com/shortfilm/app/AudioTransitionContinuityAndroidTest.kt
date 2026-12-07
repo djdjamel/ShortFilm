@@ -64,7 +64,7 @@ class AudioTransitionContinuityAndroidTest {
     }
 
     @Test
-    fun scenarioA_originalAudioOnlyRemainsContinuousAcrossCrossDissolveBridge() = runBlocking {
+    fun scenarioA_originalAudioOnlyRemainsContinuousAcrossCrossDissolveBridge() = runBlocking<Unit> {
         val clipA = SyntheticMp4Generator.generateColorBarsClip(
             outputFile = File(workDir, "audio_a_440.mp4"),
             width = 1280,
@@ -131,7 +131,7 @@ class AudioTransitionContinuityAndroidTest {
     }
 
     @Test
-    fun scenarioB_backgroundMusicOnlyPlaysContinuouslyWithoutGapsOrClipping() = runBlocking {
+    fun scenarioB_backgroundMusicOnlyPlaysContinuouslyWithoutGapsOrClipping() = runBlocking<Unit> {
         val clipA = SyntheticMp4Generator.generateColorBarsClip(
             outputFile = File(workDir, "music_a.mp4"),
             width = 1280,
@@ -176,22 +176,28 @@ class AudioTransitionContinuityAndroidTest {
 
         val pcm = decodePcm16Mono(outMp4)
         val rmsWindows = computeWindowRms(pcm.samples, pcm.sampleRate, pcm.channelCount, windowMs = 50)
-        // Crosses both transition (~3000..3500ms) and 5000ms music tile seam
+        // Crosses both transition (2950..3550ms) and 5000ms music tile seam (note: source WAV fades softly to 0.0077 RMS at 0/4948ms)
         val activeBody = rmsWindows.filter { it.startMs in 500L..5_600L }
+        val transitionWindows = rmsWindows.filter { it.startMs in 2_950L..3_550L }
         val minBodyRms = activeBody.minOf { it.rms }
+        val minTransitionRms = transitionWindows.minOf { it.rms }
+        val meanBodyRms = activeBody.map { it.rms }.average()
 
-        val line = "SCENARIO_B_MUSIC_ONLY|durMs=${pcm.durationMs}|videoDurMs=${readVideoDurationMs(outMp4)}|minBodyRms=${"%.4f".format(minBodyRms)}|peak=${"%.4f".format(pcm.peakNormalized)}|clipped=${pcm.clippedSampleRatio}"
+        val line = "SCENARIO_B_MUSIC_ONLY|durMs=${pcm.durationMs}|videoDurMs=${readVideoDurationMs(outMp4)}|minBodyRms=${"%.4f".format(minBodyRms)}|minTransitionRms=${"%.4f".format(minTransitionRms)}|meanBodyRms=${"%.4f".format(meanBodyRms)}|peak=${"%.4f".format(pcm.peakNormalized)}|clipped=${pcm.clippedSampleRatio}"
         Log.i(TAG, line)
         appendReport(line)
 
         assertThat(activeBody).isNotEmpty()
-        assertThat(minBodyRms).isGreaterThan(0.015)
+        assertThat(transitionWindows).isNotEmpty()
+        assertThat(minTransitionRms).isGreaterThan(0.05)
+        assertThat(meanBodyRms).isGreaterThan(0.05)
+        assertThat(minBodyRms).isGreaterThan(0.002)
         assertThat(pcm.clippedSampleRatio).isLessThan(0.005)
         assertThat(abs(pcm.durationMs - readVideoDurationMs(outMp4))).isAtMost(250L)
     }
 
     @Test
-    fun scenarioC_originalAudioPlusBackgroundMusicMixCleanlyWithoutClipping() = runBlocking {
+    fun scenarioC_originalAudioPlusBackgroundMusicMixCleanlyWithoutClipping() = runBlocking<Unit> {
         val clipA = SyntheticMp4Generator.generateColorBarsClip(
             outputFile = File(workDir, "mix_a.mp4"),
             width = 1280,

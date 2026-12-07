@@ -61,7 +61,7 @@ class VisualTransitionQualificationAndroidTest {
     }
 
     @Test
-    fun verifyCrossDissolveBlendWhipPanMotionAndCleanCutFallbackFrames() = runBlocking {
+    fun verifyCrossDissolveBlendWhipPanMotionAndCleanCutFallbackFrames() = runBlocking<Unit> {
         // Clip 0: Red vertical stripes -> CROSS_DISSOLVE (600ms)
         val clipRed = SyntheticMp4Generator.generateColorBarsClip(
             outputFile = File(workDir, "vis_0_red.mp4"),
