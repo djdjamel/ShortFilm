@@ -1,3 +1,6 @@
+# Physical-device hardware qualification tests (@PhysicalDeviceQualification, e.g. Xiaomi 13 Ultra CameraX/Media3)
+# require real camera hardware & encoders and are excluded from standard GitHub-hosted Ubuntu runners;
+# run them on a dedicated physical testbed / self-hosted runner per docs/qualification_report.md.
 name: Android CI
 
 on:
@@ -14,7 +17,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build, Unit Tests & Lint
+    name: Build, Unit Tests, Lint & Release R8
     runs-on: ubuntu-latest
 
     steps:
@@ -42,6 +45,9 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --console=plain
 
+      - name: Build Release APK with R8
+        run: ./gradlew assembleRelease --console=plain
+
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -57,3 +63,12 @@ jobs:
         with:
           name: shortfilm-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload Release R8 APK and mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: shortfilm-release-r8
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
