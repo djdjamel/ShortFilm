@@ -30,12 +30,30 @@ class BundledTemplatesCatalogTest {
         val index = (indexRes as AppResult.Success).data
 
         assertThat(index.templateFiles).hasSize(11)
-        assertThat(index.musicTracks).hasSize(3)
+        assertThat(index.musicTracks).hasSize(10)
 
         index.musicTracks.forEach { track ->
             val audioFile = File(assetsDir, track.assetPath)
             assertThat(audioFile.exists()).isTrue()
             assertThat(audioFile.length()).isGreaterThan(44L)
+            val riffHeader = audioFile.inputStream().use { String(it.readNBytes(4), Charsets.ISO_8859_1) }
+            assertThat(riffHeader).isEqualTo("RIFF")
+        }
+
+        val expectedSfxPaths = listOf(
+            "audio/sfx/sfx_whoosh.wav",
+            "audio/sfx/sfx_impact.wav",
+            "audio/sfx/sfx_bass_drop.wav",
+            "audio/sfx/sfx_shutter.wav",
+            "audio/sfx/sfx_projector.wav",
+            "audio/sfx/sfx_cheer.wav"
+        )
+        expectedSfxPaths.forEach { sfxPath ->
+            val sfxFile = File(assetsDir, sfxPath)
+            assertThat(sfxFile.exists()).isTrue()
+            assertThat(sfxFile.length()).isGreaterThan(44L)
+            val riffHeader = sfxFile.inputStream().use { String(it.readNBytes(4), Charsets.ISO_8859_1) }
+            assertThat(riffHeader).isEqualTo("RIFF")
         }
 
         val knownMusicIds = index.musicTracks.map { it.id }.toSet()

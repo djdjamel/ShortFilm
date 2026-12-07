@@ -40,6 +40,69 @@
       "durationMs": 5000,
       "assetPath": "audio/commercial_pulse_01.wav",
       "isPremium": false
+    },
+    {
+      "id": "piano_romantic_01",
+      "title": "Tendresse Piano",
+      "mood": "Doux, émotionnel & romantique",
+      "bpm": 72,
+      "durationMs": 8000,
+      "assetPath": "audio/piano_romantic_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "lofi_chill_01",
+      "title": "Sunset Lo-Fi",
+      "mood": "Posé, chaleureux & quotidien",
+      "bpm": 84,
+      "durationMs": 8000,
+      "assetPath": "audio/lofi_chill_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "hype_trap_01",
+      "title": "Midnight Drive (Trap)",
+      "mood": "Énergique, nerveux & percutant",
+      "bpm": 140,
+      "durationMs": 8000,
+      "assetPath": "audio/hype_trap_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "indie_pop_01",
+      "title": "Golden Road (Indie Pop)",
+      "mood": "Lumineux, optimiste & évasion",
+      "bpm": 110,
+      "durationMs": 8000,
+      "assetPath": "audio/indie_pop_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "festive_celebration_01",
+      "title": "Sparkle Joy (Festive)",
+      "mood": "Joyeux, pétillant & célébration",
+      "bpm": 124,
+      "durationMs": 8000,
+      "assetPath": "audio/festive_celebration_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "trailer_orchestral_01",
+      "title": "Rise of Shadows (Trailer)",
+      "mood": "Épique, cinématique & montée dramatique",
+      "bpm": 96,
+      "durationMs": 8000,
+      "assetPath": "audio/trailer_orchestral_01.wav",
+      "isPremium": false
+    },
+    {
+      "id": "jazz_funk_01",
+      "title": "Neon Groove (Jazz Funk)",
+      "mood": "Groovy, urbain & stylé",
+      "bpm": 106,
+      "durationMs": 8000,
+      "assetPath": "audio/jazz_funk_01.wav",
+      "isPremium": false
     }
   ]
 }

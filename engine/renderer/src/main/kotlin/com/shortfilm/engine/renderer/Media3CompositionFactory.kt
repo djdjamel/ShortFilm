@@ -22,10 +22,18 @@ import com.shortfilm.engine.timeline.TimelineClip
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToLong
+import kotlin.math.sqrt
 
 data class AudioMixGains(
     val sourceMasterGain: Float,
-    val musicMasterGain: Float
+    val musicMasterGain: Float,
+    val sfxMasterGain: Float = 0f
+)
+
+data class AudioSfxCue(
+    val clipIndex: Int,
+    val startTimelineMs: Long,
+    val playDurationMs: Long
 )
 
 sealed interface AudioLaneSegment {
@@ -36,16 +44,77 @@ sealed interface AudioLaneSegment {
 /**
  * Pure-Kotlin audio timeline planner that maps source clips onto parallel audio lanes
  * using un-shortened clip bounds (`trimStartMs..trimEndMs`, `outputDurationMs`) and explicit gaps
- * so pre-rendered video transition bridges (`CROSS_DISSOLVE`, `WHIP_PAN`) never interrupt
- * source audio continuity.
+ * so pre-rendered video transition bridges (`CROSS_DISSOLVE`, `WHIP_PAN`, `GLITCH`, etc.) never interrupt
+ * source audio continuity, while placing discreet non-overlapping SFX cues within strict headroom.
  */
 object OriginalAudioLanePlanner {
 
-    fun computeMixGains(hasOriginalAudioLanes: Boolean, hasMusic: Boolean): AudioMixGains = when {
-        hasOriginalAudioLanes && hasMusic -> AudioMixGains(sourceMasterGain = 0.50f, musicMasterGain = 0.25f)
-        hasOriginalAudioLanes -> AudioMixGains(sourceMasterGain = 0.70f, musicMasterGain = 0f)
-        hasMusic -> AudioMixGains(sourceMasterGain = 0f, musicMasterGain = 0.90f)
-        else -> AudioMixGains(sourceMasterGain = 0f, musicMasterGain = 0f)
+    fun computeMixGains(
+        hasOriginalAudioLanes: Boolean,
+        hasMusic: Boolean,
+        hasSfx: Boolean = false,
+        requestedSfxVolume: Float = 0.35f
+    ): AudioMixGains {
+        val baseSource = when {
+            hasOriginalAudioLanes && hasMusic -> 0.50f
+            hasOriginalAudioLanes -> 0.70f
+            else -> 0f
+        }
+        val baseMusic = when {
+            hasOriginalAudioLanes && hasMusic -> 0.25f
+            hasMusic -> 0.90f
+            else -> 0f
+        }
+        if (!hasSfx || requestedSfxVolume <= 0.005f) {
+            return AudioMixGains(sourceMasterGain = baseSource, musicMasterGain = baseMusic, sfxMasterGain = 0f)
+        }
+        val safeSfx = (requestedSfxVolume.coerceIn(0f, 0.75f) * 0.45f)
+        val worstCasePeak = baseSource * sqrt(2.0f) + baseMusic + safeSfx
+        val scale = if (worstCasePeak > 0.95f) 0.95f / worstCasePeak else 1.0f
+        return AudioMixGains(
+            sourceMasterGain = baseSource * scale,
+            musicMasterGain = baseMusic * scale,
+            sfxMasterGain = safeSfx * scale
+        )
+    }
+
+    fun planSfxCues(
+        timeline: FilmTimeline,
+        sfxDurationMs: Long
+    ): List<AudioSfxCue> {
+        if (timeline.clips.size < 2 || sfxDurationMs <= 50L || timeline.totalDurationMs <= 0L) {
+            return emptyList()
+        }
+        val minSpacingMs = maxOf(900L, sfxDurationMs + 150L)
+        val cues = mutableListOf<AudioSfxCue>()
+        var lastCueStartMs = -minSpacingMs
+        var lastCueEndMs = -450L
+
+        for (idx in 0 until timeline.clips.lastIndex) {
+            val clip = timeline.clips[idx]
+            val eligible = clip.overlapOutMs > 0L || clip.transitionOut.isBridgedTransition || clip.isCutOnStrongBeat
+            if (!eligible) continue
+
+            val rawStart = if (clip.overlapOutMs > 0L) {
+                clip.timelineEndMs - clip.overlapOutMs - sfxDurationMs / 4L
+            } else {
+                clip.timelineEndMs - sfxDurationMs / 3L
+            }
+            val startMs = rawStart.coerceIn(0L, (timeline.totalDurationMs - 120L).coerceAtLeast(0L))
+            val playDurMs = minOf(sfxDurationMs, timeline.totalDurationMs - startMs)
+            if (playDurMs < 120L) continue
+            if (startMs < lastCueEndMs + 450L) continue
+            if (startMs - lastCueStartMs < minSpacingMs) continue
+
+            cues += AudioSfxCue(
+                clipIndex = idx,
+                startTimelineMs = startMs,
+                playDurationMs = playDurMs
+            )
+            lastCueStartMs = startMs
+            lastCueEndMs = startMs + playDurMs
+        }
+        return cues
     }
 
     fun planAudioLanes(
@@ -216,9 +285,19 @@ object Media3CompositionFactory {
         }
         val cachedMusicFile = materializeMusicAsset(context, timeline.musicAssetPath)
         val hasMusic = cachedMusicFile != null && cachedMusicFile.exists() && timeline.totalDurationMs > 0L
+        val cachedSfxFile = timeline.transitionSfxAssetPath?.let { materializeAssetFile(context, it, "audio_sfx") }
+        val sfxDurationMs = if (cachedSfxFile != null && cachedSfxFile.exists()) {
+            readAudioDurationMs(cachedSfxFile).coerceIn(150L, 1_500L)
+        } else 0L
+        val sfxCues = if (sfxDurationMs > 0L) {
+            OriginalAudioLanePlanner.planSfxCues(timeline, sfxDurationMs)
+        } else emptyList()
+
         val mixGains = OriginalAudioLanePlanner.computeMixGains(
             hasOriginalAudioLanes = plannedAudioLanes.isNotEmpty(),
-            hasMusic = hasMusic
+            hasMusic = hasMusic,
+            hasSfx = sfxCues.isNotEmpty(),
+            requestedSfxVolume = timeline.sfxVolume
         )
 
         plannedAudioLanes.forEach { laneSegments ->
@@ -308,6 +387,40 @@ object Media3CompositionFactory {
             }
         }
 
+        if (cachedSfxFile != null && sfxCues.isNotEmpty() && mixGains.sfxMasterGain > 0.005f) {
+            val sfxSeqBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            var cursorMs = 0L
+            sfxCues.forEach { cue ->
+                val gapMs = cue.startTimelineMs - cursorMs
+                if (gapMs > 0L) {
+                    sfxSeqBuilder.addGap(gapMs * 1_000L)
+                }
+                val sfxGain = CrossfadeGainAudioProcessor(
+                    totalDurationMs = cue.playDurationMs,
+                    fadeInMs = 25L.coerceAtMost(cue.playDurationMs / 4L),
+                    fadeOutMs = 80L.coerceAtMost(cue.playDurationMs / 3L),
+                    masterGain = mixGains.sfxMasterGain
+                )
+                val sfxBuilder = MediaItem.Builder().setUri(Uri.fromFile(cachedSfxFile))
+                if (cue.playDurationMs < sfxDurationMs) {
+                    sfxBuilder.setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(0L)
+                            .setEndPositionMs(cue.playDurationMs)
+                            .build()
+                    )
+                }
+                sfxSeqBuilder.addItem(
+                    EditedMediaItem.Builder(sfxBuilder.build())
+                        .setEffects(Effects(listOf(sfxGain), emptyList()))
+                        .setRemoveVideo(true)
+                        .build()
+                )
+                cursorMs = cue.startTimelineMs + cue.playDurationMs
+            }
+            sequences += sfxSeqBuilder.build()
+        }
+
         return Composition.Builder(sequences)
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .build()
@@ -347,12 +460,15 @@ object Media3CompositionFactory {
         return (overlapOutputMs * ratio).roundToLong().coerceAtLeast(50L)
     }
 
-    fun materializeMusicAsset(context: Context, assetPath: String): File? {
+    fun materializeMusicAsset(context: Context, assetPath: String): File? =
+        materializeAssetFile(context, assetPath, "audio_tracks")
+
+    fun materializeAssetFile(context: Context, assetPath: String, cacheSubDir: String): File? {
         if (assetPath.isBlank()) return null
         return runCatching {
-            val cacheAudioDir = File(context.cacheDir, "audio_tracks").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, cacheSubDir).apply { mkdirs() }
             val safeName = assetPath.substringAfterLast('/')
-            val outFile = File(cacheAudioDir, safeName)
+            val outFile = File(cacheDir, safeName)
             if (!outFile.exists() || outFile.length() == 0L) {
                 context.assets.open(assetPath).use { input ->
                     FileOutputStream(outFile).use { output ->

@@ -154,5 +154,37 @@ class OriginalAudioLanePlannerTest {
         assertThat(gainsC.sourceMasterGain).isGreaterThan(0f)
         assertThat(gainsC.musicMasterGain).isGreaterThan(0f)
         assertThat(gainsC.sourceMasterGain * sqrt(2.0f) + gainsC.musicMasterGain).isLessThan(1.0f)
+
+        val gainsWithSfx = OriginalAudioLanePlanner.computeMixGains(
+            hasOriginalAudioLanes = true,
+            hasMusic = true,
+            hasSfx = true,
+            requestedSfxVolume = 0.50f
+        )
+        assertThat(gainsWithSfx.sfxMasterGain).isGreaterThan(0f)
+        assertThat(
+            gainsWithSfx.sourceMasterGain + gainsWithSfx.musicMasterGain + gainsWithSfx.sfxMasterGain
+        ).isAtMost(0.95f)
+        assertThat(
+            gainsWithSfx.sourceMasterGain * sqrt(2.0f) + gainsWithSfx.musicMasterGain + gainsWithSfx.sfxMasterGain
+        ).isAtMost(0.98f)
+    }
+
+    @Test
+    fun `planSfxCues places discreet non-overlapping cues at bridged transitions or strong beat cuts`() {
+        val clips = listOf(
+            clip(0, 0L, 1_500L, overlapOutMs = 350L, transitionOut = TransitionType.GLITCH),
+            clip(1, 1_150L, 1_800L, overlapInMs = 350L, overlapOutMs = 300L, transitionOut = TransitionType.WHIP_PAN),
+            clip(2, 1_500L, 4_000L, overlapInMs = 300L, transitionOut = TransitionType.CUT).copy(isCutOnStrongBeat = true),
+            clip(3, 4_000L, 6_000L, transitionOut = TransitionType.CUT)
+        )
+        val timeline = timelineOf(keepOriginalAudio = false, clips = clips)
+        val cues = OriginalAudioLanePlanner.planSfxCues(timeline, sfxDurationMs = 500L)
+
+        // Le clip 1 (fin 1800ms) est trop proche de clip 0 (~1150ms) -> filtré pour éviter toute superposition
+        // Clip 0 (bridge ~1025ms) et Clip 2 (strong beat ~3833ms) sont conservés avec espacement sûr
+        assertThat(cues.map { it.clipIndex }).containsExactly(0, 2).inOrder()
+        val gapBetweenCues = cues[1].startTimelineMs - (cues[0].startTimelineMs + cues[0].playDurationMs)
+        assertThat(gapBetweenCues).isAtLeast(450L)
     }
 }
