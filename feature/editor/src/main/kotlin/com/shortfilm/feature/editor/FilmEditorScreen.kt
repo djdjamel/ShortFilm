@@ -98,8 +98,8 @@ import kotlin.math.roundToLong
 data class EditorExportRequest(
     val projectId: String,
     val colorGradingOverride: ColorGradingProfile?,
-    val lutIntensity: Float,
-    val visualEffects: List<VisualEffectSpec>,
+    val lutIntensityOverride: Float?,
+    val visualEffectsOverride: List<VisualEffectSpec>?,
     val speedOverridesByShotId: Map<String, SpeedProfile>,
     val transitionOverridesByShotId: Map<String, TransitionType>,
     val transitionDurationOverridesMsByShotId: Map<String, Long>,
@@ -122,9 +122,12 @@ fun FilmEditorRoute(
         onSwitchMode = viewModel::switchExperienceMode,
         onSwitchProfile = viewModel::switchRenderProfile,
         onSelectColorGrading = viewModel::selectColorGrading,
+        onResetColorAndIntensityToAuto = viewModel::resetColorAndIntensityToAuto,
         onSetLutIntensity = viewModel::setLutIntensity,
+        onResetLutIntensityToAuto = viewModel::resetLutIntensityToAuto,
         onToggleVisualEffect = viewModel::toggleVisualEffect,
         onSetVisualEffectIntensity = viewModel::setVisualEffectIntensity,
+        onResetVisualEffectsToAuto = viewModel::resetVisualEffectsToAuto,
         onSelectSpeedForShot = viewModel::selectSpeedForShot,
         onSelectTransitionForShot = viewModel::selectTransitionForShot,
         onSetTransitionDurationForShot = viewModel::setTransitionDurationForShot,
@@ -137,24 +140,13 @@ fun FilmEditorRoute(
         onResetTrimToAuto = viewModel::resetCustomTrimToAuto,
         onSelectTakeForShot = viewModel::selectTakeForShot,
         onExportRequested = {
-            val tl = state.timeline ?: return@FilmEditorScreen
             val project = state.project ?: return@FilmEditorScreen
-            val isCreator = project.experienceMode == ExperienceMode.CREATOR
+            if (state.timeline == null) return@FilmEditorScreen
             onStartExport(
-                EditorExportRequest(
-                    projectId = tl.projectId,
-                    colorGradingOverride = if (isCreator) state.controls.colorGradingOverride else null,
-                    lutIntensity = tl.lutIntensity,
-                    visualEffects = tl.visualEffects,
-                    speedOverridesByShotId = if (isCreator) state.controls.speedOverridesByShotId else emptyMap(),
-                    transitionOverridesByShotId = if (isCreator) state.controls.transitionOverridesByShotId else emptyMap(),
-                    transitionDurationOverridesMsByShotId = if (isCreator) {
-                        state.controls.transitionDurationOverridesMsByShotId
-                    } else emptyMap(),
-                    keepOriginalAudio = tl.keepOriginalAudio,
-                    showOpeningTitle = tl.showOpeningTitle,
-                    shortEdgePx = state.controls.selectedResolution.shortEdgePx,
-                    multiVersion = state.controls.multiVersionExport
+                EditorOptionsResolver.buildExportRequest(
+                    project = project,
+                    controls = state.controls,
+                    selectedShortEdgePx = state.controls.selectedResolution.shortEdgePx
                 )
             )
         }
@@ -169,9 +161,12 @@ fun FilmEditorScreen(
     onSwitchMode: (ExperienceMode) -> Unit,
     onSwitchProfile: (com.shortfilm.domain.model.RenderProfile) -> Unit,
     onSelectColorGrading: (ColorGradingProfile?) -> Unit,
+    onResetColorAndIntensityToAuto: () -> Unit = { onSelectColorGrading(null) },
     onSetLutIntensity: (Float) -> Unit,
+    onResetLutIntensityToAuto: () -> Unit = {},
     onToggleVisualEffect: (VisualEffectType, Boolean) -> Unit,
     onSetVisualEffectIntensity: (VisualEffectType, Float) -> Unit,
+    onResetVisualEffectsToAuto: () -> Unit = {},
     onSelectSpeedForShot: (projectShotId: String, SpeedProfile) -> Unit,
     onSelectTransitionForShot: (projectShotId: String, TransitionType?) -> Unit,
     onSetTransitionDurationForShot: (projectShotId: String, Long?) -> Unit,
@@ -393,17 +388,25 @@ fun FilmEditorScreen(
 
             if (isCreatorMode) {
                 item {
+                    val activeEffectsMap = state.controls.visualEffectsOverride
+                        ?: timeline.visualEffects.associate { it.type to it.clampedIntensity }
                     CreatorGradingAndAudioPanel(
                         selectedGrading = state.controls.colorGradingOverride,
                         activeGrading = timeline.colorGrading,
                         lutIntensity = timeline.lutIntensity,
-                        activeEffects = state.controls.visualEffectIntensities,
+                        templateLutIntensity = project.activeProfileSpec.lutIntensity,
+                        isLutIntensityManual = state.controls.lutIntensityOverride != null,
+                        activeEffects = activeEffectsMap,
+                        isVisualEffectsManual = state.controls.visualEffectsOverride != null,
                         keepOriginalAudio = timeline.keepOriginalAudio,
                         showOpeningTitle = timeline.showOpeningTitle,
                         onSelectGrading = onSelectColorGrading,
+                        onResetColorAndIntensityToAuto = onResetColorAndIntensityToAuto,
                         onSetLutIntensity = onSetLutIntensity,
+                        onResetLutIntensityToAuto = onResetLutIntensityToAuto,
                         onToggleVisualEffect = onToggleVisualEffect,
                         onSetVisualEffectIntensity = onSetVisualEffectIntensity,
+                        onResetVisualEffectsToAuto = onResetVisualEffectsToAuto,
                         onToggleKeepAudio = onToggleKeepAudio,
                         onToggleTitle = onToggleOpeningTitle
                     )
@@ -598,6 +601,21 @@ private fun TimelinePreviewPlayerCard(
                 modifier = Modifier.fillMaxSize()
             )
 
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "Aperçu indicatif · rendu GPU exact à l'export MP4",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.88f)
+                )
+            }
+
             if (timeline.showOpeningTitle && isOnFirstClip && timeline.openingTitle != null) {
                 Column(
                     modifier = Modifier
@@ -772,13 +790,19 @@ private fun CreatorGradingAndAudioPanel(
     selectedGrading: ColorGradingProfile?,
     activeGrading: ColorGradingProfile,
     lutIntensity: Float,
+    templateLutIntensity: Float,
+    isLutIntensityManual: Boolean,
     activeEffects: Map<VisualEffectType, Float>,
+    isVisualEffectsManual: Boolean,
     keepOriginalAudio: Boolean,
     showOpeningTitle: Boolean,
     onSelectGrading: (ColorGradingProfile?) -> Unit,
+    onResetColorAndIntensityToAuto: () -> Unit,
     onSetLutIntensity: (Float) -> Unit,
+    onResetLutIntensityToAuto: () -> Unit,
     onToggleVisualEffect: (VisualEffectType, Boolean) -> Unit,
     onSetVisualEffectIntensity: (VisualEffectType, Float) -> Unit,
+    onResetVisualEffectsToAuto: () -> Unit,
     onToggleKeepAudio: (Boolean) -> Unit,
     onToggleTitle: (Boolean) -> Unit
 ) {
@@ -800,8 +824,8 @@ private fun CreatorGradingAndAudioPanel(
             ) {
                 Text("Filtres & LUT 3D (Creator Mode)", style = MaterialTheme.typography.titleMedium)
                 FilterChip(
-                    selected = selectedGrading == null,
-                    onClick = { onSelectGrading(null) },
+                    selected = selectedGrading == null && !isLutIntensityManual,
+                    onClick = onResetColorAndIntensityToAuto,
                     label = { Text("Auto (Modèle)") }
                 )
             }
@@ -820,10 +844,31 @@ private fun CreatorGradingAndAudioPanel(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Intensité du filtre", style = MaterialTheme.typography.labelMedium, color = CinemaGold)
-                    Text("${(lutIntensity * 100f).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = CinemaTeal)
+                    Text(
+                        text = if (isLutIntensityManual) {
+                            "Intensité du filtre (Manuel)"
+                        } else {
+                            "Intensité du filtre (Modèle ${(templateLutIntensity * 100f).roundToInt()}%)"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CinemaGold
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isLutIntensityManual) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onResetLutIntensityToAuto,
+                                label = { Text("Auto (${(templateLutIntensity * 100f).roundToInt()}%)") }
+                            )
+                        }
+                        Text("${(lutIntensity * 100f).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = CinemaTeal)
+                    }
                 }
                 Slider(
                     value = lutIntensity.coerceIn(0f, 1f),
@@ -831,7 +876,24 @@ private fun CreatorGradingAndAudioPanel(
                 )
             }
 
-            Text("Effets visuels cinéma (GPU)", style = MaterialTheme.typography.titleSmall, color = CinemaGold)
+            Text(
+                text = "Aperçu lecteur indicatif : la LUT 3D et les shaders GLSL complets s'appliquent lors de l'export MP4.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Effets visuels cinéma (GPU)", style = MaterialTheme.typography.titleSmall, color = CinemaGold)
+                FilterChip(
+                    selected = !isVisualEffectsManual,
+                    onClick = onResetVisualEffectsToAuto,
+                    label = { Text("Auto (Modèle)") }
+                )
+            }
             VisualEffectType.entries.forEach { effectType ->
                 val currentIntensity = activeEffects[effectType]
                 val isEnabled = currentIntensity != null && currentIntensity > 0.005f

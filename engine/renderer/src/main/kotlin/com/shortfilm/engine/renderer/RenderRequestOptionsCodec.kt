@@ -18,8 +18,8 @@ private data class VisualEffectOptionDto(
 @Serializable
 private data class RenderRequestOptionsDto(
     val colorGradingId: String? = null,
-    val lutIntensity: Float = 1.0f,
-    val visualEffects: List<VisualEffectOptionDto> = emptyList(),
+    val lutIntensityOverride: Float? = null,
+    val visualEffectsOverride: List<VisualEffectOptionDto>? = null,
     val speedOverrides: Map<String, String> = emptyMap(),
     val transitionOverrides: Map<String, String> = emptyMap(),
     val transitionDurationOverridesMs: Map<String, Long> = emptyMap(),
@@ -43,8 +43,8 @@ object RenderRequestOptionsCodec {
     fun encode(options: RenderRequestOptions): String {
         val dto = RenderRequestOptionsDto(
             colorGradingId = options.colorGradingOverride?.id,
-            lutIntensity = options.lutIntensity.coerceIn(0f, 1f),
-            visualEffects = options.visualEffects.map {
+            lutIntensityOverride = options.lutIntensityOverride?.coerceIn(0f, 1f),
+            visualEffectsOverride = options.visualEffectsOverride?.map {
                 VisualEffectOptionDto(it.type.id, it.clampedIntensity)
             },
             speedOverrides = options.speedOverridesByShotId.mapValues { (_, profile) -> profile.id },
@@ -65,8 +65,8 @@ object RenderRequestOptionsCodec {
         }.getOrNull() ?: return RenderRequestOptions()
         return RenderRequestOptions(
             colorGradingOverride = dto.colorGradingId?.takeIf { it.isNotBlank() }?.let(ColorGradingProfile::fromId),
-            lutIntensity = dto.lutIntensity.coerceIn(0f, 1f),
-            visualEffects = dto.visualEffects.mapNotNull { item ->
+            lutIntensityOverride = dto.lutIntensityOverride?.coerceIn(0f, 1f),
+            visualEffectsOverride = dto.visualEffectsOverride?.mapNotNull { item ->
                 val type = VisualEffectType.fromIdStrict(item.typeId) ?: return@mapNotNull null
                 VisualEffectSpec(type = type, intensity = item.intensity.coerceIn(0f, 1f))
             },

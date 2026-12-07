@@ -177,23 +177,29 @@ class FilmRenderEngine @Inject constructor(
         }
 
         val thermalLevel = thermalMonitor.currentThermalLevel()
+        val isMultiVersionPass = renderProfileOverride != null && options.multiVersion
+        val baseEffects = if (isMultiVersionPass) {
+            spec.visualEffects
+        } else {
+            options.visualEffectsOverride ?: spec.visualEffects
+        }
         val effectiveEffects = ThermalRenderPolicy.filterEffectsForThermal(
-            effects = options.visualEffects,
+            effects = baseEffects,
             level = thermalLevel
         )
 
         return timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
-            colorGradingOverride = if (renderProfileOverride != null && options.multiVersion) {
+            colorGradingOverride = if (isMultiVersionPass) {
                 null
             } else {
                 options.colorGradingOverride
             },
-            lutIntensityOverride = if (renderProfileOverride != null && options.multiVersion) {
+            lutIntensityOverride = if (isMultiVersionPass) {
                 null
             } else {
-                options.lutIntensity
+                options.lutIntensityOverride
             },
             visualEffectsOverride = effectiveEffects,
             speedOverridesByShotId = options.speedOverridesByShotId,

@@ -219,8 +219,8 @@ fun ShortFilmAppShell(
                     onStartExport = { request ->
                         val opts = RenderRequestOptions(
                             colorGradingOverride = request.colorGradingOverride,
-                            lutIntensity = request.lutIntensity,
-                            visualEffects = request.visualEffects,
+                            lutIntensityOverride = request.lutIntensityOverride,
+                            visualEffectsOverride = request.visualEffectsOverride,
                             speedOverridesByShotId = request.speedOverridesByShotId,
                             transitionOverridesByShotId = request.transitionOverridesByShotId,
                             transitionDurationOverridesMsByShotId = request.transitionDurationOverridesMsByShotId,

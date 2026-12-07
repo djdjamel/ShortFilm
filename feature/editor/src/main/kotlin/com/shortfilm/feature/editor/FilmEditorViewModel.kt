@@ -32,8 +32,8 @@ import javax.inject.Inject
 
 data class EditorControlsState(
     val colorGradingOverride: ColorGradingProfile? = null,
-    val lutIntensity: Float = 1.0f,
-    val visualEffectIntensities: Map<VisualEffectType, Float> = emptyMap(),
+    val lutIntensityOverride: Float? = null,
+    val visualEffectsOverride: Map<VisualEffectType, Float>? = null,
     val speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
     val transitionOverridesByShotId: Map<String, TransitionType> = emptyMap(),
     val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
@@ -42,12 +42,7 @@ data class EditorControlsState(
     val selectedResolution: ExportResolution = ExportResolution.FULL_HD_1080P,
     val multiVersionExport: Boolean = false,
     val selectedClipIndex: Int = 0
-) {
-    val activeVisualEffects: List<VisualEffectSpec>
-        get() = visualEffectIntensities
-            .filterValues { it > 0.005f }
-            .map { (type, intensity) -> VisualEffectSpec(type, intensity.coerceIn(0f, 1f)) }
-}
+)
 
 data class FilmEditorUiState(
     val isAnalyzing: Boolean = true,
@@ -114,24 +109,16 @@ class FilmEditorViewModel @Inject constructor(
                     totalDurationMs = maxOf(activeSpec.targetDurationSec * 1_000L, 45_000L)
                 )
             }
-        val isCreatorMode = project.experienceMode == ExperienceMode.CREATOR
+        val resolvedParams = EditorOptionsResolver.resolveForTimeline(project, controls)
         val timeline = timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
-            colorGradingOverride = if (isCreatorMode) controls.colorGradingOverride else null,
-            lutIntensityOverride = if (isCreatorMode) controls.lutIntensity else null,
-            visualEffectsOverride = if (isCreatorMode && controls.activeVisualEffects.isNotEmpty()) {
-                controls.activeVisualEffects
-            } else {
-                null
-            },
-            speedOverridesByShotId = if (isCreatorMode) controls.speedOverridesByShotId else emptyMap(),
-            transitionOverridesByShotId = if (isCreatorMode) controls.transitionOverridesByShotId else emptyMap(),
-            transitionDurationOverridesMsByShotId = if (isCreatorMode) {
-                controls.transitionDurationOverridesMsByShotId
-            } else {
-                emptyMap()
-            },
+            colorGradingOverride = resolvedParams.colorGradingOverride,
+            lutIntensityOverride = resolvedParams.lutIntensityOverride,
+            visualEffectsOverride = resolvedParams.visualEffectsOverride,
+            speedOverridesByShotId = resolvedParams.speedOverridesByShotId,
+            transitionOverridesByShotId = resolvedParams.transitionOverridesByShotId,
+            transitionDurationOverridesMsByShotId = resolvedParams.transitionDurationOverridesMsByShotId,
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
             shortEdgePx = effectiveRes.shortEdgePx,
@@ -210,6 +197,8 @@ class FilmEditorViewModel @Inject constructor(
 
     fun switchRenderProfile(profile: RenderProfile) {
         val current = uiState.value.project ?: return
+        // Conserve les surcharges explicites d'intensité/effets si l'utilisateur les a posées ;
+        // sinon (null), le changement de profil réapplique automatiquement les valeurs du JSON.
         controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = null)
         viewModelScope.launch {
             projectRepository.updateProjectConfig(
@@ -225,29 +214,52 @@ class FilmEditorViewModel @Inject constructor(
         controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = profile)
     }
 
+    fun resetColorAndIntensityToAuto() {
+        controlsFlow.value = controlsFlow.value.copy(
+            colorGradingOverride = null,
+            lutIntensityOverride = null
+        )
+    }
+
     fun setLutIntensity(intensity: Float) {
-        controlsFlow.value = controlsFlow.value.copy(lutIntensity = intensity.coerceIn(0f, 1f))
+        controlsFlow.value = controlsFlow.value.copy(lutIntensityOverride = intensity.coerceIn(0f, 1f))
+    }
+
+    fun resetLutIntensityToAuto() {
+        controlsFlow.value = controlsFlow.value.copy(lutIntensityOverride = null)
+    }
+
+    fun resetVisualEffectsToAuto() {
+        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = null)
     }
 
     fun toggleVisualEffect(type: VisualEffectType, enabled: Boolean) {
-        val updated = controlsFlow.value.visualEffectIntensities.toMutableMap()
+        val specEffects = uiState.value.project?.activeProfileSpec?.visualEffects.orEmpty()
+        val updated = EditorOptionsResolver.seedVisualEffectsMap(
+            specEffects = specEffects,
+            currentOverride = controlsFlow.value.visualEffectsOverride
+        )
         if (enabled) {
             updated[type] = (updated[type]?.takeIf { it > 0.05f }) ?: 0.55f
         } else {
             updated.remove(type)
         }
-        controlsFlow.value = controlsFlow.value.copy(visualEffectIntensities = updated)
+        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = updated)
     }
 
     fun setVisualEffectIntensity(type: VisualEffectType, intensity: Float) {
+        val specEffects = uiState.value.project?.activeProfileSpec?.visualEffects.orEmpty()
         val clamped = intensity.coerceIn(0f, 1f)
-        val updated = controlsFlow.value.visualEffectIntensities.toMutableMap()
+        val updated = EditorOptionsResolver.seedVisualEffectsMap(
+            specEffects = specEffects,
+            currentOverride = controlsFlow.value.visualEffectsOverride
+        )
         if (clamped <= 0.005f) {
             updated.remove(type)
         } else {
             updated[type] = clamped
         }
-        controlsFlow.value = controlsFlow.value.copy(visualEffectIntensities = updated)
+        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = updated)
     }
 
     fun selectTransitionForShot(projectShotId: String, transitionType: TransitionType?) {

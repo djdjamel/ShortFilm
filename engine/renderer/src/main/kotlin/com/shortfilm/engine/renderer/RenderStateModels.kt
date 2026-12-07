@@ -10,8 +10,8 @@ import com.shortfilm.engine.timeline.FilmTimeline
 
 data class RenderRequestOptions(
     val colorGradingOverride: ColorGradingProfile? = null,
-    val lutIntensity: Float = 1.0f,
-    val visualEffects: List<VisualEffectSpec> = emptyList(),
+    val lutIntensityOverride: Float? = null,
+    val visualEffectsOverride: List<VisualEffectSpec>? = null,
     val speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
     val transitionOverridesByShotId: Map<String, TransitionType> = emptyMap(),
     val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),

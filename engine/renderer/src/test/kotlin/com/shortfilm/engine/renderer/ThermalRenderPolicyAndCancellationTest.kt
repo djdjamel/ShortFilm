@@ -77,8 +77,8 @@ class ThermalRenderPolicyAndCancellationTest {
     fun `RenderRequestOptionsCodec round-trips options cleanly and handles corrupt input`() {
         val original = RenderRequestOptions(
             colorGradingOverride = ColorGradingProfile.SEPIA,
-            lutIntensity = 0.72f,
-            visualEffects = listOf(
+            lutIntensityOverride = 0.72f,
+            visualEffectsOverride = listOf(
                 VisualEffectSpec(VisualEffectType.FILM_GRAIN, 0.45f),
                 VisualEffectSpec(VisualEffectType.VIGNETTE, 0.8f)
             ),
@@ -108,5 +108,15 @@ class ThermalRenderPolicyAndCancellationTest {
             .isEqualTo(effects)
         val severeFiltered = ThermalRenderPolicy.filterEffectsForThermal(effects, ThermalLevel.SEVERE)
         assertThat(severeFiltered).containsExactly(VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f))
+    }
+
+    @Test
+    fun `RenderRequestOptionsCodec preserves null overrides so template defaults remain intact`() {
+        val autoOptions = RenderRequestOptions(shortEdgePx = 1080)
+        val decoded = RenderRequestOptionsCodec.decodeOrDefault(RenderRequestOptionsCodec.encode(autoOptions))
+        assertThat(decoded.lutIntensityOverride).isNull()
+        assertThat(decoded.visualEffectsOverride).isNull()
+        assertThat(decoded.colorGradingOverride).isNull()
+        assertThat(decoded).isEqualTo(autoOptions)
     }
 }
