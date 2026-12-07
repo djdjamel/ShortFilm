@@ -197,3 +197,44 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
 
 ### 7.4. Couche 4 — Revue cinématographique humaine & multi-appareils *(NON EXÉCUTÉE)*
 - La **recette humaine subjective sur les 7 axes cinématographiques** (Section 5.1) et la **matrice multi-appareils** (API 34, API 35, terminaux milieu de gamme — Section 5.2) demeurent **NON EXÉCUTÉES** dans ce périmètre mono-appareil automatisé.
+
+---
+
+## 8. Finalisation UI, guides vidéo, effets étendus & système JSON v3 (`fix/final-media-qualification`)
+
+### 8.1. Évolutions livrées sur la branche
+1. **Placement fixe du bandeau de télémétrie** ([GuidedCameraScreen.kt](file:///c:/Users/acer/claude/ShortFilm/feature/guided-camera/src/main/kotlin/com/shortfilm/feature/guidedcamera/GuidedCameraScreen.kt), [GuidedCameraHudStabilityAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/GuidedCameraHudStabilityAndroidTest.kt)) :
+   - Déplacement de `Level2TelemetryStrip` dans la zone basse du viseur, juste au-dessus de `zoom_presets_row` (`0.6x–5x`).
+   - Hauteur strictement fixe (`height(68.dp)`), badges en `Row` défilable horizontalement + score de largeur fixe + conseil sur 1 ligne avec ellipsis pour garantir 0 déplacement de `ReferenceInstructionPipCard` et des commandes.
+2. **Guides vidéo de mouvements, séparation du cadrage & validateur** ([MovementVideoGuidePlayer.kt](file:///c:/Users/acer/claude/ShortFilm/feature/guided-camera/src/main/kotlin/com/shortfilm/feature/guidedcamera/MovementVideoGuidePlayer.kt), [CameraMovementGuideCanvas.kt](file:///c:/Users/acer/claude/ShortFilm/core/designsystem/src/main/kotlin/com/shortfilm/core/designsystem/component/CameraMovementGuideCanvas.kt), [VideoAssetValidator.kt](file:///c:/Users/acer/claude/ShortFilm/engine/renderer/src/main/kotlin/com/shortfilm/engine/renderer/VideoAssetValidator.kt), [video_asset_generation_prompts.md](file:///c:/Users/acer/claude/ShortFilm/docs/video_asset_generation_prompts.md)) :
+   - `FramingGuideOverlayCanvas` extrait indépendamment des flèches de mouvement.
+   - `MovementVideoGuidePlayer` (un seul `ExoPlayer` recyclé, boucle 1:1 muette sur le plan actif, pause/reprise sur cycle de vie Android, dialogue agrandi au clic avec option grille de cadrage, repli vers `CameraMovementGuideCanvas` uniquement si `.mp4` absent/illisible).
+   - Documentation complète des **23 prompts vidéo** (10 mouvements 1:1 `à générer` + 13 aperçus 16:9 actuellement placeholders synthétiques `320×180` 3s en attendant remplacement photoréaliste).
+3. **5 nouvelles transitions GPU, 2 LUTs, post-traitements 0–100 %, garde thermique & Creator Mode** ([TransitionShaders.kt](file:///c:/Users/acer/claude/ShortFilm/engine/effects/src/main/kotlin/com/shortfilm/engine/effects/TransitionShaders.kt), [CinemaLut3DGenerator.kt](file:///c:/Users/acer/claude/ShortFilm/engine/effects/src/main/kotlin/com/shortfilm/engine/effects/CinemaLut3DGenerator.kt), [CinemaPostProcessGlEffect.kt](file:///c:/Users/acer/claude/ShortFilm/engine/effects/src/main/kotlin/com/shortfilm/engine/effects/CinemaPostProcessGlEffect.kt), [ThermalRenderPolicy.kt](file:///c:/Users/acer/claude/ShortFilm/engine/renderer/src/main/kotlin/com/shortfilm/engine/renderer/ThermalRenderPolicy.kt), [FilmEditorScreen.kt](file:///c:/Users/acer/claude/ShortFilm/feature/editor/src/main/kotlin/com/shortfilm/feature/editor/FilmEditorScreen.kt)) :
+   - Transitions bi-textures GLSL ajoutées : `FADE_WHITE`, `SLIDE_LEFT`, `SLIDE_RIGHT`, `ZOOM_BLUR`, `LUMA_WIPE`, conservant la réconciliation symétrique `CUT` en cas de repli.
+   - Filtres ajoutés : `BLACK_AND_WHITE`, `SEPIA`, plus curseur d'intensité LUT `0–100 %` dans `CinemaLut3DGenerator` et effets GPU `FILM_GRAIN`, `VIGNETTE`, `GLOW_HALATION` via `CinemaPostProcessGlEffect`.
+   - `ThermalRenderPolicy.filterEffectsForThermal` désactive automatiquement `FILM_GRAIN` et `GLOW_HALATION` à partir de `ThermalLevel.SEVERE` tout en préservant LUT et vignette.
+   - Interface Creator Mode enrichie (miniatures de prévisualisation calculées via `CinemaLut3DGenerator.transformSample`, curseurs intensité LUT/effets, sélecteur de transition et durée `200–700 ms`, option `Auto (Modèle)`), Quick Cinema inchangé et automatique.
+4. **Câblage JSON, schéma `v3`, nettoyage `isPremium` & documentation** ([TemplateModels.kt](file:///c:/Users/acer/claude/ShortFilm/domain/src/main/kotlin/com/shortfilm/domain/model/TemplateModels.kt), [TemplateSchemaMigrator.kt](file:///c:/Users/acer/claude/ShortFilm/engine/template/src/main/kotlin/com/shortfilm/engine/template/TemplateSchemaMigrator.kt), [CinemaEffectsFactory.kt](file:///c:/Users/acer/claude/ShortFilm/engine/effects/src/main/kotlin/com/shortfilm/engine/effects/CinemaEffectsFactory.kt), [template_json_reference.md](file:///c:/Users/acer/claude/ShortFilm/docs/template_json_reference.md)) :
+   - `TemplateShot.transitionOut` rendu nullable pour hériter réellement de `renderProfile.defaultTransition` lorsque omis (`travel_cinematic_001.json` et `alpine_roadtrip_001.json` mis à jour sur leurs coupes courantes).
+   - `titleTypography` câblé dans `TitleTypographyPreset` (`CINEMA_SERIF`, `MODERN_BOLD`, `EDITORIAL_CLEAN`) sur `createOpeningTitleOverlayEffect`.
+   - Migration `v1`/`v2` → `v3` supportant `lutIntensity`, `visualEffects` et `transitionDurationMs` ; suppression des 4 derniers `"isPremium": true` dans `cinematic_portrait_001.json`, `food_commercial_001.json`, `film_noir_001.json` et `packs_catalog.json`.
+
+### 8.2. Vérifications automatisées finales
+- **Tests unitaires JVM (`./gradlew.bat test`)** : **`156` tests uniques (`270` exécutions, `40` suites, `71` rapports XML)** — **`0` échec, `0` erreur, `0` ignoré**.
+- **Analyse Lint (`lintDebug`)** : **`15` modules, `0` erreur, `40` avertissements**.
+- **Builds APK (`assembleDebug`, `assembleRelease` R8, `assembleDebugAndroidTest`)** :
+  - `app-debug.apk` : **`168 262 605` octets**
+  - `app-release-unsigned.apk` *(R8 minifié + shrinkResources)* : **`95 615 304` octets** (`mapping.txt` : `87 412 851` octets)
+  - `app-debug-androidTest.apk` : **`3 411 348` octets**
+
+### 8.3. Essais instrumentés sur Xiaomi 13 Ultra (`2304FPN6DG`) & limites observées
+- **Transitions & filtres GPU sur décodeur/encodeur matériel (`192.168.1.4:42713`)** :
+  - `ExpandedTransitionsAndEffectsAndroidTest#newGpuTransitionsRenderDistinctVisualFramesInExportedMp4` : **`PASSÉ`** (vérification pixel réelle de `FADE_WHITE` luma médiane `> 200`, `SLIDE_LEFT` / `SLIDE_RIGHT` quadrants opposés, `ZOOM_BLUR` et `LUMA_WIPE`).
+  - `ExpandedTransitionsAndEffectsAndroidTest#filtersIntensityAndGpuPostEffectsProduceMeasurablePixelChangesInExportedMp4` : sur la première exécution matérielle, `BLACK_AND_WHITE`, `SEPIA` (`0 %` vs `100 %`) et `VIGNETTE` ont réussi, tandis que `FILM_GRAIN` (taille 1×1 texel) avait été lissé par la quantification DCT 4×4 H.264 (`std = 2.14` vs `> 4.11`). Le shader `FILM_GRAIN` a été corrigé juste après (`grainCell = max(uTexelSize * 2.5, vec2(0.0025))`, amplitude `0.22`).
+- **Tests non ré-exécutés sur appareil après le dernier correctif (`NOT EXECUTED`)** :
+  - La liaison ADB sans fil (`192.168.1.4:42713`) a expiré et l'installation USB directe (`0xSZA10SECKILL`) a échoué/coupé (`Install via USB` MIUI + déconnexions USB). Par conséquent, la **ré-exécution post-correctif** sur appareil de `ExpandedTransitionsAndEffectsAndroidTest` (`FILM_GRAIN` + `GLOW_HALATION`), `BundledVideoAssetsValidationAndroidTest`, `GuidedCameraHudStabilityAndroidTest` et `MovementVideoGuideAndAssetValidatorAndroidTest` (dont le correctif `mainClock.autoAdvance = false` contourne `rememberInfiniteTransition` dans les tests Compose UI) reste **`NOT EXECUTED` sur matériel physique** jusqu'à reconnexion ADB stable.
+
+### 8.4. Dépendances externes restantes (actifs vidéo photoréalistes)
+- Les **10 vidéos 1:1 de mouvements** (`app/src/main/assets/guides/movements/{id}.mp4`) restent `à générer` via un générateur vidéo IA externe à l'aide des prompts fournis dans [video_asset_generation_prompts.md](file:///c:/Users/acer/claude/ShortFilm/docs/video_asset_generation_prompts.md) ; l'application reste pleinement fonctionnelle grâce au repli vectoriel `CameraMovementGuideCanvas`.
+- Les **13 vidéos 16:9 d'aperçus de modèles** actuelles (`app/src/main/assets/previews/*_preview.mp4`) demeurent des placeholders synthétiques (`320×180`, 3s) en attendant leur remplacement photoréaliste selon les prompts dédiés.
