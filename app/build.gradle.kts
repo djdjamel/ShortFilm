@@ -78,6 +78,16 @@ dependencies {
     testImplementation(libs.google.truth)
     testImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.google.truth)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.media3.transformer)
+    androidTestImplementation(libs.androidx.media3.effect)
+    androidTestImplementation(libs.androidx.camera.core)
+    androidTestImplementation(libs.androidx.camera.lifecycle)
+    androidTestImplementation(libs.androidx.camera.video)
 }
 
 tasks.matching { it.name == "testDebugUnitTest" || it.name == "testReleaseUnitTest" }.configureEach {
