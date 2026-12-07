@@ -1,22 +1,26 @@
-# Rapport de Qualification Cinématographique & Technique — Short Film Maker (Phase 7 & Remédiation Finale)
+# Rapport de Qualification Cinématographique & Technique — Short Film Maker (Phases 0–7 & Qualification Finale)
 
-Ce document consigne la qualification du dépôt à l'issue des **Phases 0 à 7** ainsi que la **remédiation post-Phase 7 et qualification instrumentée réelle sur Xiaomi 13 Ultra** (`fix/final-render-analysis-qualification`), compare les métriques face à la [baseline Phase 0](baseline_report.md), détaille la couverture automatisée et les captures/rendus réels, et maintient la grille d'évaluation cinématographique humaine ainsi que la matrice multi-appareils.
+Ce document consigne la qualification du dépôt à l'issue des **Phases 0 à 7**, de la remédiation post-Phase 7 (`8e9e2e2`) et de la **qualification média finale (`fix/final-media-qualification`)** sur **Xiaomi 13 Ultra (`2304FPN6DG`)**, en distinguant explicitement :
+1. Les **tests unitaires JVM** ;
+2. Les **tests instrumentés Android** (`androidTest`) ;
+3. Les **essais matériels sur appareil physique** (CameraX `30/60 FPS` stricts et APK **Release R8**) ;
+4. La **revue humaine cinématographique & multi-appareils** (non exécutée).
 
 ---
 
-## 1. Environnement technique final vérifié
+## 1. Environnement technique vérifié
 
-| Paramètre | Baseline Phase 0 | État final Phase 7 (`main`) | Remédiation finale (`fix/final-render-analysis-qualification`) |
+| Paramètre | Baseline Phase 0 | État Phase 7 (`b84c094`) | Qualification finale (`fix/final-media-qualification`) |
 | :--- | :--- | :--- | :--- |
-| **Branche de qualification** | `chore/quality-baseline-ci` (`f14fd32`) | `main` (`b84c094`) | `fix/final-render-analysis-qualification` (empilée sur `b84c094`) |
+| **Branche de qualification** | `chore/quality-baseline-ci` (`f14fd32`) | `main` (`b84c094`) | `fix/final-media-qualification` (sur `8e9e2e2`) |
 | **JDK / Gradle / AGP / Kotlin** | JDK `21.0.10`, Gradle `8.13`, AGP `8.13.2`, Kotlin `2.1.20` | JDK `21.0.10`, Gradle `8.13`, AGP `8.13.2`, Kotlin `2.1.20` | JDK `21.0.10`, Gradle `8.13`, AGP `8.13.2`, Kotlin `2.1.20` |
-| **SDK Android** | `compileSdk = 35`, `targetSdk = 35`, `minSdk = 29` | **`compileSdk = 36`** (15 modules Android), **`targetSdk = 36`** (`:app`), `minSdk = 29` | **`compileSdk = 36`** (15 modules Android), **`targetSdk = 36`** (`:app`), `minSdk = 29` |
+| **SDK Android** | `compileSdk = 35`, `targetSdk = 35`, `minSdk = 29` | **`compileSdk = 36`** (15 modules), **`targetSdk = 36`** (`:app`), `minSdk = 29` | **`compileSdk = 36`** (15 modules), **`targetSdk = 36`** (`:app`), `minSdk = 29` |
 | **Media3 / CameraX** | Media3 `1.5.1` · CameraX `1.4.2` | **Media3 `1.11.1`** · **CameraX `1.7.0`** | **Media3 `1.11.1`** · **CameraX `1.7.0`** |
-| **Modèle économique & Billing** | Maquette Freemium (`PRO` / 3 projets max / Billing simulé) | **100 % Gratuit** — 0 permission `BILLING`, 0 paywall, 6 LUTs, 4K matériel et projets illimités | **100 % Gratuit confirmé** (`git grep` propre, 0 paywall / Billing) |
-| **Build Release (R8)** | `isMinifyEnabled = false` | **`isMinifyEnabled = true`** + **`isShrinkResources = true`** (`proguard-rules.pro` complet) | **`isMinifyEnabled = true`** + **`isShrinkResources = true`** |
-| **Tests unitaires (JVM)** | `24` uniques (`37` exécutions, `9` suites) | `104` uniques (`177` exécutions, `30` suites, `53` rapports XML) — `0` échec | **`130` uniques (`223` exécutions, `35` suites, `62` rapports XML)** — `0` échec, `0` erreur, `0` ignoré |
+| **Modèle économique & Billing** | Maquette Freemium | **100 % Gratuit** — 0 permission `BILLING`, 0 paywall | **100 % Gratuit préservé** (0 Billing / 0 paywall) |
+| **Build Release (R8)** | `isMinifyEnabled = false` | `isMinifyEnabled = true` + `isShrinkResources = true` | `isMinifyEnabled = true` + `isShrinkResources = true` + **vérifié en CI GitHub Actions** |
+| **Tests unitaires (JVM)** | `24` uniques (`37` exéc., `9` suites) | `104` uniques (`177` exéc., `30` suites) | **`140` uniques (`243` exécutions, `37` suites, `66` rapports XML)** — `0` échec, `0` erreur, `0` ignoré |
 | **Analyse Lint (`lintDebug`)** | `0` erreur, `59` avertissements | `0` erreur, `37` avertissements | **`0` erreur**, **`38` avertissements** (`11/15` modules Android à `0` warning) |
-| **APK Debug / Release R8** | Debug : `162 248 181` octets (Release R8 absent) | Debug : `173 985 050` octets · Release R8 : `95 517 000` octets | Debug : `167 766 792` octets · Release R8 : **`95 533 384` octets** |
+| **APK Debug / Release R8** | Debug : `162 248 181` octets | Debug : `173 985 050` o · Release R8 : `95 517 000` o | Debug : `167 799 560` o · Release R8 : **`95 533 384` o** (`mapping.txt` `86 284 704` o) · Test : `1 773 160` o |
 
 ---
 
@@ -131,9 +135,9 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
 #### A. Exports MP4 réels via Media3 `Transformer` (`FilmRenderEngine`)
 | Scénario exporté | Durée attendue | Durée MP4 (`MediaExtractor` / `MediaMetadataRetriever`) | Écart | Frames / Résolution affichée | Contrôle visuel des frames |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **`cinematic_16_9`** (3 clips 4K/1080p + titre + LUT `TEAL_ORANGE_CINEMA` + `Cross Dissolve` + `Whip Pan` + `Slow-Mo 0.5x` + audio + musique) | `10 100 ms` | `10 143 ms` | `+43 ms` | `293` frames · `1920×1080` (`rot0`) | Titre d'ouverture, LUT chaude/contrastée, fondu GL bi-texture, flou directionnel Whip Pan et ralenti vérifiés visuellement |
-| **`social_9_16`** (même séquence en recadrage vertical `9:16`) | `10 100 ms` | `10 143 ms` | `+43 ms` | `293` frames · `1080×1920` (codé `1920×1080@rot90`) | Recadrage vertical, titre centré et fondu GL vérifiés visuellement |
-| **`fallback_reconciled`** (2 clips 720p avec échec `WHIP_PAN` simulé -> repli `CUT`) | `6 000 ms` | `6 025 ms` | `+25 ms` (< 1 frame à 30 fps) | `171` frames · `1280×720` | Timeline réconciliée sans chevauchement ni effet `WHIP_PAN` résiduel |
+| **`cinematic_16_9`** (4 clips synthétiques `1280×720` à `30/30/60/30 fps` + titre + LUT `WARM_CINEMA` + `Cross Dissolve` + `Whip Pan` + `Slow-Mo 0.5x` + audio + musique) | `10 100 ms` | `10 143 ms` | `+43 ms` | `294` frames · `1920×1080` (`rot0`) | Titre d'ouverture, LUT `WARM_CINEMA`, fondu GL bi-texture, flou Whip Pan et ralenti vérifiés |
+| **`social_9_16`** (même séquence en recadrage vertical `9:16`) | `10 100 ms` | `10 143 ms` | `+43 ms` | `294` frames · `1080×1920` (codé `1920×1080@rot90`) | Recadrage vertical, titre centré et fondu GL vérifiés |
+| **`fallback_reconciled`** (2 clips synthétiques `1280×720` avec échec `CROSS_DISSOLVE` simulé -> repli `CUT`) | `6 000 ms` | `6 025 ms` | `+25 ms` (< 1 frame à 30 fps) | `171` frames · `1280×720` | Timeline réconciliée sans chevauchement ni effet résiduel |
 
 #### B. Sondage CameraX `SessionConfig` & captures MP4 réelles
 - **Capacités `DeviceCapabilityManager`** : `tier=ADVANCED`, `supports4K=true`, `supports1080p=true`, **`supports60Fps=false`**, **`supports1080p60=false`**, **`supports4K60=false`**, `stab=true`.
@@ -149,7 +153,47 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
 | **`1080p @ 60 FPS`** | Non exécutée (`SKIPPED`) | `[60, 60]` non exposé par `SessionConfig` | — | — | — | **Option masquée / repli prudent `30 FPS`** |
 | **`4K @ 60 FPS`** | Non exécutée (`SKIPPED`) | `[60, 60]` non exposé par `SessionConfig` | — | — | — | **Option masquée / repli prudent `30 FPS`** |
 
+*(Note : lors de la campagne précédente en éclairage intérieur faible, le capteur était descendu à `6,41–6,55 FPS` ; la campagne finale Section 7 ci-dessous valide la tenue réelle à **`29,98 FPS` (1080p)** et **`30,03 FPS` (4K)** sous éclairage stable et seuils stricts.)*
+
 ### 6.4. Limites restantes & vérifications non exécutées dans cette campagne
 - L'évaluation **subjective humaine** des 7 axes cinématographiques (Section 5.1) sur un tournage utilisateur réel de bout en bout avec APK Release R8 signé reste à réaliser manuellement.
 - Les essais physiques multi-appareils sur **Android 14 (API 34)**, **Android 15 (API 35)** et terminaux d'entrée/milieu de gamme restent en dehors de ce banc mono-appareil (Xiaomi 13 Ultra).
 - CameraX `1.7.0` sur cet appareil ne publie pas la plage `[60, 60]` dans `CameraInfo.getSupportedFrameRateRanges(SessionConfig)` : le code évite donc correctement d'annoncer un faux support 60 FPS, mais une activation 60 FPS via flux Camera2 à haute vitesse propriétaire reste hors périmètre.
+
+---
+
+## 7. Qualification finale média, audio/visuel, cycle export & Release R8 (`fix/final-media-qualification`)
+
+### 7.1. Couche 1 — Tests unitaires JVM (`140` uniques, `243` exécutions, `0` échec)
+- **Continuité audio & gains sans saturation** ([Media3CompositionFactory.kt](file:///c:/Users/acer/claude/ShortFilm/engine/renderer/src/main/kotlin/com/shortfilm/engine/renderer/Media3CompositionFactory.kt), [OriginalAudioLanePlannerTest.kt](file:///c:/Users/acer/claude/ShortFilm/engine/renderer/src/test/kotlin/com/shortfilm/engine/renderer/OriginalAudioLanePlannerTest.kt)) : séparation de la piste vidéo (`TRACK_TYPE_VIDEO`, `.setRemoveAudio(true)` sur clips et ponts GL) et de pistes audio parallèles (`OriginalAudioLanePlanner`, bornes sources non tronquées + `addGap(...)` + `CrossfadeGainAudioProcessor` *equal-power*) et matrice de gains anti-écrêtage (`0.70f` audio seul, `0.90f` musique seule, `0.50f` + `0.25f` mixés).
+- **Qualification stricte 30/60 FPS CameraX** ([CameraFrameRateQualificationAnalyzer.kt](file:///c:/Users/acer/claude/ShortFilm/core/camera/src/main/kotlin/com/shortfilm/core/camera/CameraFrameRateQualificationAnalyzer.kt), [CameraFrameRateQualificationAnalyzerTest.kt](file:///c:/Users/acer/claude/ShortFilm/core/camera/src/test/kotlin/com/shortfilm/core/camera/CameraFrameRateQualificationAnalyzerTest.kt)) : calcul sur PTS `MediaExtractor` (seuil minimum `90 %` de la cible soit `27,0 FPS` / `54,0 FPS`, `droppedRatio <= 5 %`, `irregularRatio <= 10 %`, intervalle max `<= 100 ms` / `50 ms`) avec distinction explicite entre `PASSED`, `INCONCLUSIVE_LOW_LIGHT_VFR`, `INCONCLUSIVE_THERMAL_THROTTLED` et `FAILED_RECORDING`.
+- **Durcissement DAO / Service / PTS** ([Daos.kt](file:///c:/Users/acer/claude/ShortFilm/core/database/src/main/kotlin/com/shortfilm/core/database/dao/Daos.kt), [FilmRenderForegroundService.kt](file:///c:/Users/acer/claude/ShortFilm/engine/renderer/src/main/kotlin/com/shortfilm/engine/renderer/FilmRenderForegroundService.kt), [VideoFrameSampler.kt](file:///c:/Users/acer/claude/ShortFilm/engine/analyzer/src/main/kotlin/com/shortfilm/engine/analyzer/VideoFrameSampler.kt)) : `RenderJobDao.updateProgress` borné à `AND status = 'running'`, helper `cancelRender(context)`, et garde PTS négatif + `maxIterations = 400` dans `VideoFrameSampler`.
+
+### 7.2. Couche 2 — Tests instrumentés Android exécutés (`Xiaomi 13 Ultra`, `192.168.1.4:42713`)
+
+| Suite instrumentée | Résultat | Durée | Mesures clés vérifiées |
+| :--- | :---: | :---: | :--- |
+| [AudioTransitionContinuityAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/AudioTransitionContinuityAndroidTest.kt) | **`OK (3 tests)`** | `116,274 s` | **Scénario A** (audio original seul sur Cross Dissolve) : `minBodyRms=0.0591`, `minBridgeRms=0.0591`, `clipped=0.0`, `goertzel440=0.0627`, `goertzel660=0.0503`. **Scénario B** (musique seule sur transition + jointure 5 s) : `minTransitionRms=0.0844`, `meanBodyRms=0.0866`, `minBodyRms=0.0035` *(conforme à l'atténuation native `0,0077` à `4948 ms` de `travel_ambient_01.wav`)*, `clipped=0.0`. **Scénario C** (mix A+B) : `minBodyRms=0.0431`, `minBridgeRms=0.0465`, `peak=0.1481`, `clipped=0.0`. |
+| [VisualTransitionQualificationAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/VisualTransitionQualificationAndroidTest.kt) | **`OK (1 test)`** | `66,705 s` | **Cross Dissolve** : avant rouge `(245,115,96)` → milieu mélangé `(175,136,187)` (`midLuma=153.8`, sans fondu noir) → après bleu `(101,154,246)`. **Whip Pan** : `minBridgeLuma=163.3`, `maeFromBefore=65.3`, `maeFromAfter=59.0`, flou horizontal `26.30 -> 20.22 -> 14.86`. **CUT fallback** : 1ère frame entrante propre (`afterFirstLuma=203.2`, `maeAfterVsSteadyD=8.7`, `maeAfterVsBefore=93.9`). |
+| [FullExportLifecycleIntegrationAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/FullExportLifecycleIntegrationAndroidTest.kt) | **`OK (4 tests)`** | `60,384 s` | **Succès E2E** via `FilmRenderForegroundService` -> Room (`QUEUED` -> `RUNNING` -> progression `7..99` -> `COMPLETED` `100 %`, `.mp4.tmp` présent puis supprimé) -> `MediaStore` (`IS_PENDING=0`, `870 635` o, A/V lisible, `EXPORTED`). **Annulation** (`CANCELLED`, projet intact `SHOOTING`, 0 `.mp4.tmp`/MediaStore). **Échec MP4 corrompu + reprise** (`FAILED`, projet intact puis ré-export réussi). **Récupération orphelin simulée** (état DB/disque simulé sans `SIGKILL` OS : `.mp4.tmp` supprimé, `INTERRUPTED`). |
+| [VideoFrameSamplerRealMp4AndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/VideoFrameSamplerRealMp4AndroidTest.kt) | **`OK (3 tests)`** | `163,791 s` | `PTS_CONST_24FPS` (`7` éch., `208..2375 ms`), `PTS_CONST_30FPS` (`7` éch., `200..2366 ms`), **`PTS_CONST_60FPS`** (`8` éch., `200..2700 ms` en `REAL_DECODER_PTS`), `PTS_VFR_AND_GOP` (`dtRange=65..545 ms`, `motionRange=0.055..0.376`, long GOP 3 s = `7` éch.), `PTS_DUP_AND_FALLBACK` (doublons statiques réduits à `1` frame, repli `file=null` marqué `ESTIMATED_REQUESTED_FALLBACK`). |
+| [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/RealRenderPipelineQualificationAndroidTest.kt) | **`OK (2 tests)`** | `41,929 s` | Re-validé avec la composition audio multi-pistes (`cinematic_16_9` `10 143 ms` / `294` frames, `social_9_16` `10 143 ms` / `294` frames, `fallback_reconciled` `6 025 ms` / `171` frames). |
+
+### 7.3. Couche 3 — Qualification matérielle sur appareil physique (`Xiaomi 13 Ultra`) & Release R8
+
+1. **Qualification CameraX 30/60 FPS sous seuils stricts** ([Camera60FpsHardwareQualificationAndroidTest.kt](file:///c:/Users/acer/claude/ShortFilm/app/src/androidTest/kotlin/com/shortfilm/app/Camera60FpsHardwareQualificationAndroidTest.kt), annotée `@PhysicalDeviceQualification`) : **`OK (1 test)` en `13,153 s`** *(éclairage intérieur stable, thermique nominal `maxThermal=0`)* :
+
+| Scénario | Pipeline | Résolution | Durée / Span PTS | Frames | Nominal vs FPS effectif (`MediaExtractor`) | Drops / Irréguliers / Intervalles (min/méd/p95/max ms) | Luma / Verdict |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`1080p @ 30 FPS`** | `3 use cases` (`Preview+Video+Analysis`) | `1080×1920` | `5 036 ms` / `5 002 ms` | `151` (`154` preview) | Nominal `30` · Effectif **`29,98 FPS`** | `0.000` / `0.000` · `33.3 / 33.3 / 33.3 / 37.7` | `130,8` · **`PASSED`** |
+| **`4K @ 30 FPS`** | `2 use cases` (`Preview+Video`) | `3840×2160` | `5 129 ms` / `5 095 ms` | `154` | Nominal `30` · Effectif **`30,03 FPS`** | `0.000` / `0.000` · `31.9 / 33.3 / 33.3 / 34.7` | `134,0` · **`PASSED`** |
+| **`1080p @ 60 FPS`** | Non exécuté | — | — | — | `[60, 60]` absent de `SessionConfig` | — | **`SKIPPED_UNSUPPORTED_BY_SESSION_CONFIG`** |
+| **`4K @ 60 FPS`** | Non exécuté | — | — | — | `[60, 60]` absent de `SessionConfig` | — | **`SKIPPED_UNSUPPORTED_BY_SESSION_CONFIG`** |
+
+2. **Vérification CI & APK Release R8 sur appareil** :
+   - **Workflow CI** ([.github/workflows/android-ci.yml](file:///c:/Users/acer/claude/ShortFilm/.github/workflows/android-ci.yml)) : étendu avec `./gradlew assembleRelease --console=plain` et l'upload des artefacts `app-release-unsigned.apk` et `mapping.txt` (`86 284 704` octets) ; les tests annotés `@PhysicalDeviceQualification` sont exclus des runners GitHub standard et documentés pour banc matériel dédié.
+   - **Installation & démarrage Release R8 sur Xiaomi 13 Ultra** : `app-release-unsigned.apk` (`95 533 384` octets, non-debuggable, `targetSdk=36`) signé temporairement localement via `apksigner` et installé sur `192.168.1.4:42713` — démarrage à froid réussi (`LaunchState: COLD`, `600 ms`, `PID=27432`, `ProfileInstaller` actif, `RenderThread` initialisé, `0` `AndroidRuntime:E` / `ClassNotFoundException` / `NoSuchMethodError` dans `logcat`), et conservation des classes critiques vérifiée dans `seeds.txt` (`FilmRenderForegroundService`, `TemplateDao_Impl`, `FilmProject`, `VideoTakeEntity`, `$$serializer`).
+   - *Limite Release R8 sur appareil* : le parcours UI interactif manuel caméra → enregistrement → export sur l'APK Release R8 n'a pas été automatisé via ADB (`SecurityException: INJECT_EVENTS` + écran verrouillé MIUI AOD) ; ces flux fonctionnels complets ont en revanche été exécutés de bout en bout sur la build Debug via les suites instrumentées ci-dessus.
+
+### 7.4. Couche 4 — Revue cinématographique humaine & multi-appareils *(NON EXÉCUTÉE)*
+- La **recette humaine subjective sur les 7 axes cinématographiques** (Section 5.1) et la **matrice multi-appareils** (API 34, API 35, terminaux milieu de gamme — Section 5.2) demeurent **NON EXÉCUTÉES** dans ce périmètre mono-appareil automatisé.
