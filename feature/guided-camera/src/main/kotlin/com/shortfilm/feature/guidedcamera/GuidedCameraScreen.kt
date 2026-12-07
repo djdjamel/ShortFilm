@@ -13,11 +13,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -77,7 +77,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -101,10 +103,13 @@ import com.shortfilm.core.designsystem.theme.parseHexColorOrDefault
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.HardwareProfileTier
+import com.shortfilm.domain.model.LensZoomPreset
 import com.shortfilm.domain.model.LiveAssistanceTelemetry
 import com.shortfilm.domain.model.NormalizedBoundingBox
+import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.ShotRecommendation
 import com.shortfilm.domain.model.SubjectPresenceState
+import com.shortfilm.domain.model.TemplateShot
 import com.shortfilm.domain.model.VideoTake
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -394,198 +399,271 @@ private fun GuidedCameraScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 3. Interface HUD haute + basse
-        Column(
+        // 3. Interface HUD haute + basse (télémétrie fixe placée au-dessus des commandes de zoom)
+        GuidedCameraHudLayout(
+            projectTitle = project.title,
+            shotIndex = state.activeShotIndex,
+            totalShots = project.totalShotsCount,
+            activeTemplateShot = activeTemplateShot,
+            activeProjectShot = activeProjectShot,
+            accentColor = accent,
+            telemetry = telemetry,
+            isRecording = isRecording,
+            isSaving = recordingState is RecordingSessionState.Saving,
+            elapsedMs = elapsedMs,
+            reachedMinDuration = reachedMinDuration,
+            canSwitchLens = state.capabilities?.hasFrontCamera == true && controller.canSwitchLens(),
+            isReferenceVisible = showReferenceCard,
+            isFrontCamera = isFrontCamera,
+            zoomPresets = state.capabilities?.zoomPresets.orEmpty(),
+            currentZoomRatio = currentZoom,
+            hardwareTierLabel = state.capabilities?.tier?.labelFr,
+            lastTakeRecommendation = state.lastTakeRecommendation,
+            snackbarHostState = snackbarHostState,
+            usableDurationMs = usableDurationMs,
+            onBack = {
+                if (isRecording) controller.stopRecording()
+                onBack()
+            },
+            onPreviousShot = onPreviousShot,
+            onNextShot = onNextShot,
+            onToggleReference = { showReferenceCard = !showReferenceCard },
+            onSwitchLens = { controller.requestLensSwitch() },
+            onSelectZoom = { ratio -> controller.setZoomRatio(ratio) },
+            onShutterClick = {
+                if (isRecording) {
+                    controller.stopRecording()
+                } else {
+                    val file = onPrepareNextFile()
+                    if (file != null) {
+                        controller.startRecording(
+                            outputFile = file,
+                            withAudio = hasAudioPermission,
+                            onCompleted = onRecordingCompleted,
+                            onError = onRecordingError
+                        )
+                    }
+                }
+            },
+            onDismissRecommendation = onDismissRecommendation,
+            onOpenTakePreview = onOpenTakePreview,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // === Zone Haute : Barre plateau + Guide PiP fixe + Assistance Niveau 2 dessous ===
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TopDirectorBar(
-                    projectTitle = project.title,
-                    shotIndex = state.activeShotIndex,
-                    totalShots = project.totalShotsCount,
-                    isRecording = isRecording,
-                    canSwitchLens = state.capabilities?.hasFrontCamera == true && controller.canSwitchLens(),
-                    onBack = {
-                        if (isRecording) controller.stopRecording()
-                        onBack()
-                    },
-                    onPreviousShot = onPreviousShot,
-                    onNextShot = onNextShot,
-                    onToggleReference = { showReferenceCard = !showReferenceCard },
-                    isReferenceVisible = showReferenceCard,
-                    onSwitchLens = { controller.requestLensSwitch() }
+        )
+    }
+}
+
+@Composable
+fun GuidedCameraHudLayout(
+    projectTitle: String,
+    shotIndex: Int,
+    totalShots: Int,
+    activeTemplateShot: TemplateShot,
+    activeProjectShot: ProjectShot,
+    accentColor: Color,
+    telemetry: LiveAssistanceTelemetry,
+    isRecording: Boolean,
+    isSaving: Boolean,
+    elapsedMs: Long,
+    reachedMinDuration: Boolean,
+    canSwitchLens: Boolean,
+    isReferenceVisible: Boolean,
+    isFrontCamera: Boolean,
+    zoomPresets: List<LensZoomPreset>,
+    currentZoomRatio: Float,
+    hardwareTierLabel: String?,
+    lastTakeRecommendation: ShotRecommendation?,
+    snackbarHostState: SnackbarHostState,
+    usableDurationMs: Long,
+    onBack: () -> Unit,
+    onPreviousShot: () -> Unit,
+    onNextShot: () -> Unit,
+    onToggleReference: () -> Unit,
+    onSwitchLens: () -> Unit,
+    onSelectZoom: (Float) -> Unit,
+    onShutterClick: () -> Unit,
+    onDismissRecommendation: () -> Unit,
+    onOpenTakePreview: (VideoTake) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val minDurationMs = activeTemplateShot.minSourceDurationMs
+    Column(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // === Zone Haute : Barre plateau + Carte d'instruction stable ===
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TopDirectorBar(
+                projectTitle = projectTitle,
+                shotIndex = shotIndex,
+                totalShots = totalShots,
+                isRecording = isRecording,
+                canSwitchLens = canSwitchLens,
+                onBack = onBack,
+                onPreviousShot = onPreviousShot,
+                onNextShot = onNextShot,
+                onToggleReference = onToggleReference,
+                isReferenceVisible = isReferenceVisible,
+                onSwitchLens = onSwitchLens
+            )
+
+            AnimatedVisibility(visible = isReferenceVisible) {
+                ReferenceInstructionPipCard(
+                    shotOrderIndex = shotIndex,
+                    title = activeTemplateShot.title,
+                    shotTypeLabel = activeTemplateShot.shotType.labelFr,
+                    instruction = activeTemplateShot.instruction,
+                    movement = activeTemplateShot.cameraMovement,
+                    framingGuide = activeTemplateShot.framingGuide,
+                    accentColor = accentColor
                 )
+            }
+        }
 
-                AnimatedVisibility(visible = showReferenceCard) {
-                    ReferenceInstructionPipCard(
-                        shotOrderIndex = state.activeShotIndex,
-                        title = activeTemplateShot.title,
-                        shotTypeLabel = activeTemplateShot.shotType.labelFr,
-                        instruction = activeTemplateShot.instruction,
-                        movement = activeTemplateShot.cameraMovement,
-                        framingGuide = activeTemplateShot.framingGuide,
-                        accentColor = accent
-                    )
-                }
+        // === Zone Basse : Télémétrie fixe + Optiques Zoom + Panneau de capture ===
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            SnackbarHost(hostState = snackbarHostState)
 
-                Level2TelemetryStrip(telemetry = telemetry)
+            if (lastTakeRecommendation != null &&
+                lastTakeRecommendation != ShotRecommendation.GOOD_TAKE &&
+                !isRecording
+            ) {
+                SmartShotRecommendationBanner(
+                    recommendation = lastTakeRecommendation,
+                    onDismiss = onDismissRecommendation
+                )
             }
 
-            // === Zone Basse : Optiques Zoom + Barre durée + Tiroir des Takes + Déclencheur ===
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                SnackbarHost(hostState = snackbarHostState)
+            Level2TelemetryStrip(telemetry = telemetry)
 
-                val rec = state.lastTakeRecommendation
-                if (rec != null && rec != ShotRecommendation.GOOD_TAKE && !isRecording) {
-                    SmartShotRecommendationBanner(
-                        recommendation = rec,
-                        onDismiss = onDismissRecommendation
+            // Sélecteur d'optiques / zoom (ex. 0.6x, 1x, 2x, 3.2x, 5x)
+            if (!isFrontCamera && zoomPresets.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .testTag("zoom_presets_row")
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xB80A0C10))
+                        .border(1.dp, CinemaOutline, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    zoomPresets.forEach { preset ->
+                        val isSelected = abs(currentZoomRatio - preset.zoomRatio) < 0.18f
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isSelected) CinemaGold else Color.Transparent)
+                                .clickable { onSelectZoom(preset.zoomRatio) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = preset.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.Black else Color.White,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Panneau de contrôle bas translucide
+            Column(
+                modifier = Modifier
+                    .testTag("camera_bottom_controls")
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xD90E121B))
+                    .border(1.dp, CinemaOutline, RoundedCornerShape(22.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RecordingDurationGuidanceBar(
+                    isRecording = isRecording,
+                    elapsedMs = elapsedMs,
+                    minSourceDurationMs = minDurationMs,
+                    usableDurationMs = usableDurationMs,
+                    reachedMinDuration = reachedMinDuration
+                )
+
+                if (activeProjectShot.takes.isNotEmpty() && !isRecording) {
+                    TakesHorizontalStrip(
+                        takes = activeProjectShot.takes,
+                        selectedTakeId = activeProjectShot.selectedTake?.id,
+                        onTapTake = onOpenTakePreview
                     )
                 }
 
-                // Sélecteur d'optiques / zoom (ex. 0.6x, 1x, 2x, 3.2x, 5x sur Xiaomi 13 Ultra)
-                val presets = state.capabilities?.zoomPresets.orEmpty()
-                if (!isFrontCamera && presets.size > 1) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xB80A0C10))
-                            .border(1.dp, CinemaOutline, RoundedCornerShape(20.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${activeProjectShot.takes.size} prise(s)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        hardwareTierLabel?.let { label ->
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = CinemaGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    RecordShutterButton(
+                        isRecording = isRecording,
+                        isSaving = isSaving,
+                        reachedMinDuration = reachedMinDuration,
+                        onClick = onShutterClick
+                    )
+
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterEnd
                     ) {
-                        presets.forEach { preset ->
-                            val isSelected = abs(currentZoom - preset.zoomRatio) < 0.18f
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) CinemaGold else Color.Transparent)
-                                    .clickable { controller.setZoomRatio(preset.zoomRatio) }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                        if (!isRecording && shotIndex < totalShots - 1) {
+                            Button(
+                                onClick = onNextShot,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (activeProjectShot.isCaptured) CinemaTeal else CinemaSurfaceElevated
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = preset.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.Black else Color.White
+                                    text = "Suivant",
+                                    color = if (activeProjectShot.isCaptured) Color.Black else Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                    contentDescription = null,
+                                    tint = if (activeProjectShot.isCaptured) Color.Black else Color.White,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        }
-                    }
-                }
-
-                // Panneau de contrôle bas translucide
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xD90E121B))
-                        .border(1.dp, CinemaOutline, RoundedCornerShape(22.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Indicateur temporel double seuil
-                    RecordingDurationGuidanceBar(
-                        isRecording = isRecording,
-                        elapsedMs = elapsedMs,
-                        minSourceDurationMs = minDurationMs,
-                        usableDurationMs = usableDurationMs,
-                        reachedMinDuration = reachedMinDuration
-                    )
-
-                    // Tiroir horizontal des prises (Takes) du plan courant
-                    if (activeProjectShot.takes.isNotEmpty() && !isRecording) {
-                        TakesHorizontalStrip(
-                            takes = activeProjectShot.takes,
-                            selectedTakeId = activeProjectShot.selectedTake?.id,
-                            onTapTake = onOpenTakePreview
-                        )
-                    }
-
-                    // Ligne du bouton d'enregistrement + navigation rapide plan suivant
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${activeProjectShot.takes.size} prise(s)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
-                            state.capabilities?.let { caps ->
-                                Text(
-                                    text = caps.tier.labelFr,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = CinemaGold
-                                )
-                            }
-                        }
-
-                        RecordShutterButton(
-                            isRecording = isRecording,
-                            isSaving = recordingState is RecordingSessionState.Saving,
-                            reachedMinDuration = reachedMinDuration,
-                            onClick = {
-                                if (isRecording) {
-                                    controller.stopRecording()
-                                } else {
-                                    val file = onPrepareNextFile()
-                                    if (file != null) {
-                                        controller.startRecording(
-                                            outputFile = file,
-                                            withAudio = hasAudioPermission,
-                                            onCompleted = onRecordingCompleted,
-                                            onError = onRecordingError
-                                        )
-                                    }
-                                }
-                            }
-                        )
-
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            if (!isRecording && state.activeShotIndex < project.totalShotsCount - 1) {
-                                Button(
-                                    onClick = onNextShot,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (activeProjectShot.isCaptured) CinemaTeal else CinemaSurfaceElevated
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = "Suivant",
-                                        color = if (activeProjectShot.isCaptured) Color.Black else Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                                        contentDescription = null,
-                                        tint = if (activeProjectShot.isCaptured) Color.Black else Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            } else if (!isRecording && activeProjectShot.isCaptured) {
-                                Button(
-                                    onClick = onBack,
-                                    colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Text("Terminer", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                                }
+                        } else if (!isRecording && activeProjectShot.isCaptured) {
+                            Button(
+                                onClick = onBack,
+                                colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text("Terminer", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -692,30 +770,35 @@ private fun TopDirectorBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
     val bannerColor = if (telemetry.isWarning) Color(0xCC5A1E1E) else Color(0xBF102825)
     val accent = if (telemetry.isWarning) Color(0xFFFF8A80) else CinemaTeal
+    val coachingText = telemetry.coachingMessageFr.ifBlank {
+        "Cadrage prêt · maintenez le mouvement"
+    }
 
     Column(
         modifier = Modifier
+            .testTag("level2_telemetry_strip")
             .fillMaxWidth()
+            .height(68.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(bannerColor)
             .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FlowRow(
-                modifier = Modifier.weight(1f),
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CinemaBadge(
                     text = telemetry.stabilityState.labelFr,
@@ -747,20 +830,23 @@ private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "${telemetry.liveQualityScore.toInt()}%",
+                text = "${telemetry.liveQualityScore.toInt().coerceIn(0, 100)}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = accent,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                modifier = Modifier.width(38.dp)
             )
         }
         Text(
-            text = telemetry.coachingMessageFr,
+            text = coachingText,
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -777,6 +863,7 @@ private fun ReferenceInstructionPipCard(
 ) {
     Row(
         modifier = Modifier
+            .testTag("reference_instruction_card")
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xCC0D111A))
