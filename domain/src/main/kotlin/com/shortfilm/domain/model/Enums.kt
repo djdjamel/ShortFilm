@@ -100,7 +100,9 @@ enum class ColorGradingProfile(
     VINTAGE_FILM("vintage_film", "Vintage Film"),
     NATURAL_LANDSCAPE("natural_landscape", "Natural Landscape"),
     MOODY_DARK("moody_dark", "Moody Dark"),
-    CLEAN_COMMERCIAL("clean_commercial", "Clean Commercial");
+    CLEAN_COMMERCIAL("clean_commercial", "Clean Commercial"),
+    BLACK_AND_WHITE("black_and_white", "Noir & Blanc"),
+    SEPIA("sepia", "Sépia");
 
     companion object {
         fun fromIdStrict(id: String): ColorGradingProfile? =
@@ -109,6 +111,48 @@ enum class ColorGradingProfile(
         fun fromId(id: String): ColorGradingProfile =
             fromIdStrict(id) ?: WARM_CINEMA
     }
+}
+
+enum class VisualEffectType(
+    val id: String,
+    val labelFr: String,
+    val descriptionFr: String,
+    val isHeavyGpu: Boolean
+) {
+    FILM_GRAIN(
+        id = "film_grain",
+        labelFr = "Grain argentique",
+        descriptionFr = "Texture pellicule 35mm subtile",
+        isHeavyGpu = true
+    ),
+    VIGNETTE(
+        id = "vignette",
+        labelFr = "Vignette cinéma",
+        descriptionFr = "Assombrissement doux des bords",
+        isHeavyGpu = false
+    ),
+    GLOW_HALATION(
+        id = "glow_halation",
+        labelFr = "Halo lumineux",
+        descriptionFr = "Diffusion douce sur les hautes lumières",
+        isHeavyGpu = true
+    );
+
+    companion object {
+        fun fromIdStrict(id: String): VisualEffectType? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
+        fun fromId(id: String): VisualEffectType =
+            fromIdStrict(id) ?: VIGNETTE
+    }
+}
+
+data class VisualEffectSpec(
+    val type: VisualEffectType,
+    val intensity: Float = 0.5f
+) {
+    val clampedIntensity: Float
+        get() = intensity.coerceIn(0f, 1f)
 }
 
 enum class CameraMovement(
@@ -172,7 +216,21 @@ enum class TransitionType(val id: String, val labelFr: String) {
     CROSS_DISSOLVE("cross_dissolve", "Fondu enchaîné"),
     WHIP_PAN("whip_pan", "Whip transition"),
     MATCH_CUT("match_cut", "Match cut"),
-    FADE_BLACK("fade_black", "Fondu au noir");
+    FADE_BLACK("fade_black", "Fondu au noir"),
+    FADE_WHITE("fade_white", "Flash blanc"),
+    SLIDE_LEFT("slide_left", "Glissement gauche"),
+    SLIDE_RIGHT("slide_right", "Glissement droite"),
+    ZOOM_BLUR("zoom_blur", "Zoom flouté"),
+    LUMA_WIPE("luma_wipe", "Volet lumière");
+
+    val isBridgedTransition: Boolean
+        get() = this == CROSS_DISSOLVE ||
+            this == WHIP_PAN ||
+            this == FADE_WHITE ||
+            this == SLIDE_LEFT ||
+            this == SLIDE_RIGHT ||
+            this == ZOOM_BLUR ||
+            this == LUMA_WIPE
 
     companion object {
         fun fromIdStrict(id: String): TransitionType? =

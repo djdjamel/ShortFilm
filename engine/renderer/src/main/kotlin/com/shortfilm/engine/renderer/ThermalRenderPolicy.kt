@@ -1,5 +1,7 @@
 package com.shortfilm.engine.renderer
 
+import com.shortfilm.domain.model.VisualEffectSpec
+
 sealed interface PrePassThermalDecision {
     data class Proceed(
         val effectiveShortEdgePx: Int,
@@ -53,5 +55,18 @@ object ThermalRenderPolicy {
         level >= ThermalLevel.CRITICAL -> InPassThermalAction.ABORT_CRITICAL
         level == ThermalLevel.SEVERE -> InPassThermalAction.WARN_ONLY
         else -> InPassThermalAction.CONTINUE
+    }
+
+    /**
+     * Lorsque la température atteint [ThermalLevel.SEVERE], désactive les post-traitements GPU
+     * coûteux (grain animé, halo lumineux multi-tap) tout en préservant l'étalonnage LUT et la vignette.
+     */
+    fun filterEffectsForThermal(
+        effects: List<VisualEffectSpec>,
+        level: ThermalLevel
+    ): List<VisualEffectSpec> = if (level >= ThermalLevel.SEVERE) {
+        effects.filterNot { it.type.isHeavyGpu }
+    } else {
+        effects
     }
 }

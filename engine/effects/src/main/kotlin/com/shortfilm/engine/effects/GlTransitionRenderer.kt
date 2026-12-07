@@ -36,13 +36,10 @@ class GlTransitionRenderer(
 
     override suspend fun renderTransition(request: TransitionRequest): TransitionResult =
         withContext(ioDispatcher) {
-            if (request.transitionType != TransitionType.CROSS_DISSOLVE &&
-                request.transitionType != TransitionType.WHIP_PAN
-            ) {
-                return@withContext TransitionResult.FallbackToCut(
+            val fragSrc = TransitionShaders.fragmentShaderFor(request.transitionType)
+                ?: return@withContext TransitionResult.FallbackToCut(
                     "Type ${request.transitionType.id} non éligible au pont bi-texture"
                 )
-            }
             if (request.overlapDurationMs < 160L) {
                 return@withContext TransitionResult.FallbackToCut(
                     "Chevauchement trop court (${request.overlapDurationMs} ms)"
@@ -139,11 +136,6 @@ class GlTransitionRenderer(
                     "EGL makeCurrent failed"
                 }
 
-                val fragSrc = if (request.transitionType == TransitionType.WHIP_PAN) {
-                    TransitionShaders.WHIP_PAN_FRAGMENT_SHADER
-                } else {
-                    TransitionShaders.CROSS_DISSOLVE_FRAGMENT_SHADER
-                }
                 program = buildProgram(TransitionShaders.VERTEX_SHADER, fragSrc)
                 GLES20.glUseProgram(program)
                 GLES20.glViewport(0, 0, width, height)

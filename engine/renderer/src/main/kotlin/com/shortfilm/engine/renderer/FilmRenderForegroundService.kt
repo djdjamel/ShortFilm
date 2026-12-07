@@ -52,12 +52,25 @@ class FilmRenderForegroundService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
-                val gradingId = intent.getStringExtra(EXTRA_COLOR_GRADING)
-                val keepAudio = intent.getBooleanExtra(EXTRA_KEEP_AUDIO, false)
-                val showTitle = intent.getBooleanExtra(EXTRA_SHOW_TITLE, true)
-                val shortEdge = intent.getIntExtra(EXTRA_SHORT_EDGE, 1080)
-                val multiVersion = intent.getBooleanExtra(EXTRA_MULTI_VERSION, false)
-                val speedOverrides = decodeSpeedOverrides(intent.getStringExtra(EXTRA_SPEED_OVERRIDES))
+                val optionsJson = intent.getStringExtra(EXTRA_OPTIONS_JSON)
+                val options = if (!optionsJson.isNullOrBlank()) {
+                    RenderRequestOptionsCodec.decodeOrDefault(optionsJson)
+                } else {
+                    val gradingId = intent.getStringExtra(EXTRA_COLOR_GRADING)
+                    val keepAudio = intent.getBooleanExtra(EXTRA_KEEP_AUDIO, false)
+                    val showTitle = intent.getBooleanExtra(EXTRA_SHOW_TITLE, true)
+                    val shortEdge = intent.getIntExtra(EXTRA_SHORT_EDGE, 1080)
+                    val multiVersion = intent.getBooleanExtra(EXTRA_MULTI_VERSION, false)
+                    val speedOverrides = decodeSpeedOverrides(intent.getStringExtra(EXTRA_SPEED_OVERRIDES))
+                    RenderRequestOptions(
+                        colorGradingOverride = gradingId?.let(ColorGradingProfile::fromId),
+                        speedOverridesByShotId = speedOverrides,
+                        keepOriginalAudio = keepAudio,
+                        showOpeningTitle = showTitle,
+                        shortEdgePx = shortEdge,
+                        multiVersion = multiVersion
+                    )
+                }
 
                 val initialNotif = buildProgressNotification(
                     title = "Assemblage du film en cours...",
@@ -69,14 +82,7 @@ class FilmRenderForegroundService : Service() {
 
                 renderEngine.startRender(
                     projectId = projectId,
-                    options = RenderRequestOptions(
-                        colorGradingOverride = gradingId?.let(ColorGradingProfile::fromId),
-                        speedOverridesByShotId = speedOverrides,
-                        keepOriginalAudio = keepAudio,
-                        showOpeningTitle = showTitle,
-                        shortEdgePx = shortEdge,
-                        multiVersion = multiVersion
-                    ),
+                    options = options,
                     onFinishedCallback = {
                         stopForegroundSafely()
                         stopSelf()
@@ -223,6 +229,7 @@ class FilmRenderForegroundService : Service() {
         private const val ACTION_CANCEL = "com.shortfilm.engine.renderer.CANCEL"
 
         private const val EXTRA_PROJECT_ID = "extra_project_id"
+        private const val EXTRA_OPTIONS_JSON = "extra_options_json"
         private const val EXTRA_COLOR_GRADING = "extra_color_grading"
         private const val EXTRA_KEEP_AUDIO = "extra_keep_audio"
         private const val EXTRA_SHOW_TITLE = "extra_show_title"
@@ -253,6 +260,7 @@ class FilmRenderForegroundService : Service() {
             val intent = Intent(context, FilmRenderForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_PROJECT_ID, projectId)
+                putExtra(EXTRA_OPTIONS_JSON, RenderRequestOptionsCodec.encode(options))
                 options.colorGradingOverride?.let { putExtra(EXTRA_COLOR_GRADING, it.id) }
                 putExtra(EXTRA_KEEP_AUDIO, options.keepOriginalAudio)
                 putExtra(EXTRA_SHOW_TITLE, options.showOpeningTitle)

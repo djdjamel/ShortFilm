@@ -3,6 +3,9 @@ package com.shortfilm.engine.renderer
 import com.google.common.truth.Truth.assertThat
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import org.junit.Test
 
 class ThermalRenderPolicyAndCancellationTest {
@@ -73,8 +76,15 @@ class ThermalRenderPolicyAndCancellationTest {
     @Test
     fun `RenderRequestOptionsCodec round-trips options cleanly and handles corrupt input`() {
         val original = RenderRequestOptions(
-            colorGradingOverride = ColorGradingProfile.TEAL_AND_ORANGE,
+            colorGradingOverride = ColorGradingProfile.SEPIA,
+            lutIntensity = 0.72f,
+            visualEffects = listOf(
+                VisualEffectSpec(VisualEffectType.FILM_GRAIN, 0.45f),
+                VisualEffectSpec(VisualEffectType.VIGNETTE, 0.8f)
+            ),
             speedOverridesByShotId = mapOf("ps1" to SpeedProfile.SLOW_MO, "ps2" to SpeedProfile.SPEED_RAMP),
+            transitionOverridesByShotId = mapOf("ps1" to TransitionType.SLIDE_LEFT, "ps2" to TransitionType.ZOOM_BLUR),
+            transitionDurationOverridesMsByShotId = mapOf("ps1" to 480L),
             keepOriginalAudio = true,
             showOpeningTitle = false,
             shortEdgePx = 2160,
@@ -85,5 +95,18 @@ class ThermalRenderPolicyAndCancellationTest {
         assertThat(decoded).isEqualTo(original)
 
         assertThat(RenderRequestOptionsCodec.decodeOrDefault("{not valid json")).isEqualTo(RenderRequestOptions())
+    }
+
+    @Test
+    fun `filterEffectsForThermal disables heavy GPU grain and glow at SEVERE while keeping vignette`() {
+        val effects = listOf(
+            VisualEffectSpec(VisualEffectType.FILM_GRAIN, 0.7f),
+            VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f),
+            VisualEffectSpec(VisualEffectType.GLOW_HALATION, 0.8f)
+        )
+        assertThat(ThermalRenderPolicy.filterEffectsForThermal(effects, ThermalLevel.MODERATE))
+            .isEqualTo(effects)
+        val severeFiltered = ThermalRenderPolicy.filterEffectsForThermal(effects, ThermalLevel.SEVERE)
+        assertThat(severeFiltered).containsExactly(VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f))
     }
 }

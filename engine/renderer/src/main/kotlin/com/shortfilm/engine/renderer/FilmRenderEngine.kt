@@ -157,7 +157,9 @@ class FilmRenderEngine @Inject constructor(
             .filter { it.selectedTake != null }
         val boundaryProfiles = mutableMapOf<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>>()
         for (i in 0 until capturedShots.lastIndex) {
-            if (capturedShots[i].templateShot.transitionOut == TransitionType.MATCH_CUT) {
+            val effectiveReqTransition = options.transitionOverridesByShotId[capturedShots[i].id]
+                ?: capturedShots[i].templateShot.transitionOut
+            if (effectiveReqTransition == TransitionType.MATCH_CUT) {
                 listOf(capturedShots[i], capturedShots[i + 1]).forEach { shot ->
                     if (!boundaryProfiles.containsKey(shot.id)) {
                         val take = shot.selectedTake ?: return@forEach
@@ -174,6 +176,12 @@ class FilmRenderEngine @Inject constructor(
             }
         }
 
+        val thermalLevel = thermalMonitor.currentThermalLevel()
+        val effectiveEffects = ThermalRenderPolicy.filterEffectsForThermal(
+            effects = options.visualEffects,
+            level = thermalLevel
+        )
+
         return timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
@@ -182,7 +190,15 @@ class FilmRenderEngine @Inject constructor(
             } else {
                 options.colorGradingOverride
             },
+            lutIntensityOverride = if (renderProfileOverride != null && options.multiVersion) {
+                null
+            } else {
+                options.lutIntensity
+            },
+            visualEffectsOverride = effectiveEffects,
             speedOverridesByShotId = options.speedOverridesByShotId,
+            transitionOverridesByShotId = options.transitionOverridesByShotId,
+            transitionDurationOverridesMsByShotId = options.transitionDurationOverridesMsByShotId,
             renderProfileOverride = renderProfileOverride,
             aspectRatioOverride = aspectRatioOverride,
             keepOriginalAudio = options.keepOriginalAudio,
@@ -672,9 +688,7 @@ class FilmRenderEngine @Inject constructor(
             for (clipIdx in 0 until timeline.clips.lastIndex) {
                 val outClip = timeline.clips[clipIdx]
                 if (outClip.overlapOutMs <= 0L) continue
-                if (outClip.transitionOut != TransitionType.CROSS_DISSOLVE &&
-                    outClip.transitionOut != TransitionType.WHIP_PAN
-                ) continue
+                if (!outClip.transitionOut.isBridgedTransition) continue
 
                 val inClip = timeline.clips[clipIdx + 1]
                 val outRatio = outClip.clipDurationMs.toDouble() / outClip.outputDurationMs.coerceAtLeast(1L)

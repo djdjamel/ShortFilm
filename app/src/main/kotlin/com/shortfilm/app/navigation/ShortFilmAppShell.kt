@@ -28,7 +28,8 @@ import androidx.navigation.navArgument
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaSurface
 import com.shortfilm.core.designsystem.theme.CinemaSurfaceElevated
-import com.shortfilm.engine.renderer.FilmRenderForegroundService
+import android.net.Uri
+import com.shortfilm.engine.renderer.RenderRequestOptions
 import com.shortfilm.engine.renderer.RenderRequestOptionsCodec
 import com.shortfilm.feature.editor.FilmEditorRoute
 import com.shortfilm.feature.export.FilmExportRoute
@@ -188,11 +189,8 @@ fun ShortFilmAppShell(
                     },
                     onResumeInterruptedExport = { projectId, job ->
                         val opts = RenderRequestOptionsCodec.decodeOrDefault(job.optionsJson)
-                        val gradingId = opts.colorGradingOverride?.id.orEmpty()
-                        val encodedSpeeds = FilmRenderForegroundService.encodeSpeedOverrides(opts.speedOverridesByShotId)
-                        navController.navigate(
-                            "export/$projectId?grading=$gradingId&keepAudio=${opts.keepOriginalAudio}&showTitle=${opts.showOpeningTitle}&shortEdge=${opts.shortEdgePx}&multiVersion=${opts.multiVersion}&speeds=$encodedSpeeds"
-                        )
+                        val encodedOpts = Uri.encode(RenderRequestOptionsCodec.encode(opts))
+                        navController.navigate("export/$projectId?options=$encodedOpts")
                     }
                 )
             }
@@ -218,18 +216,33 @@ fun ShortFilmAppShell(
             ) {
                 FilmEditorRoute(
                     onBack = { navController.popBackStack() },
-                    onStartExport = { projectId, gradingId, keepAudio, showTitle, shortEdgePx, multiVersion, encodedSpeeds ->
-                        navController.navigate(
-                            "export/$projectId?grading=$gradingId&keepAudio=$keepAudio&showTitle=$showTitle&shortEdge=$shortEdgePx&multiVersion=$multiVersion&speeds=$encodedSpeeds"
+                    onStartExport = { request ->
+                        val opts = RenderRequestOptions(
+                            colorGradingOverride = request.colorGradingOverride,
+                            lutIntensity = request.lutIntensity,
+                            visualEffects = request.visualEffects,
+                            speedOverridesByShotId = request.speedOverridesByShotId,
+                            transitionOverridesByShotId = request.transitionOverridesByShotId,
+                            transitionDurationOverridesMsByShotId = request.transitionDurationOverridesMsByShotId,
+                            keepOriginalAudio = request.keepOriginalAudio,
+                            showOpeningTitle = request.showOpeningTitle,
+                            shortEdgePx = request.shortEdgePx,
+                            multiVersion = request.multiVersion
                         )
+                        val encodedOpts = Uri.encode(RenderRequestOptionsCodec.encode(opts))
+                        navController.navigate("export/${request.projectId}?options=$encodedOpts")
                     }
                 )
             }
 
             composable(
-                route = "export/{projectId}?grading={grading}&keepAudio={keepAudio}&showTitle={showTitle}&shortEdge={shortEdge}&multiVersion={multiVersion}&speeds={speeds}",
+                route = "export/{projectId}?options={options}&grading={grading}&keepAudio={keepAudio}&showTitle={showTitle}&shortEdge={shortEdge}&multiVersion={multiVersion}&speeds={speeds}",
                 arguments = listOf(
                     navArgument("projectId") { type = NavType.StringType },
+                    navArgument("options") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
                     navArgument("grading") {
                         type = NavType.StringType
                         defaultValue = ""

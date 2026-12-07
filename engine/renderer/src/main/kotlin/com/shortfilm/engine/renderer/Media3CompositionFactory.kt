@@ -131,13 +131,20 @@ object Media3CompositionFactory {
                 (if (hasBridgedIn) clip.overlapInMs else 0L) -
                 (if (hasBridgedOut) clip.overlapOutMs else 0L)).coerceAtLeast(250L)
 
+            val lutEffect = CinemaEffectsFactory.createLut3DEffect(
+                profile = timeline.colorGrading,
+                intensity = timeline.lutIntensity
+            )
+            val postProcessEffect = CinemaEffectsFactory.createPostProcessEffect(timeline.visualEffects)
+
             val videoEffects = mutableListOf<Effect>()
             videoEffects += speedVideoEffects
             videoEffects += CinemaEffectsFactory.createPresentationCropEffect(
                 outputWidth = timeline.outputWidth,
                 outputHeight = timeline.outputHeight
             )
-            videoEffects += CinemaEffectsFactory.createLut3DEffect(timeline.colorGrading)
+            lutEffect?.let { videoEffects += it }
+            postProcessEffect?.let { videoEffects += it }
 
             val effectiveTransitionIn = if (hasBridgedIn || clip.overlapInMs <= 0L) {
                 com.shortfilm.domain.model.TransitionType.CUT
@@ -180,13 +187,16 @@ object Media3CompositionFactory {
 
             if (hasBridgedOut) {
                 val bridgeFile = preRenderedTransitions.getValue(idx)
-                val bridgeEffects = listOf(
-                    CinemaEffectsFactory.createPresentationCropEffect(
-                        outputWidth = timeline.outputWidth,
-                        outputHeight = timeline.outputHeight
-                    ),
-                    CinemaEffectsFactory.createLut3DEffect(timeline.colorGrading)
-                )
+                val bridgeEffects = buildList {
+                    add(
+                        CinemaEffectsFactory.createPresentationCropEffect(
+                            outputWidth = timeline.outputWidth,
+                            outputHeight = timeline.outputHeight
+                        )
+                    )
+                    lutEffect?.let { add(it) }
+                    postProcessEffect?.let { add(it) }
+                }
                 editedVideoItems += EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(bridgeFile)))
                     .setEffects(Effects(emptyList(), bridgeEffects))
                     .setRemoveAudio(true)

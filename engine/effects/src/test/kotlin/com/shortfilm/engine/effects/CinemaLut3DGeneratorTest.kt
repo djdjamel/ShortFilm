@@ -42,7 +42,7 @@ class CinemaLut3DGeneratorTest {
     }
 
     @Test
-    fun `all 6 LUTs preserve highlight roll-off monotonicity and warm skin tones without clipping`() {
+    fun `all 8 LUTs preserve highlight roll-off monotonicity and chromatic LUTs preserve warm skin tones`() {
         ColorGradingProfile.entries.forEach { profile ->
             val midGray = CinemaLut3DGenerator.transformSample(profile, 0.50f, 0.50f, 0.50f)
             val highKnee = CinemaLut3DGenerator.transformSample(profile, 0.90f, 0.90f, 0.90f)
@@ -53,10 +53,41 @@ class CinemaLut3DGeneratorTest {
             assertThat(peakWhite.second).isAtMost(1.0f)
             assertThat(peakWhite.third).isAtMost(1.0f)
 
-            // Warm skin-tone sample must retain red > green > blue warmth across every LUT
             val skin = CinemaLut3DGenerator.transformSample(profile, 0.72f, 0.52f, 0.40f)
-            assertThat(skin.first).isGreaterThan(skin.second)
-            assertThat(skin.second).isGreaterThan(skin.third)
+            if (profile == ColorGradingProfile.BLACK_AND_WHITE) {
+                assertThat(skin.first).isWithin(0.001f).of(skin.second)
+                assertThat(skin.second).isWithin(0.001f).of(skin.third)
+            } else {
+                // Chromatic LUTs (including Sepia) keep red > green > blue warmth
+                assertThat(skin.first).isGreaterThan(skin.second)
+                assertThat(skin.second).isGreaterThan(skin.third)
+            }
         }
+    }
+
+    @Test
+    fun `intensity zero yields identity cube and half intensity blends cleanly`() {
+        val zeroCube = CinemaLut3DGenerator.buildCube(ColorGradingProfile.SEPIA, intensity = 0f)
+        // Corner pure blue input (r=0, g=0, b=1 -> index [0][0][16]) must stay pure blue (0, 0, 255)
+        val pureBlueSample = zeroCube[0][0][CinemaLut3DGenerator.CUBE_SIZE - 1]
+        val rZero = (pureBlueSample ushr 16) and 0xFF
+        val gZero = (pureBlueSample ushr 8) and 0xFF
+        val bZero = pureBlueSample and 0xFF
+        assertThat(rZero).isEqualTo(0)
+        assertThat(gZero).isEqualTo(0)
+        assertThat(bZero).isEqualTo(255)
+
+        val fullCube = CinemaLut3DGenerator.buildCube(ColorGradingProfile.SEPIA, intensity = 1f)
+        val fullSample = fullCube[0][0][CinemaLut3DGenerator.CUBE_SIZE - 1]
+        val rFull = (fullSample ushr 16) and 0xFF
+        val bFull = fullSample and 0xFF
+        assertThat(rFull).isGreaterThan(rZero)
+        assertThat(bFull).isLessThan(bZero)
+
+        val halfCube = CinemaLut3DGenerator.buildCube(ColorGradingProfile.SEPIA, intensity = 0.5f)
+        val halfSample = halfCube[0][0][CinemaLut3DGenerator.CUBE_SIZE - 1]
+        val rHalf = (halfSample ushr 16) and 0xFF
+        assertThat(rHalf).isGreaterThan(rZero)
+        assertThat(rHalf).isLessThan(rFull)
     }
 }

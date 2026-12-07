@@ -1,5 +1,7 @@
 package com.shortfilm.engine.effects
 
+import com.shortfilm.domain.model.TransitionType
+
 /**
  * OpenGL ES 2.0 shaders used by [GlTransitionRenderer] to composite two source textures
  * across a normalized transition progress `uProgress in [0.0, 1.0]`.
@@ -62,4 +64,123 @@ object TransitionShaders {
             gl_FragColor = mix(blurredA, blurredB, alpha);
         }
     """
+
+    const val FADE_WHITE_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = clamp(uProgress, 0.0, 1.0);
+            vec4 colA = texture2D(uTexA, vTexCoord);
+            vec4 colB = texture2D(uTexB, vTexCoord);
+            vec4 white = vec4(1.0, 1.0, 1.0, 1.0);
+            if (p < 0.5) {
+                float w = smoothstep(0.0, 0.5, p);
+                gl_FragColor = mix(colA, white, w);
+            } else {
+                float w = smoothstep(0.5, 1.0, p);
+                gl_FragColor = mix(white, colB, w);
+            }
+        }
+    """
+
+    const val SLIDE_LEFT_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = smoothstep(0.0, 1.0, clamp(uProgress, 0.0, 1.0));
+            float splitX = 1.0 - p;
+            if (vTexCoord.x < splitX) {
+                vec2 uvA = vec2(clamp(vTexCoord.x + p, 0.0, 1.0), vTexCoord.y);
+                gl_FragColor = texture2D(uTexA, uvA);
+            } else {
+                vec2 uvB = vec2(clamp(vTexCoord.x - splitX, 0.0, 1.0), vTexCoord.y);
+                gl_FragColor = texture2D(uTexB, uvB);
+            }
+        }
+    """
+
+    const val SLIDE_RIGHT_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = smoothstep(0.0, 1.0, clamp(uProgress, 0.0, 1.0));
+            if (vTexCoord.x < p) {
+                vec2 uvB = vec2(clamp(1.0 - p + vTexCoord.x, 0.0, 1.0), vTexCoord.y);
+                gl_FragColor = texture2D(uTexB, uvB);
+            } else {
+                vec2 uvA = vec2(clamp(vTexCoord.x - p, 0.0, 1.0), vTexCoord.y);
+                gl_FragColor = texture2D(uTexA, uvA);
+            }
+        }
+    """
+
+    const val ZOOM_BLUR_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = clamp(uProgress, 0.0, 1.0);
+            float alpha = smoothstep(0.25, 0.75, p);
+            float bell = sin(p * 3.14159265);
+            vec2 center = vec2(0.5, 0.5);
+            vec2 toCenter = center - vTexCoord;
+
+            vec2 zoomA = center + (vTexCoord - center) * (1.0 - 0.35 * p);
+            vec2 zoomB = center + (vTexCoord - center) * (1.30 - 0.30 * p);
+
+            vec4 sumA = vec4(0.0);
+            vec4 sumB = vec4(0.0);
+            float totalW = 0.0;
+            for (int i = 0; i < 6; i++) {
+                float fi = float(i) / 5.0;
+                float w = 1.0 - fi * 0.5;
+                vec2 radialStep = toCenter * (0.08 * bell * fi);
+                sumA += texture2D(uTexA, clamp(zoomA + radialStep, 0.0, 1.0)) * w;
+                sumB += texture2D(uTexB, clamp(zoomB - radialStep, 0.0, 1.0)) * w;
+                totalW += w;
+            }
+            gl_FragColor = mix(sumA / totalW, sumB / totalW, alpha);
+        }
+    """
+
+    const val LUMA_WIPE_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = clamp(uProgress, 0.0, 1.0);
+            vec4 colA = texture2D(uTexA, vTexCoord);
+            vec4 colB = texture2D(uTexB, vTexCoord);
+            float lumaB = dot(colB.rgb, vec3(0.2126, 0.7152, 0.0722));
+            float mapVal = lumaB * 0.65 + vTexCoord.x * 0.35;
+            float softness = 0.14;
+            float threshold = p * (1.0 + softness * 2.0) - softness;
+            float mask = smoothstep(threshold - softness, threshold + softness, mapVal);
+            gl_FragColor = mix(colB, colA, mask);
+        }
+    """
+
+    fun fragmentShaderFor(type: TransitionType): String? = when (type) {
+        TransitionType.CROSS_DISSOLVE -> CROSS_DISSOLVE_FRAGMENT_SHADER
+        TransitionType.WHIP_PAN -> WHIP_PAN_FRAGMENT_SHADER
+        TransitionType.FADE_WHITE -> FADE_WHITE_FRAGMENT_SHADER
+        TransitionType.SLIDE_LEFT -> SLIDE_LEFT_FRAGMENT_SHADER
+        TransitionType.SLIDE_RIGHT -> SLIDE_RIGHT_FRAGMENT_SHADER
+        TransitionType.ZOOM_BLUR -> ZOOM_BLUR_FRAGMENT_SHADER
+        TransitionType.LUMA_WIPE -> LUMA_WIPE_FRAGMENT_SHADER
+        TransitionType.CUT, TransitionType.MATCH_CUT, TransitionType.FADE_BLACK -> null
+    }
 }

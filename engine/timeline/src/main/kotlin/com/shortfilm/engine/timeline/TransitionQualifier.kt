@@ -33,6 +33,8 @@ data class QualifiedTransition(
 object TransitionQualifier {
 
     const val MIN_OVERLAP_MS: Long = 180L
+    const val MIN_UI_DURATION_MS: Long = 200L
+    const val MAX_UI_DURATION_MS: Long = 700L
     const val MATCH_CUT_MIN_SIMILARITY: Float = 0.65f
 
     fun qualifyTransition(
@@ -42,36 +44,92 @@ object TransitionQualifier {
         incomingMovement: CameraMovement,
         outgoingVisual: ShotBoundaryVisualProfile?,
         incomingVisual: ShotBoundaryVisualProfile?,
-        maxAllowedOverlapMs: Long
+        maxAllowedOverlapMs: Long,
+        requestedDurationMs: Long? = null
     ): QualifiedTransition = when (requestedType) {
         TransitionType.CUT -> QualifiedTransition(TransitionType.CUT, overlapMs = 0L)
         TransitionType.FADE_BLACK -> QualifiedTransition(TransitionType.FADE_BLACK, overlapMs = 0L)
-        TransitionType.CROSS_DISSOLVE -> qualifyCrossDissolve(renderProfile, maxAllowedOverlapMs)
-        TransitionType.WHIP_PAN -> qualifyWhipPan(outgoingMovement, incomingMovement, maxAllowedOverlapMs)
+        TransitionType.CROSS_DISSOLVE -> qualifyTimedBridge(
+            type = TransitionType.CROSS_DISSOLVE,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 420L else 300L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.FADE_WHITE -> qualifyTimedBridge(
+            type = TransitionType.FADE_WHITE,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 340L else 280L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.SLIDE_LEFT -> qualifyTimedBridge(
+            type = TransitionType.SLIDE_LEFT,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 380L else 300L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.SLIDE_RIGHT -> qualifyTimedBridge(
+            type = TransitionType.SLIDE_RIGHT,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 380L else 300L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.ZOOM_BLUR -> qualifyTimedBridge(
+            type = TransitionType.ZOOM_BLUR,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 360L else 280L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.LUMA_WIPE -> qualifyTimedBridge(
+            type = TransitionType.LUMA_WIPE,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 440L else 340L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
+        TransitionType.WHIP_PAN -> qualifyWhipPan(
+            outgoingMovement = outgoingMovement,
+            incomingMovement = incomingMovement,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
         TransitionType.MATCH_CUT -> qualifyMatchCut(outgoingVisual, incomingVisual)
     }
 
     fun qualifyCrossDissolve(
         renderProfile: RenderProfile,
-        maxAllowedOverlapMs: Long
+        maxAllowedOverlapMs: Long,
+        requestedDurationMs: Long? = null
+    ): QualifiedTransition = qualifyTimedBridge(
+        type = TransitionType.CROSS_DISSOLVE,
+        defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 420L else 300L,
+        maxAllowedOverlapMs = maxAllowedOverlapMs,
+        requestedDurationMs = requestedDurationMs
+    )
+
+    private fun qualifyTimedBridge(
+        type: TransitionType,
+        defaultDurationMs: Long,
+        maxAllowedOverlapMs: Long,
+        requestedDurationMs: Long?
     ): QualifiedTransition {
-        val preferred = if (renderProfile == RenderProfile.CINEMATIC) 420L else 300L
-        val overlap = preferred.coerceAtMost(maxAllowedOverlapMs)
+        val target = requestedDurationMs?.coerceIn(MIN_UI_DURATION_MS, MAX_UI_DURATION_MS)
+            ?: defaultDurationMs
+        val overlap = target.coerceAtMost(maxAllowedOverlapMs)
         return if (overlap < MIN_OVERLAP_MS) {
             QualifiedTransition(
                 effectiveType = TransitionType.CUT,
                 overlapMs = 0L,
-                fallbackReason = "Réserve temporelle insuffisante pour Cross Dissolve ($maxAllowedOverlapMs ms)"
+                fallbackReason = "Réserve temporelle insuffisante pour ${type.labelFr} ($maxAllowedOverlapMs ms)"
             )
         } else {
-            QualifiedTransition(effectiveType = TransitionType.CROSS_DISSOLVE, overlapMs = overlap)
+            QualifiedTransition(effectiveType = type, overlapMs = overlap)
         }
     }
 
     fun qualifyWhipPan(
         outgoingMovement: CameraMovement,
         incomingMovement: CameraMovement,
-        maxAllowedOverlapMs: Long
+        maxAllowedOverlapMs: Long,
+        requestedDurationMs: Long? = null
     ): QualifiedTransition {
         val outVec = movementVector(outgoingMovement)
         val inVec = movementVector(incomingMovement)
@@ -94,7 +152,8 @@ object TransitionQualifier {
         }
 
         val chosen = outVec ?: inVec!!
-        val overlap = 240L.coerceAtMost(maxAllowedOverlapMs)
+        val preferred = requestedDurationMs?.coerceIn(MIN_UI_DURATION_MS, MAX_UI_DURATION_MS) ?: 240L
+        val overlap = preferred.coerceAtMost(maxAllowedOverlapMs)
         return if (overlap < MIN_OVERLAP_MS) {
             QualifiedTransition(
                 effectiveType = TransitionType.CUT,

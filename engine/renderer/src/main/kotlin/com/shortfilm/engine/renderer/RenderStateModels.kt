@@ -4,11 +4,17 @@ import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
 import com.shortfilm.engine.timeline.FilmTimeline
 
 data class RenderRequestOptions(
     val colorGradingOverride: ColorGradingProfile? = null,
+    val lutIntensity: Float = 1.0f,
+    val visualEffects: List<VisualEffectSpec> = emptyList(),
     val speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
+    val transitionOverridesByShotId: Map<String, TransitionType> = emptyMap(),
+    val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
     val shortEdgePx: Int = 1080,

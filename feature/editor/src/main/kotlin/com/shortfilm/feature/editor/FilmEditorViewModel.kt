@@ -12,6 +12,9 @@ import com.shortfilm.domain.model.ExportResolution
 import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.TemplateRepository
 import com.shortfilm.engine.analyzer.SourceAnalyzer
@@ -29,13 +32,22 @@ import javax.inject.Inject
 
 data class EditorControlsState(
     val colorGradingOverride: ColorGradingProfile? = null,
+    val lutIntensity: Float = 1.0f,
+    val visualEffectIntensities: Map<VisualEffectType, Float> = emptyMap(),
     val speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
+    val transitionOverridesByShotId: Map<String, TransitionType> = emptyMap(),
+    val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
     val selectedResolution: ExportResolution = ExportResolution.FULL_HD_1080P,
     val multiVersionExport: Boolean = false,
     val selectedClipIndex: Int = 0
-)
+) {
+    val activeVisualEffects: List<VisualEffectSpec>
+        get() = visualEffectIntensities
+            .filterValues { it > 0.005f }
+            .map { (type, intensity) -> VisualEffectSpec(type, intensity.coerceIn(0f, 1f)) }
+}
 
 data class FilmEditorUiState(
     val isAnalyzing: Boolean = true,
@@ -102,11 +114,24 @@ class FilmEditorViewModel @Inject constructor(
                     totalDurationMs = maxOf(activeSpec.targetDurationSec * 1_000L, 45_000L)
                 )
             }
+        val isCreatorMode = project.experienceMode == ExperienceMode.CREATOR
         val timeline = timelineGenerator.generate(
             project = project,
             autoWindowsByTakeId = autoWindows,
-            colorGradingOverride = controls.colorGradingOverride,
-            speedOverridesByShotId = controls.speedOverridesByShotId,
+            colorGradingOverride = if (isCreatorMode) controls.colorGradingOverride else null,
+            lutIntensityOverride = if (isCreatorMode) controls.lutIntensity else null,
+            visualEffectsOverride = if (isCreatorMode && controls.activeVisualEffects.isNotEmpty()) {
+                controls.activeVisualEffects
+            } else {
+                null
+            },
+            speedOverridesByShotId = if (isCreatorMode) controls.speedOverridesByShotId else emptyMap(),
+            transitionOverridesByShotId = if (isCreatorMode) controls.transitionOverridesByShotId else emptyMap(),
+            transitionDurationOverridesMsByShotId = if (isCreatorMode) {
+                controls.transitionDurationOverridesMsByShotId
+            } else {
+                emptyMap()
+            },
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
             shortEdgePx = effectiveRes.shortEdgePx,
@@ -196,8 +221,53 @@ class FilmEditorViewModel @Inject constructor(
         }
     }
 
-    fun selectColorGrading(profile: ColorGradingProfile) {
+    fun selectColorGrading(profile: ColorGradingProfile?) {
         controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = profile)
+    }
+
+    fun setLutIntensity(intensity: Float) {
+        controlsFlow.value = controlsFlow.value.copy(lutIntensity = intensity.coerceIn(0f, 1f))
+    }
+
+    fun toggleVisualEffect(type: VisualEffectType, enabled: Boolean) {
+        val updated = controlsFlow.value.visualEffectIntensities.toMutableMap()
+        if (enabled) {
+            updated[type] = (updated[type]?.takeIf { it > 0.05f }) ?: 0.55f
+        } else {
+            updated.remove(type)
+        }
+        controlsFlow.value = controlsFlow.value.copy(visualEffectIntensities = updated)
+    }
+
+    fun setVisualEffectIntensity(type: VisualEffectType, intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        val updated = controlsFlow.value.visualEffectIntensities.toMutableMap()
+        if (clamped <= 0.005f) {
+            updated.remove(type)
+        } else {
+            updated[type] = clamped
+        }
+        controlsFlow.value = controlsFlow.value.copy(visualEffectIntensities = updated)
+    }
+
+    fun selectTransitionForShot(projectShotId: String, transitionType: TransitionType?) {
+        val updated = controlsFlow.value.transitionOverridesByShotId.toMutableMap()
+        if (transitionType == null) {
+            updated.remove(projectShotId)
+        } else {
+            updated[projectShotId] = transitionType
+        }
+        controlsFlow.value = controlsFlow.value.copy(transitionOverridesByShotId = updated)
+    }
+
+    fun setTransitionDurationForShot(projectShotId: String, durationMs: Long?) {
+        val updated = controlsFlow.value.transitionDurationOverridesMsByShotId.toMutableMap()
+        if (durationMs == null) {
+            updated.remove(projectShotId)
+        } else {
+            updated[projectShotId] = durationMs.coerceIn(200L, 700L)
+        }
+        controlsFlow.value = controlsFlow.value.copy(transitionDurationOverridesMsByShotId = updated)
     }
 
     fun selectSpeedForShot(projectShotId: String, speedProfile: SpeedProfile) {

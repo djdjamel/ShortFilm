@@ -330,8 +330,8 @@ class EndToEndCatalogQualificationTest {
         assertThat(ForegroundServiceTypeSelector.resolveForegroundServiceType(36))
             .isEqualTo(ForegroundServiceTypeSelector.TYPE_MEDIA_PROCESSING)
 
-        // 7. 100% free model (all LUTs & 4K unlocked) + take retention preference & selection
-        assertThat(ColorGradingProfile.entries).hasSize(6)
+        // 7. 100% free model (all 8 LUTs & 4K unlocked) + take retention preference & selection
+        assertThat(ColorGradingProfile.entries).hasSize(8)
         assertThat(ExportResolution.entries).contains(ExportResolution.UHD_4K)
         val retentionOff = UserSettings(keepUnusedTakes = false)
         assertThat(retentionOff.keepUnusedTakes).isFalse()

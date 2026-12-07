@@ -25,9 +25,7 @@ object TransitionTimelineReconciler {
         for (i in 0 until working.lastIndex) {
             val outClip = working[i]
             val inClip = working[i + 1]
-            val expectsBridge = outClip.overlapOutMs > 0L &&
-                (outClip.transitionOut == TransitionType.CROSS_DISSOLVE ||
-                    outClip.transitionOut == TransitionType.WHIP_PAN)
+            val expectsBridge = outClip.overlapOutMs > 0L && outClip.transitionOut.isBridgedTransition
 
             if (!expectsBridge) continue
 

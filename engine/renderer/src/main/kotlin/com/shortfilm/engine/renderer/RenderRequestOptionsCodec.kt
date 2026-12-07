@@ -2,14 +2,27 @@ package com.shortfilm.engine.renderer
 
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.SpeedProfile
+import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
+private data class VisualEffectOptionDto(
+    val typeId: String,
+    val intensity: Float = 0.5f
+)
+
+@Serializable
 private data class RenderRequestOptionsDto(
     val colorGradingId: String? = null,
+    val lutIntensity: Float = 1.0f,
+    val visualEffects: List<VisualEffectOptionDto> = emptyList(),
     val speedOverrides: Map<String, String> = emptyMap(),
+    val transitionOverrides: Map<String, String> = emptyMap(),
+    val transitionDurationOverridesMs: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
     val shortEdgePx: Int = 1080,
@@ -17,8 +30,8 @@ private data class RenderRequestOptionsDto(
 )
 
 /**
- * Serializes/deserializes [RenderRequestOptions] into `RenderJob.optionsJson` so
- * interrupted renders can be relaunched with identical settings.
+ * Serializes/deserializes [RenderRequestOptions] into `RenderJob.optionsJson` and Intent/Navigation
+ * arguments so interrupted renders and Creator Mode parameters preserve full fidelity.
  */
 object RenderRequestOptionsCodec {
 
@@ -30,7 +43,13 @@ object RenderRequestOptionsCodec {
     fun encode(options: RenderRequestOptions): String {
         val dto = RenderRequestOptionsDto(
             colorGradingId = options.colorGradingOverride?.id,
+            lutIntensity = options.lutIntensity.coerceIn(0f, 1f),
+            visualEffects = options.visualEffects.map {
+                VisualEffectOptionDto(it.type.id, it.clampedIntensity)
+            },
             speedOverrides = options.speedOverridesByShotId.mapValues { (_, profile) -> profile.id },
+            transitionOverrides = options.transitionOverridesByShotId.mapValues { (_, tr) -> tr.id },
+            transitionDurationOverridesMs = options.transitionDurationOverridesMsByShotId,
             keepOriginalAudio = options.keepOriginalAudio,
             showOpeningTitle = options.showOpeningTitle,
             shortEdgePx = options.shortEdgePx,
@@ -46,9 +65,22 @@ object RenderRequestOptionsCodec {
         }.getOrNull() ?: return RenderRequestOptions()
         return RenderRequestOptions(
             colorGradingOverride = dto.colorGradingId?.takeIf { it.isNotBlank() }?.let(ColorGradingProfile::fromId),
+            lutIntensity = dto.lutIntensity.coerceIn(0f, 1f),
+            visualEffects = dto.visualEffects.mapNotNull { item ->
+                val type = VisualEffectType.fromIdStrict(item.typeId) ?: return@mapNotNull null
+                VisualEffectSpec(type = type, intensity = item.intensity.coerceIn(0f, 1f))
+            },
             speedOverridesByShotId = dto.speedOverrides
                 .filterKeys { it.isNotBlank() }
                 .mapValues { (_, id) -> SpeedProfile.fromId(id) },
+            transitionOverridesByShotId = dto.transitionOverrides
+                .filterKeys { it.isNotBlank() }
+                .mapNotNull { (k, id) ->
+                    TransitionType.fromIdStrict(id)?.let { k to it }
+                }
+                .toMap(),
+            transitionDurationOverridesMsByShotId = dto.transitionDurationOverridesMs
+                .filterKeys { it.isNotBlank() },
             keepOriginalAudio = dto.keepOriginalAudio,
             showOpeningTitle = dto.showOpeningTitle,
             shortEdgePx = dto.shortEdgePx,

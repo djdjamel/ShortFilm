@@ -6,6 +6,7 @@ import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
 
 data class TimelineClip(
     val projectShotId: String,
@@ -60,6 +61,9 @@ data class FilmTimeline(
     val outputWidth: Int,
     val outputHeight: Int,
     val colorGrading: ColorGradingProfile,
+    val lutIntensity: Float = 1.0f,
+    val visualEffects: List<VisualEffectSpec> = emptyList(),
+    val titleTypography: String = "",
     val keepOriginalAudio: Boolean,
     val showOpeningTitle: Boolean,
     val musicAssetPath: String,

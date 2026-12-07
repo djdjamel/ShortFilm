@@ -29,18 +29,45 @@ import com.google.common.collect.ImmutableList
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import com.shortfilm.engine.timeline.SpeedCurveCalculator
 
 @OptIn(UnstableApi::class)
 object CinemaEffectsFactory {
 
     /**
-     * Crée la LUT 3D cubique (17x17x17) correspondant au profil d'étalonnage demandé.
-     * Requiert que la Composition soit en mode SDR (via HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).
+     * Crée la LUT 3D cubique (17x17x17) correspondant au profil d'étalonnage demandé et son intensité.
+     * Retourne `null` lorsque [intensity] <= 0.005f pour éviter une passe inutile.
      */
-    fun createLut3DEffect(profile: ColorGradingProfile): Effect {
-        val cube = CinemaLut3DGenerator.getOrBuildCube(profile)
+    fun createLut3DEffect(
+        profile: ColorGradingProfile,
+        intensity: Float = 1.0f
+    ): Effect? {
+        val clamped = intensity.coerceIn(0f, 1f)
+        if (clamped <= 0.005f) return null
+        val cube = CinemaLut3DGenerator.getOrBuildCube(profile, clamped)
         return SingleColorLut.createFromCube(cube)
+    }
+
+    /**
+     * Construit l'effet GPU passe unique regroupant grain, vignettage et halo lumineux,
+     * ou `null` si aucun effet n'a d'intensité active.
+     */
+    fun createPostProcessEffect(effects: List<VisualEffectSpec>): Effect? {
+        if (effects.isEmpty()) return null
+        val grain = effects.filter { it.type == VisualEffectType.FILM_GRAIN }
+            .maxOfOrNull { it.clampedIntensity } ?: 0f
+        val vignette = effects.filter { it.type == VisualEffectType.VIGNETTE }
+            .maxOfOrNull { it.clampedIntensity } ?: 0f
+        val glow = effects.filter { it.type == VisualEffectType.GLOW_HALATION }
+            .maxOfOrNull { it.clampedIntensity } ?: 0f
+        if (grain <= 0.005f && vignette <= 0.005f && glow <= 0.005f) return null
+        return CinemaPostProcessGlEffect(
+            grainIntensity = grain,
+            vignetteIntensity = vignette,
+            glowIntensity = glow
+        )
     }
 
     /**

@@ -12,14 +12,29 @@ object CinemaLut3DGenerator {
 
     const val CUBE_SIZE = 17
 
-    private val cubeCache = HashMap<ColorGradingProfile, Array<Array<IntArray>>>()
+    private data class LutCacheKey(
+        val profile: ColorGradingProfile,
+        val intensityPct: Int
+    )
+
+    private val cubeCache = HashMap<LutCacheKey, Array<Array<IntArray>>>()
 
     @Synchronized
-    fun getOrBuildCube(profile: ColorGradingProfile): Array<Array<IntArray>> {
-        return cubeCache.getOrPut(profile) { buildCube(profile) }
+    fun getOrBuildCube(
+        profile: ColorGradingProfile,
+        intensity: Float = 1.0f
+    ): Array<Array<IntArray>> {
+        val pct = (intensity.coerceIn(0f, 1f) * 100f).roundToInt()
+        return cubeCache.getOrPut(LutCacheKey(profile, pct)) {
+            buildCube(profile, pct / 100f)
+        }
     }
 
-    internal fun buildCube(profile: ColorGradingProfile): Array<Array<IntArray>> {
+    internal fun buildCube(
+        profile: ColorGradingProfile,
+        intensity: Float = 1.0f
+    ): Array<Array<IntArray>> {
+        val alpha = intensity.coerceIn(0f, 1f)
         val n = CUBE_SIZE
         val maxIdx = (n - 1).toFloat()
         return Array(n) { rIdx ->
@@ -28,7 +43,10 @@ object CinemaLut3DGenerator {
                 val gIn = gIdx / maxIdx
                 IntArray(n) { bIdx ->
                     val bIn = bIdx / maxIdx
-                    val (rOut, gOut, bOut) = transformSample(profile, rIn, gIn, bIn)
+                    val (rGraded, gGraded, bGraded) = transformSample(profile, rIn, gIn, bIn)
+                    val rOut = rIn + (rGraded - rIn) * alpha
+                    val gOut = gIn + (gGraded - gIn) * alpha
+                    val bOut = bIn + (bGraded - bIn) * alpha
                     val ri = (rOut * 255f).roundToInt().coerceIn(0, 255)
                     val gi = (gOut * 255f).roundToInt().coerceIn(0, 255)
                     val bi = (bOut * 255f).roundToInt().coerceIn(0, 255)
@@ -38,7 +56,7 @@ object CinemaLut3DGenerator {
         }
     }
 
-    internal fun transformSample(
+    fun transformSample(
         profile: ColorGradingProfile,
         r: Float,
         g: Float,
@@ -110,6 +128,17 @@ object CinemaLut3DGenerator {
                 val cg = sCurve(g * 1.02f, 1.09f)
                 val cb = sCurve(b * 1.03f, 1.09f)
                 adjustSaturation(cr, cg, cb, 1.06f)
+            }
+            ColorGradingProfile.BLACK_AND_WHITE -> {
+                val contrasted = sCurve(luma, 1.18f)
+                Triple(contrasted, contrasted, contrasted)
+            }
+            ColorGradingProfile.SEPIA -> {
+                val mono = sCurve(luma, 1.08f)
+                val sr = (mono * 1.14f + 0.045f).coerceIn(0f, 1f)
+                val sg = (mono * 0.93f + 0.020f).coerceIn(0f, 1f)
+                val sb = (mono * 0.68f).coerceIn(0f, 1f)
+                Triple(sr, sg, sb)
             }
         }
         return applyHighlightRollOff(graded.first, graded.second, graded.third)

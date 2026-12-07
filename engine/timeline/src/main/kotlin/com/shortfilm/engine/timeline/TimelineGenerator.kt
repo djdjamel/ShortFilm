@@ -8,6 +8,7 @@ import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
 import javax.inject.Inject
 
 class TimelineGenerator @Inject constructor() {
@@ -31,7 +32,11 @@ class TimelineGenerator @Inject constructor() {
         project: FilmProject,
         autoWindowsByTakeId: Map<String, Pair<Long, Long>> = emptyMap(),
         colorGradingOverride: ColorGradingProfile? = null,
+        lutIntensityOverride: Float? = null,
+        visualEffectsOverride: List<VisualEffectSpec>? = null,
         speedOverridesByShotId: Map<String, SpeedProfile> = emptyMap(),
+        transitionOverridesByShotId: Map<String, TransitionType> = emptyMap(),
+        transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
         renderProfileOverride: RenderProfile? = null,
         aspectRatioOverride: AspectRatio? = null,
         keepOriginalAudio: Boolean = false,
@@ -45,6 +50,8 @@ class TimelineGenerator @Inject constructor() {
         val effectiveAspectRatio = aspectRatioOverride ?: project.aspectRatio
         val spec = project.template.profileSpec(effectiveRenderProfile)
         val effectiveGrading = colorGradingOverride ?: spec.colorGrading
+        val effectiveLutIntensity = (lutIntensityOverride ?: 1.0f).coerceIn(0f, 1f)
+        val effectiveVisualEffects = visualEffectsOverride ?: emptyList()
 
         val (outW, outH) = resolveDimensions(effectiveAspectRatio, shortEdgePx)
 
@@ -61,6 +68,9 @@ class TimelineGenerator @Inject constructor() {
                 outputWidth = outW,
                 outputHeight = outH,
                 colorGrading = effectiveGrading,
+                lutIntensity = effectiveLutIntensity,
+                visualEffects = effectiveVisualEffects,
+                titleTypography = spec.titleTypography,
                 keepOriginalAudio = keepOriginalAudio,
                 showOpeningTitle = showOpeningTitle,
                 musicAssetPath = spec.musicAssetPath,
@@ -212,21 +222,27 @@ class TimelineGenerator @Inject constructor() {
 
             val outVisual = boundaryProfilesByShotId[outDraft.shot.id]?.second
             val inVisual = boundaryProfilesByShotId[inDraft.shot.id]?.first
+            val requestedTransition = transitionOverridesByShotId[outDraft.shot.id]
+                ?: outDraft.shot.templateShot.transitionOut
+            val requestedDurationMs = transitionDurationOverridesMsByShotId[outDraft.shot.id]
             val qualified = TransitionQualifier.qualifyTransition(
-                requestedType = outDraft.shot.templateShot.transitionOut,
+                requestedType = requestedTransition,
                 renderProfile = effectiveRenderProfile,
                 outgoingMovement = outDraft.shot.templateShot.cameraMovement,
                 incomingMovement = inDraft.shot.templateShot.cameraMovement,
                 outgoingVisual = outVisual,
                 incomingVisual = inVisual,
-                maxAllowedOverlapMs = maxAllowedOverlap
+                maxAllowedOverlapMs = maxAllowedOverlap,
+                requestedDurationMs = requestedDurationMs
             )
             seamTransitions += qualified
             prevOverlapMs = qualified.overlapMs
         }
         // Dernière sortie (transition finale vers le noir / fin du film)
+        val lastRequested = transitionOverridesByShotId[drafts.last().shot.id]
+            ?: drafts.last().shot.templateShot.transitionOut
         seamTransitions += QualifiedTransition(
-            effectiveType = drafts.last().shot.templateShot.transitionOut,
+            effectiveType = lastRequested,
             overlapMs = 0L
         )
 
@@ -297,7 +313,8 @@ class TimelineGenerator @Inject constructor() {
                 transitionOut = transitionOut,
                 fadeInDurationMs = fadeIn,
                 fadeOutDurationMs = fadeOut,
-                requestedTransitionOut = pShot.templateShot.transitionOut,
+                requestedTransitionOut = transitionOverridesByShotId[pShot.id]
+                    ?: pShot.templateShot.transitionOut,
                 overlapInMs = overlapIn,
                 overlapOutMs = overlapOut,
                 whipPanAxisX = outSeam.whipPanAxis.dirX,
@@ -328,6 +345,9 @@ class TimelineGenerator @Inject constructor() {
             outputWidth = outW,
             outputHeight = outH,
             colorGrading = effectiveGrading,
+            lutIntensity = effectiveLutIntensity,
+            visualEffects = effectiveVisualEffects,
+            titleTypography = spec.titleTypography,
             keepOriginalAudio = keepOriginalAudio,
             showOpeningTitle = showOpeningTitle,
             musicAssetPath = spec.musicAssetPath,
