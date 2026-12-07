@@ -132,7 +132,7 @@ Gouverné par `TemplatePackCatalogDto` / `TemplatePackEntryDto` et `WorkManagerT
 | `minSourceDurationMs` | `Long` | `targetDurationMs..60000` | Seuil minimum conseillé pendant l'enregistrement guidé |
 | `stabilizationRequired` | `Boolean` | `true` | Active la stabilisation CameraX matérielle quand disponible |
 | `allowSlowMotion` | `Boolean` | `false` | Autorise le ralenti automatique (`SLOW_MO` en Cinematic / `SPEED_RAMP` en Social) si la source dépasse `3s` ou `48fps+` |
-| `transitionOut` | `String?` | `null` (omis = hérite `renderProfile.defaultTransition`) | Valeur explicite dans `TransitionType` si ce plan impose une transition spécifique (ex. `"fade_black"` final, `"whip_pan"`, `"match_cut"`, `"slide_left"`, `"fade_white"`, etc.) |
+| `transitionOut` | `String?` | En `v3` : `null` (omis = hérite `renderProfile.defaultTransition`) ; en `v1`/`v2` : migré vers `"cut"` | En **`schemaVersion = 3`**, l'omission de `transitionOut` (`null`) hérite de `renderProfile.defaultTransition`. En **`schemaVersion = 1` ou `2`**, pour préserver exactement le comportement historique sans surprise, `TemplateSchemaMigrator` matérialise tout `transitionOut` omis en `"cut"`. Une valeur explicite (`"fade_black"`, `"whip_pan"`, `"slide_left"`, etc.) est toujours conservée quelle que soit la version. |
 | `scoringWeights` | `ScoringWeightsJsonDto` | `{sharpness: 0.30, motion: 0.25, exposure: 0.25, framing: 0.20}` | Voir normalisation ci-dessous |
 
 ### Normalisation automatique de `scoringWeights`

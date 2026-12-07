@@ -17,7 +17,23 @@ object TemplateSchemaMigrator {
             )
         }
         val upgraded = if (dto.schemaVersion < CURRENT_SCHEMA_VERSION) {
-            dto.copy(schemaVersion = CURRENT_SCHEMA_VERSION)
+            // Préserve la sémantique historique v1/v2 : une transitionOut omise valait "cut"
+            // (alors qu'en v3 elle vaut null = héritage de renderProfile.defaultTransition).
+            val migratedScenes = dto.scenes.map { scene ->
+                scene.copy(
+                    shots = scene.shots.map { shot ->
+                        if (shot.transitionOut == null) {
+                            shot.copy(transitionOut = "cut")
+                        } else {
+                            shot
+                        }
+                    }
+                )
+            }
+            dto.copy(
+                schemaVersion = CURRENT_SCHEMA_VERSION,
+                scenes = migratedScenes
+            )
         } else {
             dto
         }
