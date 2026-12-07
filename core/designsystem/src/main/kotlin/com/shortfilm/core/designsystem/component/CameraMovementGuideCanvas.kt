@@ -41,8 +41,23 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Guide vectoriel synthétique animé illustrant en temps réel le cadrage recommandé
- * et la trajectoire caméra attendue pour chacun des 10 mouvements cinématographiques.
+ * Superposition dédiée aux repères de cadrage (tiers, centre, horizon, lignes de fuite, macro),
+ * indépendante de toute animation de mouvement afin de pouvoir s'afficher par-dessus une vidéo réelle.
+ */
+@Composable
+fun FramingGuideOverlayCanvas(
+    framingGuide: FramingGuide,
+    modifier: Modifier = Modifier,
+    lineColor: Color = Color.White.copy(alpha = 0.22f)
+) {
+    Canvas(modifier = modifier) {
+        drawFramingOverlay(framingGuide, lineColor)
+    }
+}
+
+/**
+ * Guide vectoriel synthétique animé servant uniquement de repli visuel lorsque la ressource vidéo
+ * réelle du mouvement (`guides/movements/{id}.mp4`) n'est pas encore intégrée dans les assets.
  */
 @Composable
 fun CameraMovementGuideCanvas(
@@ -50,7 +65,8 @@ fun CameraMovementGuideCanvas(
     framingGuide: FramingGuide,
     modifier: Modifier = Modifier,
     accentColor: Color = CinemaGold,
-    showLabelOverlay: Boolean = true
+    showLabelOverlay: Boolean = true,
+    showFramingOverlay: Boolean = true
 ) {
     val transition = rememberInfiniteTransition(label = "camera_movement_guide")
     val progress by transition.animateFloat(
@@ -79,8 +95,13 @@ fun CameraMovementGuideCanvas(
             .background(Color(0xFF0E131C))
             .border(1.dp, CinemaSurfaceVariant, shape)
     ) {
+        if (showFramingOverlay) {
+            FramingGuideOverlayCanvas(
+                framingGuide = framingGuide,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawFramingOverlay(framingGuide)
             drawMovementAnimation(movement, progress, pulse, accentColor)
         }
 
@@ -99,8 +120,7 @@ fun CameraMovementGuideCanvas(
     }
 }
 
-private fun DrawScope.drawFramingOverlay(guide: FramingGuide) {
-    val gridColor = Color.White.copy(alpha = 0.16f)
+private fun DrawScope.drawFramingOverlay(guide: FramingGuide, gridColor: Color) {
     val dashed = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
     when (guide) {
         FramingGuide.RULE_OF_THIRDS -> {

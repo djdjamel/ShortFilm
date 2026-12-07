@@ -90,7 +90,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shortfilm.core.camera.GuidedCameraSessionController
 import com.shortfilm.core.camera.RecordingSessionState
 import com.shortfilm.core.common.DurationFormatters
-import com.shortfilm.core.designsystem.component.CameraMovementGuideCanvas
 import com.shortfilm.core.designsystem.component.CinemaBadge
 import com.shortfilm.core.designsystem.theme.CinemaCrimson
 import com.shortfilm.core.designsystem.theme.CinemaGold
@@ -292,6 +291,7 @@ private fun GuidedCameraScreen(
     val telemetry by controller.telemetry.collectAsStateWithLifecycle()
 
     var showReferenceCard by remember { mutableStateOf(true) }
+    var showExpandedMovementGuide by remember { mutableStateOf(false) }
     var lastTapFocusOffset by remember { mutableStateOf<Offset?>(null) }
 
     LaunchedEffect(lastTapFocusOffset) {
@@ -364,6 +364,21 @@ private fun GuidedCameraScreen(
     }
 
     val accent = parseHexColorOrDefault(project.template.accentHex)
+
+    if (showExpandedMovementGuide) {
+        MovementVideoPreviewDialog(
+            shotTitle = "%02d · %s (%s)".format(
+                state.activeShotIndex + 1,
+                activeTemplateShot.title,
+                activeTemplateShot.shotType.labelFr
+            ),
+            movement = activeTemplateShot.cameraMovement,
+            framingGuide = activeTemplateShot.framingGuide,
+            instructionText = activeTemplateShot.instruction,
+            accentColor = accent,
+            onDismiss = { showExpandedMovementGuide = false }
+        )
+    }
     val isRecording = recordingState is RecordingSessionState.RecordingActive
     val elapsedMs = (recordingState as? RecordingSessionState.RecordingActive)?.elapsedMs ?: 0L
     val minDurationMs = activeTemplateShot.minSourceDurationMs
@@ -414,6 +429,7 @@ private fun GuidedCameraScreen(
             reachedMinDuration = reachedMinDuration,
             canSwitchLens = state.capabilities?.hasFrontCamera == true && controller.canSwitchLens(),
             isReferenceVisible = showReferenceCard,
+            isExpandedGuideOpen = showExpandedMovementGuide,
             isFrontCamera = isFrontCamera,
             zoomPresets = state.capabilities?.zoomPresets.orEmpty(),
             currentZoomRatio = currentZoom,
@@ -447,6 +463,7 @@ private fun GuidedCameraScreen(
             },
             onDismissRecommendation = onDismissRecommendation,
             onOpenTakePreview = onOpenTakePreview,
+            onExpandMovementGuide = { showExpandedMovementGuide = true },
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -470,6 +487,7 @@ fun GuidedCameraHudLayout(
     reachedMinDuration: Boolean,
     canSwitchLens: Boolean,
     isReferenceVisible: Boolean,
+    isExpandedGuideOpen: Boolean = false,
     isFrontCamera: Boolean,
     zoomPresets: List<LensZoomPreset>,
     currentZoomRatio: Float,
@@ -486,6 +504,7 @@ fun GuidedCameraHudLayout(
     onShutterClick: () -> Unit,
     onDismissRecommendation: () -> Unit,
     onOpenTakePreview: (VideoTake) -> Unit,
+    onExpandMovementGuide: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val minDurationMs = activeTemplateShot.minSourceDurationMs
@@ -517,7 +536,9 @@ fun GuidedCameraHudLayout(
                     instruction = activeTemplateShot.instruction,
                     movement = activeTemplateShot.cameraMovement,
                     framingGuide = activeTemplateShot.framingGuide,
-                    accentColor = accentColor
+                    accentColor = accentColor,
+                    isPausedExternally = isExpandedGuideOpen,
+                    onClickExpandGuide = onExpandMovementGuide
                 )
             }
         }
@@ -859,7 +880,9 @@ private fun ReferenceInstructionPipCard(
     instruction: String,
     movement: com.shortfilm.domain.model.CameraMovement,
     framingGuide: FramingGuide,
-    accentColor: Color
+    accentColor: Color,
+    isPausedExternally: Boolean = false,
+    onClickExpandGuide: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -872,11 +895,13 @@ private fun ReferenceInstructionPipCard(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        CameraMovementGuideCanvas(
+        MovementVideoGuidePlayer(
             movement = movement,
             framingGuide = framingGuide,
             accentColor = accentColor,
-            showLabelOverlay = false,
+            isPausedExternally = isPausedExternally,
+            showFramingOverlay = true,
+            onClickExpand = onClickExpandGuide,
             modifier = Modifier.size(width = 76.dp, height = 76.dp)
         )
         Column(
