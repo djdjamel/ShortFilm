@@ -1,6 +1,7 @@
 package com.shortfilm.engine.timeline
 
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.RhythmStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -28,6 +29,7 @@ object BeatGridGenerator {
     const val MAX_VALID_BPM = 220
     const val SOCIAL_SNAP_WINDOW_MS = 280L
     const val CINEMATIC_SNAP_WINDOW_MS = 180L
+    const val BEAT_LOCKED_SNAP_WINDOW_MS = 340L
 
     fun isValidBpm(bpm: Int): Boolean = bpm in MIN_VALID_BPM..MAX_VALID_BPM
 
@@ -107,15 +109,17 @@ object BeatGridGenerator {
         beatGrid: BeatGrid,
         renderProfile: RenderProfile,
         minCutMs: Long,
-        maxCutMs: Long
+        maxCutMs: Long,
+        rhythmStyle: RhythmStyle = RhythmStyle.STEADY
     ): Long {
         if (beatGrid.source == BeatGridSource.NONE || minCutMs >= maxCutMs) {
             return targetCutMs.coerceIn(minOf(minCutMs, maxCutMs), maxOf(minCutMs, maxCutMs))
         }
 
-        val maxWindow = when (renderProfile) {
-            RenderProfile.SOCIAL -> SOCIAL_SNAP_WINDOW_MS
-            RenderProfile.CINEMATIC -> CINEMATIC_SNAP_WINDOW_MS
+        val maxWindow = when {
+            rhythmStyle == RhythmStyle.BEAT_LOCKED -> BEAT_LOCKED_SNAP_WINDOW_MS
+            renderProfile == RenderProfile.SOCIAL -> SOCIAL_SNAP_WINDOW_MS
+            else -> CINEMATIC_SNAP_WINDOW_MS
         }
 
         val strongCandidates = beatGrid.strongBeatTimestampsMs
@@ -123,7 +127,7 @@ object BeatGridGenerator {
         val chosenStrong = strongCandidates.minByOrNull { abs(it - targetCutMs) }
         if (chosenStrong != null) return chosenStrong
 
-        if (renderProfile == RenderProfile.SOCIAL) {
+        if (renderProfile == RenderProfile.SOCIAL || rhythmStyle == RhythmStyle.BEAT_LOCKED) {
             val beatCandidates = beatGrid.beatTimestampsMs
                 .filter { it in minCutMs..maxCutMs && abs(it - targetCutMs) <= maxWindow }
             val chosenBeat = beatCandidates.minByOrNull { abs(it - targetCutMs) }

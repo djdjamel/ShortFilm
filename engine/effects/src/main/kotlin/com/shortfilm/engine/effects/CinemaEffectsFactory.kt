@@ -77,23 +77,33 @@ object CinemaEffectsFactory {
     }
 
     /**
-     * Construit l'effet GPU passe unique regroupant grain, vignettage et halo lumineux,
+     * Construit l'effet GPU passe unique regroupant grain, vignettage, halo lumineux,
+     * fuite de lumière, secousse légère, aberration RGB et scintillement,
      * ou `null` si aucun effet n'a d'intensité active.
      */
     fun createPostProcessEffect(effects: List<VisualEffectSpec>): Effect? {
         if (effects.isEmpty()) return null
-        val grain = effects.filter { it.type == VisualEffectType.FILM_GRAIN }
-            .maxOfOrNull { it.clampedIntensity } ?: 0f
-        val vignette = effects.filter { it.type == VisualEffectType.VIGNETTE }
-            .maxOfOrNull { it.clampedIntensity } ?: 0f
-        val glow = effects.filter { it.type == VisualEffectType.GLOW_HALATION }
-            .maxOfOrNull { it.clampedIntensity } ?: 0f
-        if (grain <= 0.005f && vignette <= 0.005f && glow <= 0.005f) return null
-        return CinemaPostProcessGlEffect(
+        fun maxOfType(type: VisualEffectType): Float =
+            effects.filter { it.type == type }.maxOfOrNull { it.clampedIntensity } ?: 0f
+
+        val grain = maxOfType(VisualEffectType.FILM_GRAIN)
+        val vignette = maxOfType(VisualEffectType.VIGNETTE)
+        val glow = maxOfType(VisualEffectType.GLOW_HALATION)
+        val lightLeak = maxOfType(VisualEffectType.LIGHT_LEAK)
+        val cameraShake = maxOfType(VisualEffectType.CAMERA_SHAKE)
+        val rgbSplit = maxOfType(VisualEffectType.RGB_SPLIT)
+        val flicker = maxOfType(VisualEffectType.FLICKER)
+
+        val effect = CinemaPostProcessGlEffect(
             grainIntensity = grain,
             vignetteIntensity = vignette,
-            glowIntensity = glow
+            glowIntensity = glow,
+            lightLeakIntensity = lightLeak,
+            cameraShakeIntensity = cameraShake,
+            rgbSplitIntensity = rgbSplit,
+            flickerIntensity = flicker
         )
+        return if (effect.isNoOp(1080, 1920)) null else effect
     }
 
     /**

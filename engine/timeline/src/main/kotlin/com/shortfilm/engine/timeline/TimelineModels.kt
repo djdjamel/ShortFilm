@@ -4,6 +4,7 @@ import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.AspectRatio
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
@@ -35,7 +36,8 @@ data class TimelineClip(
     val whipPanAxisY: Float = 0f,
     val audioFadeInMs: Long = fadeInDurationMs,
     val audioFadeOutMs: Long = fadeOutDurationMs,
-    val analysisConfidence: AnalysisConfidence = AnalysisConfidence.HIGH
+    val analysisConfidence: AnalysisConfidence = AnalysisConfidence.HIGH,
+    val isCutOnStrongBeat: Boolean = false
 ) {
     /** Durée du segment source sélectionné (avant application du speed profile). */
     val clipDurationMs: Long
@@ -73,5 +75,8 @@ data class FilmTimeline(
     val totalDurationMs: Long,
     val musicBpm: Int = 0,
     val beatGridMs: List<Long> = emptyList(),
-    val beatSyncApplied: Boolean = false
+    val beatSyncApplied: Boolean = false,
+    val rhythmStyle: RhythmStyle = RhythmStyle.STEADY,
+    val transitionSfxAssetPath: String? = null,
+    val sfxVolume: Float = 0.35f
 )

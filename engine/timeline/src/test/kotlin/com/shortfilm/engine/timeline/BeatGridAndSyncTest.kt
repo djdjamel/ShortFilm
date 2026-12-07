@@ -13,6 +13,7 @@ import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.ProjectStatus
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.RenderProfileSpec
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.ScoringWeights
 import com.shortfilm.domain.model.ShotCaptureStatus
 import com.shortfilm.domain.model.ShotType
@@ -180,5 +181,95 @@ class BeatGridAndSyncTest {
         // Deduplicates 100ms/120ms (< 200ms) -> 5 beats at 500ms (~120 BPM)
         assertThat(grid.beatTimestampsMs).containsExactly(100L, 600L, 1_100L, 1_600L, 2_100L).inOrder()
         assertThat(grid.bpm).isEqualTo(120)
+    }
+
+    @Test
+    fun `BEAT_LOCKED uses wider 340ms snap window and PROGRESSIVE_BUILD accelerates middle cuts toward climax`() {
+        val grid = BeatGridGenerator.generateFromBpm(bpm = 120, totalDurationMs = 10_000L)
+        val beatLockedSnap = BeatGridGenerator.snapCutTimestampMs(
+            targetCutMs = 2_310L,
+            beatGrid = grid,
+            renderProfile = RenderProfile.CINEMATIC,
+            minCutMs = 1_800L,
+            maxCutMs = 2_700L,
+            rhythmStyle = RhythmStyle.BEAT_LOCKED
+        )
+        assertThat(beatLockedSnap).isEqualTo(2_000L)
+
+        val baseShot = TemplateShot(
+            id = "b1",
+            sceneId = "sc1",
+            sceneTitle = "Trailer",
+            orderIndex = 0,
+            title = "Opening",
+            shotType = ShotType.WIDE,
+            cameraMovement = CameraMovement.STATIC,
+            framingGuide = FramingGuide.HORIZON_LEVEL,
+            instruction = "",
+            lightingOrSetupTip = "",
+            targetDurationMs = 3_000L,
+            minSourceDurationMs = 4_000L,
+            stabilizationRequired = true,
+            allowSlowMotion = false,
+            transitionOut = TransitionType.CUT,
+            scoringWeights = ScoringWeights()
+        )
+        val shots = (0..4).map { idx -> baseShot.copy(id = "b${idx + 1}", orderIndex = idx) }
+        val tpl = FilmTemplate(
+            id = "tpl_prog",
+            schemaVersion = 3,
+            name = "Trailer Rhythm",
+            tagline = "",
+            description = "",
+            category = TemplateCategory.CINEMATIC,
+            difficulty = DifficultyLevel.INTERMEDIATE,
+            shootingConditions = emptyList(),
+            defaultAspectRatio = AspectRatio.HORIZONTAL_16_9,
+            supportedAspectRatios = listOf(AspectRatio.HORIZONTAL_16_9),
+            defaultRenderProfile = RenderProfile.CINEMATIC,
+            renderProfiles = mapOf(
+                RenderProfile.CINEMATIC to RenderProfileSpec(
+                    profile = RenderProfile.CINEMATIC,
+                    durationScale = 1.0f,
+                    targetDurationSec = 15,
+                    colorGrading = ColorGradingProfile.MOODY_DARK,
+                    defaultTransition = TransitionType.CUT,
+                    musicTrackId = "m1",
+                    musicTitle = "Trailer",
+                    musicMood = "Epic",
+                    musicAssetPath = "audio/trailer_orchestral_01.wav",
+                    titleTypography = "Serif",
+                    supportedRatios = listOf(AspectRatio.HORIZONTAL_16_9),
+                    rhythmStyle = RhythmStyle.PROGRESSIVE_BUILD
+                )
+            ),
+            scenes = listOf(TemplateScene("sc1", 0, "Act 1", "Tension", shots)),
+            isPremium = false,
+            accentHex = "#E8A838"
+        )
+        val pShots = shots.mapIndexed { idx, s ->
+            val take = VideoTake("tk$idx", "ps$idx", 1, "/tmp/$idx.mp4", null, null, 6_000L, 1920, 1080, 30f, 0, 90f, true, idx + 1L)
+            ProjectShot("ps$idx", "p_prog", s, take.id, null, null, ShotCaptureStatus.CAPTURED, listOf(take))
+        }
+        val project = FilmProject(
+            id = "p_prog",
+            title = "Trailer",
+            template = tpl,
+            experienceMode = ExperienceMode.QUICK_CINEMA,
+            renderProfile = RenderProfile.CINEMATIC,
+            aspectRatio = AspectRatio.HORIZONTAL_16_9,
+            status = ProjectStatus.READY_TO_RENDER,
+            currentShotIndex = 0,
+            shots = pShots,
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 2L
+        )
+        val tl = generator.generate(project = project)
+        assertThat(tl.rhythmStyle).isEqualTo(RhythmStyle.PROGRESSIVE_BUILD)
+        // Plans 0 -> 1 -> 2 -> 3 accélèrent progressivement vers le climax, puis plan 4 final respire
+        assertThat(tl.clips[0].outputDurationMs).isGreaterThan(tl.clips[1].outputDurationMs)
+        assertThat(tl.clips[1].outputDurationMs).isGreaterThan(tl.clips[2].outputDurationMs)
+        assertThat(tl.clips[2].outputDurationMs).isGreaterThan(tl.clips[3].outputDurationMs)
+        assertThat(tl.clips[4].outputDurationMs).isGreaterThan(tl.clips[3].outputDurationMs)
     }
 }

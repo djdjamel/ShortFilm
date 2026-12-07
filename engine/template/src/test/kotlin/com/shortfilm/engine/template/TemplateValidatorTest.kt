@@ -8,6 +8,7 @@ import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.DifficultyLevel
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.ShotType
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TemplateCategory
@@ -128,6 +129,32 @@ class TemplateValidatorTest {
         assertThat(TemplateValidator.validateMusicTrack(ok)).isEmpty()
         assertThat(TemplateValidator.validateMusicTrack(ok.copy(bpm = 999))).isNotEmpty()
         assertThat(TemplateValidator.validateMusicTrack(ok.copy(durationMs = 10))).isNotEmpty()
+    }
+
+    @Test
+    fun `invalid rhythmStyle, sfxVolume, traversal transitionSfxAssetPath and bad speedProfile are rejected`() {
+        assertThat(RhythmStyle.fromIdStrict("progressive_build")).isEqualTo(RhythmStyle.PROGRESSIVE_BUILD)
+        assertThat(RhythmStyle.fromIdStrict("unknown_rhythm")).isNull()
+
+        assertThat(errorsOf(withProfile { it.copy(rhythmStyle = "chaotic") }).joinToString()).contains("rhythmStyle")
+        assertThat(errorsOf(withProfile { it.copy(sfxVolume = Float.NaN) }).joinToString()).contains("sfxVolume")
+        assertThat(errorsOf(withProfile { it.copy(sfxVolume = 1.8f) }).joinToString()).contains("sfxVolume")
+        assertThat(errorsOf(withProfile { it.copy(transitionSfxAssetPath = "../secret.wav") }).joinToString())
+            .contains("transitionSfxAssetPath")
+        assertThat(errorsOf(withShot { it.copy(speedProfile = "warp_10x") }).joinToString()).contains("speedProfile")
+        assertThat(
+            errorsOf(withProfile { it.copy(shotSpeedProfiles = mapOf("s1" to "turbo")) }).joinToString()
+        ).contains("shotSpeedProfiles")
+
+        val validExtended = withProfile {
+            it.copy(
+                rhythmStyle = "dynamic_alternating",
+                sfxVolume = 0.4f,
+                transitionSfxAssetPath = "audio/sfx/sfx_whoosh.wav",
+                shotSpeedProfiles = mapOf("s1" to "ramp_fast_out")
+            )
+        }
+        assertThat(errorsOf(validExtended)).isEmpty()
     }
 
     @Test

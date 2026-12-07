@@ -173,6 +173,43 @@ object TransitionShaders {
         }
     """
 
+    const val GLITCH_FRAGMENT_SHADER: String = """
+        precision mediump float;
+        uniform sampler2D uTexA;
+        uniform sampler2D uTexB;
+        uniform float uProgress;
+        varying vec2 vTexCoord;
+        void main() {
+            float p = clamp(uProgress, 0.0, 1.0);
+            float bell = sin(p * 3.14159265);
+            float bandY = floor(vTexCoord.y * 14.0);
+            float tick = floor(p * 16.0);
+            float randBand = fract(sin(bandY * 43.17 + tick * 19.31) * 43758.5453);
+            float sliceActive = step(0.58, randBand);
+            float sliceShift = (randBand - 0.5) * 0.14 * bell * sliceActive;
+            float rgbOffset = 0.028 * bell;
+
+            vec2 baseUv = vec2(clamp(vTexCoord.x + sliceShift, 0.0, 1.0), vTexCoord.y);
+            vec2 uvR = vec2(clamp(baseUv.x + rgbOffset, 0.0, 1.0), baseUv.y);
+            vec2 uvB = vec2(clamp(baseUv.x - rgbOffset, 0.0, 1.0), baseUv.y);
+
+            vec4 colA = vec4(
+                texture2D(uTexA, uvR).r,
+                texture2D(uTexA, baseUv).g,
+                texture2D(uTexA, uvB).b,
+                1.0
+            );
+            vec4 colB = vec4(
+                texture2D(uTexB, uvR).r,
+                texture2D(uTexB, baseUv).g,
+                texture2D(uTexB, uvB).b,
+                1.0
+            );
+            float mixFactor = smoothstep(0.18, 0.82, p);
+            gl_FragColor = mix(colA, colB, mixFactor);
+        }
+    """
+
     fun fragmentShaderFor(type: TransitionType): String? = when (type) {
         TransitionType.CROSS_DISSOLVE -> CROSS_DISSOLVE_FRAGMENT_SHADER
         TransitionType.WHIP_PAN -> WHIP_PAN_FRAGMENT_SHADER
@@ -181,6 +218,7 @@ object TransitionShaders {
         TransitionType.SLIDE_RIGHT -> SLIDE_RIGHT_FRAGMENT_SHADER
         TransitionType.ZOOM_BLUR -> ZOOM_BLUR_FRAGMENT_SHADER
         TransitionType.LUMA_WIPE -> LUMA_WIPE_FRAGMENT_SHADER
+        TransitionType.GLITCH -> GLITCH_FRAGMENT_SHADER
         TransitionType.CUT, TransitionType.MATCH_CUT, TransitionType.FADE_BLACK -> null
     }
 }

@@ -286,4 +286,69 @@ class TemplateParserTest {
         assertThat(h1).isEqualTo(h2)
         assertThat(h1).hasLength(64)
     }
+
+    @Test
+    fun `parseAndValidate resolves rhythmStyle sfx and merged shotSpeedProfiles without bumping schemaVersion`() {
+        val json = """
+            {
+              "schemaVersion": 3,
+              "id": "v3_rhythm_sfx",
+              "name": "Trailer Hype",
+              "tagline": "Rythme et SFX",
+              "description": "Test",
+              "category": "cinematic",
+              "renderProfiles": {
+                "cinematic": {
+                  "durationScale": 1.0,
+                  "targetDurationSec": 12,
+                  "colorGrading": "moody_dark",
+                  "defaultTransition": "glitch",
+                  "rhythmStyle": "progressive_build",
+                  "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
+                  "sfxVolume": 0.42,
+                  "shotSpeedProfiles": { "s1": "ramp_fast_out" },
+                  "visualEffects": [
+                    { "type": "light_leak", "intensity": 0.45 },
+                    { "type": "rgb_split", "intensity": 0.35 }
+                  ],
+                  "musicTrackId": "travel_ambient_01",
+                  "musicTitle": "Horizon",
+                  "musicMood": "Epic",
+                  "musicAssetPath": "audio/travel_ambient_01.wav",
+                  "titleTypography": "Serif"
+                }
+              },
+              "scenes": [
+                {
+                  "id": "sc1",
+                  "title": "Scène 1",
+                  "narrativeRole": "Ouverture",
+                  "shots": [
+                    {
+                      "id": "s1",
+                      "title": "Plan 1",
+                      "shotType": "wide",
+                      "cameraMovement": "push_in",
+                      "speedProfile": "ramp_slow_in",
+                      "instruction": "Avancez",
+                      "targetDurationMs": 3000,
+                      "minSourceDurationMs": 5000
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = parser.parseAndValidate(json)
+        assertThat(parsed).isInstanceOf(AppResult.Success::class.java)
+        val tpl = (parsed as AppResult.Success).data
+        val spec = tpl.profileSpec(RenderProfile.CINEMATIC)
+        assertThat(tpl.schemaVersion).isEqualTo(3)
+        assertThat(spec.rhythmStyle).isEqualTo(com.shortfilm.domain.model.RhythmStyle.PROGRESSIVE_BUILD)
+        assertThat(spec.transitionSfxAssetPath).isEqualTo("audio/sfx/sfx_impact.wav")
+        assertThat(spec.sfxVolume).isWithin(0.001f).of(0.42f)
+        // Profile shotSpeedProfiles overrides shot-level speedProfile cleanly
+        assertThat(spec.shotSpeedProfiles["s1"]).isEqualTo(com.shortfilm.domain.model.SpeedProfile.RAMP_FAST_OUT)
+        assertThat(spec.visualEffects).hasSize(2)
+    }
 }

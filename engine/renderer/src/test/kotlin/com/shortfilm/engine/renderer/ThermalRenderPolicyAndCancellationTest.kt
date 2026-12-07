@@ -103,16 +103,25 @@ class ThermalRenderPolicyAndCancellationTest {
     }
 
     @Test
-    fun `filterEffectsForThermal disables heavy GPU grain and glow at SEVERE while keeping vignette`() {
+    fun `filterEffectsForThermal disables heavy GPU grain glow and rgb_split at SEVERE while keeping lightweight effects`() {
         val effects = listOf(
             VisualEffectSpec(VisualEffectType.FILM_GRAIN, 0.7f),
             VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f),
-            VisualEffectSpec(VisualEffectType.GLOW_HALATION, 0.8f)
+            VisualEffectSpec(VisualEffectType.GLOW_HALATION, 0.8f),
+            VisualEffectSpec(VisualEffectType.LIGHT_LEAK, 0.5f),
+            VisualEffectSpec(VisualEffectType.CAMERA_SHAKE, 0.4f),
+            VisualEffectSpec(VisualEffectType.RGB_SPLIT, 0.7f),
+            VisualEffectSpec(VisualEffectType.FLICKER, 0.3f)
         )
         assertThat(ThermalRenderPolicy.filterEffectsForThermal(effects, ThermalLevel.MODERATE))
             .isEqualTo(effects)
         val severeFiltered = ThermalRenderPolicy.filterEffectsForThermal(effects, ThermalLevel.SEVERE)
-        assertThat(severeFiltered).containsExactly(VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f))
+        assertThat(severeFiltered).containsExactly(
+            VisualEffectSpec(VisualEffectType.VIGNETTE, 0.6f),
+            VisualEffectSpec(VisualEffectType.LIGHT_LEAK, 0.5f),
+            VisualEffectSpec(VisualEffectType.CAMERA_SHAKE, 0.4f),
+            VisualEffectSpec(VisualEffectType.FLICKER, 0.3f)
+        )
     }
 
     @Test

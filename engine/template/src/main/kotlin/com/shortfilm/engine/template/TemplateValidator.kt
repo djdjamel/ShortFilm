@@ -6,7 +6,9 @@ import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.DifficultyLevel
 import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.ShotType
+import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectType
@@ -101,6 +103,26 @@ object TemplateValidator {
             if (profile.transitionDurationMs != null && profile.transitionDurationMs !in 200L..700L) {
                 errors += "RenderProfile '$key' transitionDurationMs=${profile.transitionDurationMs} out of [200..700]"
             }
+            if (RhythmStyle.fromIdStrict(profile.rhythmStyle) == null) {
+                errors += "RenderProfile '$key' has unknown rhythmStyle '${profile.rhythmStyle}'"
+            }
+            if (!profile.sfxVolume.isFinite() || profile.sfxVolume !in 0f..1f) {
+                errors += "RenderProfile '$key' sfxVolume=${profile.sfxVolume} out of [0..1]"
+            }
+            validateOptionalRelativeAssetUri(
+                uri = profile.transitionSfxAssetPath,
+                fieldName = "renderProfiles.$key.transitionSfxAssetPath",
+                templateId = dto.id,
+                errors = errors
+            )
+            profile.shotSpeedProfiles.forEach { (shotId, speedId) ->
+                if (shotId.isBlank()) {
+                    errors += "RenderProfile '$key' shotSpeedProfiles contains blank shotId"
+                }
+                if (SpeedProfile.fromIdStrict(speedId) == null) {
+                    errors += "RenderProfile '$key' shotSpeedProfiles['$shotId'] has unknown speedProfile '$speedId'"
+                }
+            }
             profile.visualEffects.forEach { vfx ->
                 if (VisualEffectType.fromIdStrict(vfx.type) == null) {
                     errors += "RenderProfile '$key' has unknown visualEffect '${vfx.type}'"
@@ -145,6 +167,9 @@ object TemplateValidator {
                 }
                 if (shot.transitionOut != null && TransitionType.fromIdStrict(shot.transitionOut) == null) {
                     errors += "Shot '${shot.id}' has unknown transitionOut '${shot.transitionOut}'"
+                }
+                if (shot.speedProfile != null && SpeedProfile.fromIdStrict(shot.speedProfile) == null) {
+                    errors += "Shot '${shot.id}' has unknown speedProfile '${shot.speedProfile}'"
                 }
                 if (shot.targetDurationMs !in 500L..30_000L) {
                     errors += "Shot '${shot.id}' targetDurationMs=${shot.targetDurationMs} out of [500..30000]"

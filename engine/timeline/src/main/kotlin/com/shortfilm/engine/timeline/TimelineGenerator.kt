@@ -6,10 +6,13 @@ import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.FilmProject
 import com.shortfilm.domain.model.ProjectShot
 import com.shortfilm.domain.model.RenderProfile
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
 import javax.inject.Inject
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 class TimelineGenerator @Inject constructor() {
 
@@ -85,10 +88,19 @@ class TimelineGenerator @Inject constructor() {
         }
 
         // Phase 1 : calcul initial des bornes de découpe et vitesses par plan
-        val drafts = capturedShots.map { pShot ->
+        val totalShotCount = capturedShots.size
+        val drafts = capturedShots.mapIndexed { shotIdx, pShot ->
             val take = checkNotNull(pShot.selectedTake)
             val sourceDur = take.durationMs.coerceAtLeast(500L)
-            val targetOutputDur = pShot.templateShot.effectiveDurationMs(spec)
+            val baseTargetOutputDur = pShot.templateShot.effectiveDurationMs(spec)
+            val rhythmFactor = rhythmDurationMultiplier(
+                rhythmStyle = spec.rhythmStyle,
+                shotIndex = shotIdx,
+                totalShots = totalShotCount
+            )
+            val targetOutputDur = (baseTargetOutputDur * rhythmFactor)
+                .roundToLong()
+                .coerceIn(750L, 25_000L)
 
             val defaultSpeedProfile = resolveDefaultSpeedProfile(
                 allowSlowMotion = pShot.templateShot.allowSlowMotion,
@@ -96,7 +108,9 @@ class TimelineGenerator @Inject constructor() {
                 sourceDurationMs = sourceDur,
                 takeFps = take.fps
             )
-            val effectiveSpeedProfile = speedOverridesByShotId[pShot.id] ?: defaultSpeedProfile
+            val effectiveSpeedProfile = speedOverridesByShotId[pShot.id]
+                ?: spec.shotSpeedProfiles[pShot.templateShot.id]
+                ?: defaultSpeedProfile
 
             val desiredSourceLen = SpeedCurveCalculator.requiredSourceDurationMs(
                 desiredOutputMs = targetOutputDur,
@@ -155,10 +169,10 @@ class TimelineGenerator @Inject constructor() {
                 val cur = drafts[i]
                 val nominalCutMs = beatCursorMs + cur.outputDurationMs
                 if (!cur.isManualTrim) {
-                    val windowTolerance = if (effectiveRenderProfile == RenderProfile.SOCIAL) {
-                        BeatGridGenerator.SOCIAL_SNAP_WINDOW_MS
-                    } else {
-                        BeatGridGenerator.CINEMATIC_SNAP_WINDOW_MS
+                    val windowTolerance = when {
+                        spec.rhythmStyle == RhythmStyle.BEAT_LOCKED -> BeatGridGenerator.BEAT_LOCKED_SNAP_WINDOW_MS
+                        effectiveRenderProfile == RenderProfile.SOCIAL -> BeatGridGenerator.SOCIAL_SNAP_WINDOW_MS
+                        else -> BeatGridGenerator.CINEMATIC_SNAP_WINDOW_MS
                     }
                     val maxPossibleFromSource = SpeedCurveCalculator.calculateOutputDurationMs(
                         cur.sourceDurationMs,
@@ -172,7 +186,8 @@ class TimelineGenerator @Inject constructor() {
                             beatGrid = beatGrid,
                             renderProfile = effectiveRenderProfile,
                             minCutMs = beatCursorMs + minOutput,
-                            maxCutMs = beatCursorMs + maxOutput
+                            maxCutMs = beatCursorMs + maxOutput,
+                            rhythmStyle = spec.rhythmStyle
                         )
                         if (snappedCutMs != nominalCutMs) {
                             val newDesiredOutput = (snappedCutMs - beatCursorMs).coerceAtLeast(650L)
@@ -322,7 +337,10 @@ class TimelineGenerator @Inject constructor() {
                 whipPanAxisY = outSeam.whipPanAxis.dirY,
                 audioFadeInMs = audioFadeIn,
                 audioFadeOutMs = audioFadeOut,
-                analysisConfidence = analysisConfidenceByTakeId[take.id] ?: AnalysisConfidence.HIGH
+                analysisConfidence = analysisConfidenceByTakeId[take.id] ?: AnalysisConfidence.HIGH,
+                isCutOnStrongBeat = !isLast && beatGrid?.strongBeatTimestampsMs?.any {
+                    abs(it - endOnTimeline) <= 65L
+                } == true
             )
         }
 
@@ -358,8 +376,40 @@ class TimelineGenerator @Inject constructor() {
             totalDurationMs = totalDurationMs,
             musicBpm = beatGrid?.bpm ?: 0,
             beatGridMs = beatGrid?.beatTimestampsMs ?: emptyList(),
-            beatSyncApplied = beatSyncApplied
+            beatSyncApplied = beatSyncApplied,
+            rhythmStyle = spec.rhythmStyle,
+            transitionSfxAssetPath = spec.transitionSfxAssetPath,
+            sfxVolume = spec.sfxVolume.coerceIn(0f, 1f)
         )
+    }
+
+    private fun rhythmDurationMultiplier(
+        rhythmStyle: RhythmStyle,
+        shotIndex: Int,
+        totalShots: Int
+    ): Float = when (rhythmStyle) {
+        RhythmStyle.STEADY,
+        RhythmStyle.BEAT_LOCKED -> 1.0f
+        RhythmStyle.PROGRESSIVE_BUILD -> {
+            if (totalShots <= 2) {
+                1.0f
+            } else if (shotIndex == totalShots - 1) {
+                // Dernier plan respiratoire (climax/résolution)
+                1.0f
+            } else {
+                val frac = shotIndex.toFloat() / (totalShots - 2).coerceAtLeast(1).toFloat()
+                1.20f - 0.58f * frac.coerceIn(0f, 1f)
+            }
+        }
+        RhythmStyle.DYNAMIC_ALTERNATING -> {
+            if (totalShots <= 2 || shotIndex == 0 || shotIndex == totalShots - 1) {
+                1.0f
+            } else if (shotIndex % 2 == 1) {
+                0.80f
+            } else {
+                1.18f
+            }
+        }
     }
 
     private fun resolveDefaultSpeedProfile(

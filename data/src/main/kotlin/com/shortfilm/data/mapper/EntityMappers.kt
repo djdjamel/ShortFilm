@@ -21,9 +21,11 @@ import com.shortfilm.domain.model.RenderJob
 import com.shortfilm.domain.model.RenderJobStatus
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.RenderProfileSpec
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.ScoringWeights
 import com.shortfilm.domain.model.ShotCaptureStatus
 import com.shortfilm.domain.model.ShotType
+import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TemplateScene
 import com.shortfilm.domain.model.TemplateShot
@@ -65,7 +67,11 @@ object EntityMappers {
                 visualEffects = spec.visualEffects.map {
                     VisualEffectJsonDto(type = it.type.id, intensity = it.clampedIntensity)
                 },
-                transitionDurationMs = spec.transitionDurationMs
+                transitionDurationMs = spec.transitionDurationMs,
+                rhythmStyle = spec.rhythmStyle.id,
+                transitionSfxAssetPath = spec.transitionSfxAssetPath,
+                sfxVolume = spec.sfxVolume.coerceIn(0f, 1f),
+                shotSpeedProfiles = spec.shotSpeedProfiles.mapValues { it.value.id }
             )
         }
 
@@ -156,7 +162,14 @@ object EntityMappers {
                             val type = VisualEffectType.fromIdStrict(vfx.type) ?: return@mapNotNull null
                             VisualEffectSpec(type = type, intensity = vfx.intensity.coerceIn(0f, 1f))
                         },
-                        transitionDurationMs = dto.transitionDurationMs?.coerceIn(200L, 700L)
+                        transitionDurationMs = dto.transitionDurationMs?.coerceIn(200L, 700L),
+                        rhythmStyle = RhythmStyle.fromId(dto.rhythmStyle),
+                        transitionSfxAssetPath = dto.transitionSfxAssetPath?.takeIf { it.isNotBlank() },
+                        sfxVolume = dto.sfxVolume.coerceIn(0f, 1f),
+                        shotSpeedProfiles = dto.shotSpeedProfiles.mapNotNull { (shotId, speedId) ->
+                            val speed = SpeedProfile.fromIdStrict(speedId) ?: return@mapNotNull null
+                            shotId to speed
+                        }.toMap()
                     )
                 }
         }.getOrDefault(emptyMap())

@@ -3,6 +3,7 @@ package com.shortfilm.engine.timeline
 import com.google.common.truth.Truth.assertThat
 import com.shortfilm.domain.model.SpeedProfile
 import org.junit.Test
+import kotlin.math.abs
 
 class SpeedCurveCalculatorTest {
 
@@ -13,31 +14,83 @@ class SpeedCurveCalculatorTest {
     }
 
     @Test
-    fun `speed ramp splits clip into 3 segments 1_5x - 0_5x - 1_5x`() {
-        val segments = SpeedCurveCalculator.buildSegments(2_400L, SpeedProfile.SPEED_RAMP)
-        assertThat(segments).hasSize(3)
-        assertThat(segments[0].speed).isEqualTo(1.5f)
-        assertThat(segments[1].speed).isEqualTo(0.5f)
-        assertThat(segments[2].speed).isEqualTo(1.5f)
+    fun `speed ramp builds smooth cosine-eased multi-step curve without abrupt speed jumps`() {
+        val dur = 2_400L
+        val segments = SpeedCurveCalculator.buildSegments(dur, SpeedProfile.SPEED_RAMP)
+        assertThat(segments.size).isAtLeast(5)
+        assertThat(segments.first().sourceStartMs).isEqualTo(0L)
+        assertThat(segments.last().sourceEndMs).isEqualTo(dur)
 
-        val out = SpeedCurveCalculator.calculateOutputDurationMs(2_400L, SpeedProfile.SPEED_RAMP)
-        // 600/1.5 (=400) + 1200/0.5 (=2400) + 600/1.5 (=400) = 3200 ms
-        assertThat(out).isEqualTo(3_200L)
+        // Courbe symétrique : rapide -> plateau ralenti central (~0.5x) -> rapide
+        assertThat(segments.first().speed).isGreaterThan(1.4f)
+        assertThat(segments[segments.size / 2].speed).isWithin(0.05f).of(0.50f)
+        assertThat(segments.last().speed).isGreaterThan(1.4f)
+
+        // Transitions progressives sans saut brutal (< 0.5x par palier) et segments >= 120ms
+        segments.forEach { seg ->
+            assertThat(seg.sourceEndMs - seg.sourceStartMs).isAtLeast(120L)
+        }
+        segments.zipWithNext { a, b ->
+            assertThat(b.sourceStartMs).isEqualTo(a.sourceEndMs)
+            assertThat(abs(b.speed - a.speed)).isLessThan(0.50f)
+        }
+
+        val out = SpeedCurveCalculator.calculateOutputDurationMs(dur, SpeedProfile.SPEED_RAMP)
+        assertThat(out).isGreaterThan(dur)
+    }
+
+    @Test
+    fun `ramp slow in decelerates monotonically and ramp fast out accelerates monotonically`() {
+        val dur = 2_000L
+        val slowIn = SpeedCurveCalculator.buildSegments(dur, SpeedProfile.RAMP_SLOW_IN)
+        assertThat(slowIn.size).isAtLeast(5)
+        assertThat(slowIn.first().speed).isGreaterThan(slowIn.last().speed + 0.8f)
+        slowIn.zipWithNext { a, b ->
+            assertThat(b.speed).isAtMost(a.speed)
+            assertThat(abs(b.speed - a.speed)).isLessThan(0.40f)
+        }
+
+        val fastOut = SpeedCurveCalculator.buildSegments(dur, SpeedProfile.RAMP_FAST_OUT)
+        assertThat(fastOut.size).isAtLeast(5)
+        assertThat(fastOut.last().speed).isGreaterThan(fastOut.first().speed + 0.8f)
+        fastOut.zipWithNext { a, b ->
+            assertThat(b.speed).isAtLeast(a.speed)
+            assertThat(abs(b.speed - a.speed)).isLessThan(0.40f)
+        }
     }
 
     @Test
     fun `speedAtSourceTimeMs and nextSpeedChangeSourceTimeMs advance monotonically without overlap`() {
         val dur = 2_400L
-        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 0L)).isEqualTo(1.5f)
-        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 0L)).isEqualTo(600L)
-
-        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 600L)).isEqualTo(0.5f)
-        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 600L)).isEqualTo(1_800L)
-
-        assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 1_800L)).isEqualTo(1.5f)
-        assertThat(SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, 1_800L)).isNull()
+        val segments = SpeedCurveCalculator.buildSegments(dur, SpeedProfile.SPEED_RAMP)
+        var t = 0L
+        segments.forEachIndexed { idx, seg ->
+            assertThat(SpeedCurveCalculator.speedAtSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, t))
+                .isWithin(0.01f).of(seg.speed)
+            val next = SpeedCurveCalculator.nextSpeedChangeSourceTimeMs(dur, SpeedProfile.SPEED_RAMP, t)
+            if (idx < segments.lastIndex) {
+                assertThat(next).isEqualTo(seg.sourceEndMs)
+                t = next!!
+            } else {
+                assertThat(next).isNull()
+            }
+        }
 
         assertThat(SpeedCurveCalculator.integrateOutputDurationMs(dur, SpeedProfile.SLOW_MO))
             .isWithin(0.01).of(4_800.0)
+    }
+
+    @Test
+    fun `requiredSourceDurationMs matches integrated target output duration within 35ms across ramps`() {
+        listOf(
+            SpeedProfile.SPEED_RAMP,
+            SpeedProfile.RAMP_SLOW_IN,
+            SpeedProfile.RAMP_FAST_OUT
+        ).forEach { profile ->
+            val desiredOut = 3_000L
+            val neededSource = SpeedCurveCalculator.requiredSourceDurationMs(desiredOut, profile)
+            val actualOut = SpeedCurveCalculator.calculateOutputDurationMs(neededSource, profile)
+            assertThat(abs(actualOut - desiredOut)).isAtMost(35L)
+        }
     }
 }

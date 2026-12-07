@@ -85,6 +85,12 @@ object TransitionQualifier {
             maxAllowedOverlapMs = maxAllowedOverlapMs,
             requestedDurationMs = requestedDurationMs
         )
+        TransitionType.GLITCH -> qualifyTimedBridge(
+            type = TransitionType.GLITCH,
+            defaultDurationMs = if (renderProfile == RenderProfile.CINEMATIC) 300L else 240L,
+            maxAllowedOverlapMs = maxAllowedOverlapMs,
+            requestedDurationMs = requestedDurationMs
+        )
         TransitionType.WHIP_PAN -> qualifyWhipPan(
             outgoingMovement = outgoingMovement,
             incomingMovement = incomingMovement,

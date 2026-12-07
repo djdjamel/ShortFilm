@@ -136,6 +136,30 @@ enum class VisualEffectType(
         labelFr = "Halo lumineux",
         descriptionFr = "Diffusion douce sur les hautes lumières",
         isHeavyGpu = true
+    ),
+    LIGHT_LEAK(
+        id = "light_leak",
+        labelFr = "Fuite de lumière",
+        descriptionFr = "Lueur organique chaude sur les bords",
+        isHeavyGpu = false
+    ),
+    CAMERA_SHAKE(
+        id = "camera_shake",
+        labelFr = "Secousse légère",
+        descriptionFr = "Micro-mouvement caméra organique",
+        isHeavyGpu = false
+    ),
+    RGB_SPLIT(
+        id = "rgb_split",
+        labelFr = "Aberration RGB",
+        descriptionFr = "Décalage chromatique digital rouge/bleu",
+        isHeavyGpu = true
+    ),
+    FLICKER(
+        id = "flicker",
+        labelFr = "Scintillement pellicule",
+        descriptionFr = "Variation lumineuse subtile type pellicule",
+        isHeavyGpu = false
     );
 
     companion object {
@@ -221,7 +245,8 @@ enum class TransitionType(val id: String, val labelFr: String) {
     SLIDE_LEFT("slide_left", "Glissement gauche"),
     SLIDE_RIGHT("slide_right", "Glissement droite"),
     ZOOM_BLUR("zoom_blur", "Zoom flouté"),
-    LUMA_WIPE("luma_wipe", "Volet lumière");
+    LUMA_WIPE("luma_wipe", "Volet lumière"),
+    GLITCH("glitch", "Glitch digital");
 
     val isBridgedTransition: Boolean
         get() = this == CROSS_DISSOLVE ||
@@ -230,7 +255,8 @@ enum class TransitionType(val id: String, val labelFr: String) {
             this == SLIDE_LEFT ||
             this == SLIDE_RIGHT ||
             this == ZOOM_BLUR ||
-            this == LUMA_WIPE
+            this == LUMA_WIPE ||
+            this == GLITCH
 
     companion object {
         fun fromIdStrict(id: String): TransitionType? =
@@ -281,7 +307,9 @@ enum class RenderJobStatus(val id: String, val labelFr: String) {
 enum class SpeedProfile(val id: String, val labelFr: String) {
     NORMAL("normal", "Normal 1.0x"),
     SLOW_MO("slow_mo", "Ralenti 0.5x"),
-    SPEED_RAMP("speed_ramp", "Speed Ramp");
+    SPEED_RAMP("speed_ramp", "Speed Ramp"),
+    RAMP_SLOW_IN("ramp_slow_in", "Ralentissement progressif"),
+    RAMP_FAST_OUT("ramp_fast_out", "Accélération progressive");
 
     companion object {
         fun fromIdStrict(id: String): SpeedProfile? =
@@ -289,6 +317,21 @@ enum class SpeedProfile(val id: String, val labelFr: String) {
 
         fun fromId(id: String): SpeedProfile =
             fromIdStrict(id) ?: NORMAL
+    }
+}
+
+enum class RhythmStyle(val id: String, val labelFr: String) {
+    STEADY("steady", "Régulier"),
+    PROGRESSIVE_BUILD("progressive_build", "Montée progressive"),
+    DYNAMIC_ALTERNATING("dynamic_alternating", "Alternance dynamique"),
+    BEAT_LOCKED("beat_locked", "Calé sur le rythme");
+
+    companion object {
+        fun fromIdStrict(id: String): RhythmStyle? =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) }
+
+        fun fromId(id: String): RhythmStyle =
+            fromIdStrict(id) ?: STEADY
     }
 }
 

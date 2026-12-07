@@ -208,4 +208,25 @@ class TimelineGeneratorTest {
         assertThat(socialTimeline.clips[0].transitionOut).isEqualTo(TransitionType.WHIP_PAN)
         assertThat(socialTimeline.clips[1].transitionOut).isEqualTo(TransitionType.FADE_BLACK)
     }
+
+    @Test
+    fun `profile shotSpeedProfiles and DYNAMIC_ALTERNATING rhythm apply deterministically`() {
+        val base = sampleProject(RenderProfile.SOCIAL)
+        val socialSpec = base.template.profileSpec(RenderProfile.SOCIAL).copy(
+            rhythmStyle = com.shortfilm.domain.model.RhythmStyle.DYNAMIC_ALTERNATING,
+            shotSpeedProfiles = mapOf("s1" to com.shortfilm.domain.model.SpeedProfile.RAMP_FAST_OUT),
+            transitionSfxAssetPath = "audio/sfx/sfx_whoosh.wav",
+            sfxVolume = 0.30f
+        )
+        val tpl = base.template.copy(
+            renderProfiles = base.template.renderProfiles + (RenderProfile.SOCIAL to socialSpec)
+        )
+        val project = base.copy(template = tpl)
+
+        val tl = generator.generate(project = project)
+        assertThat(tl.clips[0].speedProfile).isEqualTo(com.shortfilm.domain.model.SpeedProfile.RAMP_FAST_OUT)
+        assertThat(tl.rhythmStyle).isEqualTo(com.shortfilm.domain.model.RhythmStyle.DYNAMIC_ALTERNATING)
+        assertThat(tl.transitionSfxAssetPath).isEqualTo("audio/sfx/sfx_whoosh.wav")
+        assertThat(tl.sfxVolume).isWithin(0.001f).of(0.30f)
+    }
 }

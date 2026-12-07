@@ -19,7 +19,8 @@ class TransitionShadersTest {
             TransitionType.SLIDE_LEFT,
             TransitionType.SLIDE_RIGHT,
             TransitionType.ZOOM_BLUR,
-            TransitionType.LUMA_WIPE
+            TransitionType.LUMA_WIPE,
+            TransitionType.GLITCH
         )
         bridged.forEach { tr ->
             val frag = TransitionShaders.fragmentShaderFor(tr)

@@ -61,7 +61,11 @@ data class RenderProfileJsonDto(
     val supportedRatios: List<String> = listOf("9:16", "16:9"),
     val lutIntensity: Float = 1.0f,
     val visualEffects: List<VisualEffectJsonDto> = emptyList(),
-    val transitionDurationMs: Long? = null
+    val transitionDurationMs: Long? = null,
+    val rhythmStyle: String = "steady",
+    val transitionSfxAssetPath: String? = null,
+    val sfxVolume: Float = 0.35f,
+    val shotSpeedProfiles: Map<String, String> = emptyMap()
 )
 
 @Serializable
@@ -85,6 +89,7 @@ data class ShotJsonDto(
     val minSourceDurationMs: Long,
     val stabilizationRequired: Boolean = true,
     val allowSlowMotion: Boolean = false,
+    val speedProfile: String? = null,
     val transitionOut: String? = null,
     val scoringWeights: ScoringWeightsJsonDto = ScoringWeightsJsonDto()
 )

@@ -680,6 +680,9 @@ private fun LiveColorGradingPreviewOverlay(
     val vignetteIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.VIGNETTE }?.clampedIntensity ?: 0f
     val glowIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.GLOW_HALATION }?.clampedIntensity ?: 0f
     val grainIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.FILM_GRAIN }?.clampedIntensity ?: 0f
+    val lightLeakIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.LIGHT_LEAK }?.clampedIntensity ?: 0f
+    val rgbSplitIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.RGB_SPLIT }?.clampedIntensity ?: 0f
+    val flickerIntensity = visualEffects.firstOrNull { it.type == VisualEffectType.FLICKER }?.clampedIntensity ?: 0f
 
     Box(modifier = modifier.background(brush)) {
         if (glowIntensity > 0.01f) {
@@ -726,6 +729,36 @@ private fun LiveColorGradingPreviewOverlay(
                     row++
                 }
             }
+        }
+        if (lightLeakIntensity > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color(0xFFFF7A2E).copy(alpha = 0.24f * lightLeakIntensity)
+                            )
+                        )
+                    )
+            )
+        }
+        if (rgbSplitIntensity > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .border(2.dp, Color(0xFF00E5FF).copy(alpha = 0.22f * rgbSplitIntensity))
+                    .padding(1.dp)
+                    .border(1.dp, Color(0xFFFF2A6D).copy(alpha = 0.20f * rgbSplitIntensity))
+            )
+        }
+        if (flickerIntensity > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFFFF3D6).copy(alpha = 0.06f * flickerIntensity))
+            )
         }
     }
 }

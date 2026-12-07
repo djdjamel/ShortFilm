@@ -17,7 +17,8 @@ class ExpandedTransitionQualifierTest {
             TransitionType.SLIDE_LEFT,
             TransitionType.SLIDE_RIGHT,
             TransitionType.ZOOM_BLUR,
-            TransitionType.LUMA_WIPE
+            TransitionType.LUMA_WIPE,
+            TransitionType.GLITCH
         )
         newBridged.forEach { tr ->
             val qualified = TransitionQualifier.qualifyTransition(

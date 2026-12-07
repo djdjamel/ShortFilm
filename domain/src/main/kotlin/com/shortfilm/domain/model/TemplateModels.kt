@@ -23,7 +23,11 @@ data class RenderProfileSpec(
     val supportedRatios: List<AspectRatio>,
     val lutIntensity: Float = 1.0f,
     val visualEffects: List<VisualEffectSpec> = emptyList(),
-    val transitionDurationMs: Long? = null
+    val transitionDurationMs: Long? = null,
+    val rhythmStyle: RhythmStyle = RhythmStyle.STEADY,
+    val transitionSfxAssetPath: String? = null,
+    val sfxVolume: Float = 0.35f,
+    val shotSpeedProfiles: Map<String, SpeedProfile> = emptyMap()
 )
 
 data class TemplateShot(

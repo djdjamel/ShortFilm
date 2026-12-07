@@ -10,8 +10,10 @@ import com.shortfilm.domain.model.FramingGuide
 import com.shortfilm.domain.model.MusicTrack
 import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.RenderProfileSpec
+import com.shortfilm.domain.model.RhythmStyle
 import com.shortfilm.domain.model.ScoringWeights
 import com.shortfilm.domain.model.ShotType
+import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TemplateScene
 import com.shortfilm.domain.model.TemplateShot
@@ -131,8 +133,20 @@ class TemplateParser @Inject constructor() {
             )
         }
 
+        val shotLevelSpeedDefaults = scenes.flatMap { it.shots }
+            .mapNotNull { shotDto ->
+                val speed = shotDto.speedProfile?.takeIf { it.isNotBlank() }?.let(SpeedProfile::fromIdStrict)
+                    ?: return@mapNotNull null
+                shotDto.id to speed
+            }
+            .toMap()
+
         val mappedProfiles = renderProfiles.entries.associate { (key, pDto) ->
             val profile = RenderProfile.fromId(key)
+            val profileSpeeds = pDto.shotSpeedProfiles.mapNotNull { (shotId, speedId) ->
+                val speed = SpeedProfile.fromIdStrict(speedId) ?: return@mapNotNull null
+                shotId to speed
+            }.toMap()
             profile to RenderProfileSpec(
                 profile = profile,
                 durationScale = pDto.durationScale,
@@ -150,7 +164,11 @@ class TemplateParser @Inject constructor() {
                     val type = VisualEffectType.fromIdStrict(vfx.type) ?: return@mapNotNull null
                     VisualEffectSpec(type = type, intensity = vfx.intensity.coerceIn(0f, 1f))
                 },
-                transitionDurationMs = pDto.transitionDurationMs?.coerceIn(200L, 700L)
+                transitionDurationMs = pDto.transitionDurationMs?.coerceIn(200L, 700L),
+                rhythmStyle = RhythmStyle.fromId(pDto.rhythmStyle),
+                transitionSfxAssetPath = pDto.transitionSfxAssetPath?.takeIf { it.isNotBlank() },
+                sfxVolume = pDto.sfxVolume.coerceIn(0f, 1f),
+                shotSpeedProfiles = shotLevelSpeedDefaults + profileSpeeds
             )
         }
 
