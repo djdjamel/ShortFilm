@@ -238,3 +238,44 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
 ### 8.4. Dépendances externes restantes (actifs vidéo photoréalistes)
 - Les **10 vidéos 1:1 de mouvements** (`app/src/main/assets/guides/movements/{id}.mp4`) restent `à générer` via un générateur vidéo IA externe à l'aide des prompts fournis dans [video_asset_generation_prompts.md](file:///c:/Users/acer/claude/ShortFilm/docs/video_asset_generation_prompts.md) ; l'application reste pleinement fonctionnelle grâce au repli vectoriel `CameraMovementGuideCanvas`.
 - Les **13 vidéos 16:9 d'aperçus de modèles** actuelles (`app/src/main/assets/previews/*_preview.mp4`) demeurent des placeholders synthétiques (`320×180`, 3s) en attendant leur remplacement photoréaliste selon les prompts dédiés.
+
+---
+
+## 9. Corrections d'audit final, parité Creator/Export et durcissement de validation (Post-`bfdc7ef`)
+
+### 9.1. Travaux réalisés (commits séparés sur `fix/final-media-qualification`)
+1. **Migration JSON v1/v2 → v3 (`1e41b27`)** :
+   - `TemplateSchemaMigrator` matérialise désormais `"cut"` lorsqu'un modèle v1/v2 omet `transitionOut`, tout en conservant `null` en v3 (héritage de `renderProfiles.*.defaultTransition`). Les valeurs explicites sont préservées et la migration reste idempotente.
+   - `travel_cinematic_001.json` et `alpine_roadtrip_001.json` passés explicitement en `schemaVersion: 3`.
+   - 5 nouveaux scénarios + vérification d'idempotence ajoutés dans `TemplateParserTest` et documentés dans [template_json_reference.md](file:///c:/Users/acer/claude/ShortFilm/docs/template_json_reference.md).
+2. **Parité `lutIntensity` / `visualEffects` Creator Mode ↔ Export MP4 & aperçu indicatif (`7d369d9`)** :
+   - Séparation explicite des surcharges utilisateur nulles (`lutIntensityOverride: Float?`, `visualEffectsOverride: List<VisualEffectSpec>?` / `Map<VisualEffectType, Float>?`) par rapport aux valeurs JSON (`RenderProfileSpec`) dans `EditorControlsState`, `RenderRequestOptions`, `RenderRequestOptionsCodec`, `FilmRenderEngine` et `EditorOptionsResolver`.
+   - Sans intervention manuelle, `Creator Mode` et `Quick Cinema` conservent exactement `RenderProfileSpec.lutIntensity` et `RenderProfileSpec.visualEffects` ; les boutons `Auto (Modèle)` et `Auto` restaurent la configuration du modèle, et un changement `Cinematic ↔ Social` recalcule les valeurs Auto depuis le nouveau profil tout en conservant les surcharges manuelles explicites.
+   - Mention explicite ajoutée dans `TimelinePreviewPlayerCard` et `CreatorGradingAndAudioPanel` : l'aperçu temps réel Compose reste indicatif tandis que la LUT 3D (.cube) et les shaders GLSL complets s'appliquent lors de l'encodage MP4.
+   - 6 tests ajoutés dans `EditorLutAndEffectsResolutionTest` + test `RenderRequestOptionsCodec` dans `ThermalRenderPolicyAndCancellationTest`.
+3. **Lecteur de démonstrations vidéo de mouvements (`4095ccc`)** :
+   - `MovementVideoGuidePlayer` passe en lecture unique (`Player.REPEAT_MODE_OFF`) avec maintien de la dernière image (`setKeepContentOnPlayerReset(true)`), overlay Rejouer (`movement_guide_replay_button`), redémarrage automatique au changement de mouvement/URI, libération complète du lecteur lorsque `isPausedExternally = true` (au plus `1` `ExoPlayer` actif à l'ouverture de `MovementVideoPreviewDialog`, `0` après fermeture) et `assetResolver` injectable pour éviter toute dépendance à l'absence d'un asset spécifique dans les tests.
+   - Documentation mise à jour dans [video_asset_generation_prompts.md](file:///c:/Users/acer/claude/ShortFilm/docs/video_asset_generation_prompts.md) et 6 cas couverts dans `MovementVideoGuideAndAssetValidatorAndroidTest`.
+4. **Validateur 23 assets, tests GPU multi-points et clarté thermique (`95aafe8`)** :
+   - `VideoAssetMetadata.hasLoopBoundaryFrames` renommé `hasValidStartAndEndFrames`, ajout de `VideoCatalogValidationReport` + `VideoAssetValidator.validateAllExpectedAssets` (`isCompleteCatalogValid` reste strictement `false` tant que des assets manquent, avec budget global `≤ 25 Mo`).
+   - `BundledVideoAssetsValidationAndroidTest` vérifie désormais l'ensemble du catalogue de 23 chemins attendus (13 previews présentes et valides + 10 guides mouvements manquants explicitement signalés).
+   - `ExpandedTransitionsAndEffectsAndroidTest` renforcé sur 5 instants (`0/25/50/75/100 %`) et comparé à `CROSS_DISSOLVE` (damier haute fréquence pour `ZOOM_BLUR`, clip divisé haut clair / bas sombre pour `LUMA_WIPE`, variance spatiale + variation temporelle bornée pour `FILM_GRAIN`).
+   - Clarification thermique pré-passe vs mi-passe (`disableHeavyGpuEffects`, `heavyEffectsFilteredForThermal`, copies distinctes pré-passe vs `WARN_ONLY` mi-passe vs `ABORT_CRITICAL` dans `FilmRenderEngine`, `FilmRenderForegroundService` et `FilmExportScreen`).
+
+### 9.2. Vérifications automatisées finales
+- **Build & tests JVM complets (`./gradlew.bat clean test lintDebug assembleDebug assembleRelease`)** : **`BUILD SUCCESSFUL`** (exécuté après le dernier commit de code `95aafe8`)
+  - **`165` tests unitaires uniques (`287` exécutions, `41` suites, `73` rapports XML)** — **`0` échec, `0` erreur, `0` ignoré**.
+- **Analyse Lint (`lintDebug`)** : **`15` modules, `0` erreur, `40` avertissements**.
+- **Builds APK (`assembleDebug`, `assembleRelease` R8, `:app:assembleDebugAndroidTest`)** :
+  - `app-debug.apk` : **`168 078 319` octets**
+  - `app-release-unsigned.apk` *(R8 minifié + shrinkResources)* : **`95 631 688` octets** (`mapping.txt` : `87 637 417` octets)
+  - `app-debug-androidTest.apk` : **`3 114 615` octets**
+
+### 9.3. État des tests instrumentés sur appareil physique (`Xiaomi 13 Ultra`)
+- **Compilation `androidTest`** : **`PASSÉ`** (`:app:assembleDebugAndroidTest`, `3 114 615` octets).
+- **Exécution post-correctif sur Xiaomi 13 Ultra (`adb devices -l`)** : **`NOT EXECUTED`** — aucun appareil Android connecté/autorisé en ADB au moment de la validation finale (`List of devices attached` vide).
+- Par conséquent, l'exécution réelle sur matériel physique des suites ajoutées/durcies après `995476e` (`BundledVideoAssetsValidationAndroidTest`, `ExpandedTransitionsAndEffectsAndroidTest`, `GuidedCameraHudStabilityAndroidTest`, `MovementVideoGuideAndAssetValidatorAndroidTest`, ainsi que les non-régressions `VisualTransitionQualificationAndroidTest` et `AudioTransitionContinuityAndroidTest`) reste **`NOT EXECUTED`** jusqu'à reconnexion ADB du Xiaomi 13 Ultra.
+
+### 9.4. Actifs vidéo restants
+- **10 vidéos de démonstration des mouvements (`app/src/main/assets/guides/movements/{id}.mp4`)** : `à générer` (repli vectoriel `CameraMovementGuideCanvas` actif par défaut).
+- **13 vidéos d'aperçus de modèles (`app/src/main/assets/previews/*_preview.mp4`)** : placeholders synthétiques `320×180` (3s) embarqués et validés techniquement, en attente des médias photoréalistes définitifs.
