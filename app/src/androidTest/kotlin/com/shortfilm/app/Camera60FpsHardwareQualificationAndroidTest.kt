@@ -2,12 +2,14 @@ package com.shortfilm.app
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import android.util.Range
 import android.view.Surface
@@ -32,7 +34,9 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import com.shortfilm.core.camera.CameraFrameRateQualificationAnalyzer
 import com.shortfilm.core.camera.DeviceCapabilityManager
+import com.shortfilm.core.camera.FrameRateQualificationVerdict
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -42,8 +46,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
+@PhysicalDeviceQualification(
+    device = "Xiaomi 13 Ultra (2304FPN6DG)",
+    reason = "Tests live multi-camera CameraX SessionConfig capability detection and real MP4 timing"
+)
 class Camera60FpsHardwareQualificationAndroidTest {
 
     private lateinit var appContext: Context
@@ -69,16 +78,20 @@ class Camera60FpsHardwareQualificationAndroidTest {
         val quality: Quality,
         val requestedFps: Int,
         val minExpectedShortEdge: Int,
-        val includeImageAnalysis: Boolean = true
+        val includeImageAnalysis: Boolean = true,
+        val recordDurationMs: Long = 5_000L
     )
 
     @Test
-    fun captureAndVerify1080pAnd4KAt30And60FpsOnDevice() {
+    @PhysicalDeviceQualification
+    fun captureAndVerify1080pAnd4KAt30And60FpsWithStrictPtsThresholds() {
         val capabilities = runBlocking {
             DeviceCapabilityManager(appContext).queryCapabilities(forceRefresh = true)
         }
-        val capsLine = "CAPS|model=${capabilities.deviceModel}|tier=${capabilities.tier}|supports4K=${capabilities.supports4K}|supports1080p=${capabilities.supports1080p}|supports60Fps=${capabilities.supports60Fps}|supports1080p60=${capabilities.supports1080p60Fps}|supports4K60=${capabilities.supports4K60Fps}|stab=${capabilities.supportsVideoStabilization}"
-        Log.i(TAG, "[QUALIFICATION_60FPS] $capsLine")
+        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val initialThermal = runCatching { powerManager?.currentThermalStatus ?: 0 }.getOrDefault(0)
+        val capsLine = "CAPS|model=${capabilities.deviceModel}|tier=${capabilities.tier}|supports4K=${capabilities.supports4K}|supports1080p=${capabilities.supports1080p}|supports60Fps=${capabilities.supports60Fps}|supports1080p60=${capabilities.supports1080p60Fps}|supports4K60=${capabilities.supports4K60Fps}|stab=${capabilities.supportsVideoStabilization}|initialThermal=$initialThermal"
+        Log.i(TAG, "[QUALIFICATION_FPS] $capsLine")
 
         val reportLines = mutableListOf(capsLine)
         val (rawRangeLines, uhd3UseCasesSupported) = queryRawSessionFrameRates()
@@ -90,7 +103,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
         if (capabilities.supports1080p60Fps) {
             scenarios += CaptureScenario("1080p_60fps", Quality.FHD, 60, 1000, includeImageAnalysis = true)
         } else {
-            reportLines += "CAPTURE|1080p_60fps|SKIPPED=not_verified_by_CameraX_SessionConfig"
+            reportLines += "CAPTURE|1080p_60fps|verdict=SKIPPED_UNSUPPORTED_BY_SESSION_CONFIG"
         }
         if (capabilities.supports4K) {
             scenarios += CaptureScenario(
@@ -101,7 +114,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
                 includeImageAnalysis = uhd3UseCasesSupported
             )
         } else {
-            reportLines += "CAPTURE|4K_30fps|SKIPPED=4K_not_supported"
+            reportLines += "CAPTURE|4K_30fps|verdict=SKIPPED_4K_NOT_SUPPORTED"
         }
         if (capabilities.supports4K60Fps) {
             scenarios += CaptureScenario(
@@ -112,33 +125,44 @@ class Camera60FpsHardwareQualificationAndroidTest {
                 includeImageAnalysis = uhd3UseCasesSupported
             )
         } else {
-            reportLines += "CAPTURE|4K_60fps|SKIPPED=not_verified_by_CameraX_SessionConfig"
+            reportLines += "CAPTURE|4K_60fps|verdict=SKIPPED_UNSUPPORTED_BY_SESSION_CONFIG"
         }
 
+        val failedScenarios = mutableListOf<String>()
         try {
             for (scenario in scenarios) {
                 val mp4File = File(appContext.cacheDir, "qual_cam_${scenario.label}.mp4").apply {
                     if (exists()) delete()
                 }
-                val analyzedFrames = recordWithProductionPipeline(
+                val recordingResult = recordWithProductionPipeline(
                     quality = scenario.quality,
                     targetFps = scenario.requestedFps,
+                    enableStabilization = capabilities.supportsVideoStabilization,
                     outputFile = mp4File,
-                    recordDurationMs = 2_800L,
+                    recordDurationMs = scenario.recordDurationMs,
                     includeImageAnalysis = scenario.includeImageAnalysis
                 )
                 val probe = analyzeRecordedMp4(mp4File)
+                val timingMetrics = CameraFrameRateQualificationAnalyzer.evaluate(
+                    targetFps = scenario.requestedFps,
+                    requestedDurationMs = scenario.recordDurationMs,
+                    ptsUsList = probe.ptsUsList,
+                    meanLuma = probe.meanLuma,
+                    maxThermalStatus = recordingResult.maxThermalStatus
+                )
                 val pipelineTag = if (scenario.includeImageAnalysis) "3usecases" else "2usecases_no_analysis"
-                val line = "CAPTURE|${scenario.label}|pipeline=$pipelineTag|requestedFps=${scenario.requestedFps}|res=${probe.width}x${probe.height}|nominalMetaFps=${probe.nominalFps}|captureRateTag=${probe.captureFpsTag}|durationMs=${probe.durationMs}|ptsSpanMs=${probe.ptsSpanMs}|actualFrames=${probe.videoFrameCount}|observedFps=${"%.2f".format(probe.observedEffectiveFps)}|analyzedPreviewFrames=$analyzedFrames"
-                Log.i(TAG, "[QUALIFICATION_60FPS] $line")
+                val line = "CAPTURE|${scenario.label}|pipeline=$pipelineTag|requestedFps=${scenario.requestedFps}|res=${probe.width}x${probe.height}|nominalMetaFps=${probe.nominalFps}|captureRateTag=${probe.captureFpsTag}|durationMs=${probe.durationMs}|ptsSpanMs=${timingMetrics.ptsSpanMs}|actualFrames=${timingMetrics.actualFrames}|effectiveFps=${"%.2f".format(timingMetrics.effectiveFps)}|droppedRatio=${"%.3f".format(timingMetrics.droppedFrameRatio)}|irregularRatio=${"%.3f".format(timingMetrics.irregularIntervalRatio)}|intervalsMs=${"%.1f".format(timingMetrics.minIntervalMs)}/${"%.1f".format(timingMetrics.medianIntervalMs)}/${"%.1f".format(timingMetrics.p95IntervalMs)}/${"%.1f".format(timingMetrics.maxIntervalMs)}|meanLuma=${"%.1f".format(probe.meanLuma)}|maxThermal=${recordingResult.maxThermalStatus}|analyzedPreviewFrames=${recordingResult.analyzedFrames}|verdict=${timingMetrics.verdict}|reason=${timingMetrics.reason}"
+                Log.i(TAG, "[QUALIFICATION_FPS] $line")
                 reportLines += line
 
                 assertThat(mp4File.exists()).isTrue()
-                assertThat(mp4File.length()).isGreaterThan(50_000L)
+                assertThat(mp4File.length()).isGreaterThan(100_000L)
                 assertThat(minOf(probe.width, probe.height)).isAtLeast(scenario.minExpectedShortEdge)
-                assertThat(probe.videoFrameCount).isAtLeast(20)
-                assertThat(probe.observedEffectiveFps).isGreaterThan(5.0)
+                if (timingMetrics.verdict != FrameRateQualificationVerdict.PASSED) {
+                    failedScenarios += "${scenario.label}: ${timingMetrics.verdict} (${timingMetrics.reason})"
+                }
             }
+            assertThat(failedScenarios).isEmpty()
         } finally {
             File(outputDir, "camera_60fps_report.txt").writeText(reportLines.joinToString("\n") + "\n")
         }
@@ -157,7 +181,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
         val hwRanges = runCatching { backInfo.supportedFrameRateRanges.joinToString { "${it.lower}-${it.upper}" } }
             .getOrElse { "err:${it.message}" }
         val generalLine = "RAW_RANGES|camera_general=[$hwRanges]"
-        Log.i(TAG, "[QUALIFICATION_60FPS] $generalLine")
+        Log.i(TAG, "[QUALIFICATION_FPS] $generalLine")
         lines += generalLine
         for (q in listOf(Quality.FHD, Quality.UHD)) {
             val r = Recorder.Builder().setQualitySelector(QualitySelector.from(q)).build()
@@ -175,7 +199,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
             )) {
                 val baseCfg = SessionConfig.Builder(cases).build()
                 val rangesList = runCatching { backInfo.getSupportedFrameRateRanges(baseCfg) }.getOrNull()
-                if (q == Quality.UHD && pipeTag == "3usecases" && rangesList != null && rangesList.isNotEmpty()) {
+                if (q == Quality.UHD && pipeTag == "3usecases" && !rangesList.isNullOrEmpty()) {
                     uhd3UseCasesSupported = backInfo.isSessionConfigSupported(baseCfg)
                 }
                 val ranges = rangesList?.joinToString { "${it.lower}-${it.upper}" } ?: "err_or_empty"
@@ -184,34 +208,50 @@ class Camera60FpsHardwareQualificationAndroidTest {
                     backInfo.isSessionConfigSupported(cfg60)
                 }.getOrElse { false }
                 val l = "RAW_RANGES|$qName|$pipeTag|ranges=[$ranges]|isSessionConfig60Supported=$sup60"
-                Log.i(TAG, "[QUALIFICATION_60FPS] $l")
+                Log.i(TAG, "[QUALIFICATION_FPS] $l")
                 lines += l
             }
         }
         return lines to uhd3UseCasesSupported
     }
 
+    private data class PipelineRecordingOutcome(
+        val analyzedFrames: Int,
+        val maxThermalStatus: Int
+    )
+
     @SuppressLint("MissingPermission")
     private fun recordWithProductionPipeline(
         quality: Quality,
         targetFps: Int,
+        enableStabilization: Boolean,
         outputFile: File,
         recordDurationMs: Long,
         includeImageAnalysis: Boolean = true
-    ): Int {
+    ): PipelineRecordingOutcome {
         val mainHandler = Handler(Looper.getMainLooper())
         val mainExecutor = ContextCompat.getMainExecutor(appContext)
         val analysisExecutor = Executors.newSingleThreadExecutor()
         val provider = runBlocking { DeviceCapabilityManager.awaitCameraProvider(appContext) }
+        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
         val lifecycleOwner = HeadlessLifecycleOwner()
         val analysisCounter = AtomicInteger(0)
+        val maxThermal = AtomicInteger(runCatching { powerManager?.currentThermalStatus ?: 0 }.getOrDefault(0))
         val startedLatch = CountDownLatch(1)
         val finalizedLatch = CountDownLatch(1)
         var finalizeError: String? = null
         var surfaceTexture: SurfaceTexture? = null
         var previewSurface: Surface? = null
         var activeUseCases: List<UseCase> = emptyList()
+
+        val thermalMonitorThread = thread(start = true, isDaemon = true) {
+            while (finalizedLatch.count > 0) {
+                val cur = runCatching { powerManager?.currentThermalStatus ?: 0 }.getOrDefault(0)
+                maxThermal.updateAndGet { prev -> maxOf(prev, cur) }
+                runCatching { Thread.sleep(400L) }
+            }
+        }
 
         try {
             mainHandler.post {
@@ -251,10 +291,10 @@ class Camera60FpsHardwareQualificationAndroidTest {
                         .build()
                     val videoCapture = VideoCapture.Builder(recorder)
                         .setTargetFrameRate(Range(targetFps, targetFps))
+                        .setVideoStabilizationEnabled(enableStabilization)
                         .build()
 
                     activeUseCases = listOfNotNull<UseCase>(preview, videoCapture, analysis)
-                    provider.unbindAll()
                     provider.bindToLifecycle(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
@@ -277,7 +317,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
 
                     mainHandler.postDelayed({
                         runCatching { rec.stop() }
-                    }, recordDurationMs + 500L)
+                    }, recordDurationMs + 400L)
                 } catch (t: Throwable) {
                     finalizeError = "Bind/Record exception: ${t.javaClass.simpleName}: ${t.message}"
                     startedLatch.countDown()
@@ -288,11 +328,14 @@ class Camera60FpsHardwareQualificationAndroidTest {
             check(startedLatch.await(15, TimeUnit.SECONDS)) {
                 "Recording did not start within 15s for quality=$quality fps=$targetFps"
             }
-            check(finalizedLatch.await(25, TimeUnit.SECONDS)) {
-                "Recording did not finalize within 25s for quality=$quality fps=$targetFps"
+            check(finalizedLatch.await(30, TimeUnit.SECONDS)) {
+                "Recording did not finalize within 30s for quality=$quality fps=$targetFps"
             }
             finalizeError?.let { throw AssertionError(it) }
-            return analysisCounter.get()
+            return PipelineRecordingOutcome(
+                analyzedFrames = analysisCounter.get(),
+                maxThermalStatus = maxThermal.get()
+            )
         } finally {
             val cleanupLatch = CountDownLatch(1)
             mainHandler.post {
@@ -307,6 +350,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
                 cleanupLatch.countDown()
             }
             cleanupLatch.await(5, TimeUnit.SECONDS)
+            runCatching { thermalMonitorThread.join(1_000L) }
             analysisExecutor.shutdown()
         }
     }
@@ -317,9 +361,8 @@ class Camera60FpsHardwareQualificationAndroidTest {
         val durationMs: Long,
         val nominalFps: String,
         val captureFpsTag: String,
-        val videoFrameCount: Int,
-        val ptsSpanMs: Long,
-        val observedEffectiveFps: Double
+        val ptsUsList: List<Long>,
+        val meanLuma: Double
     )
 
     private fun analyzeRecordedMp4(file: File): RecordedMp4Stats {
@@ -328,21 +371,38 @@ class Camera60FpsHardwareQualificationAndroidTest {
         var height = 0
         var durationMs = 0L
         var captureTag = "n/a"
+        var lumaSum = 0.0
+        var lumaSamples = 0
         try {
             retriever.setDataSource(file.absolutePath)
             width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
             height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
             durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             captureTag = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE) ?: "n/a"
+            val probeFractions = listOf(0.2, 0.5, 0.8)
+            for (f in probeFractions) {
+                val tUs = (durationMs * 1_000.0 * f).toLong().coerceAtLeast(0L)
+                val bmp = retriever.getFrameAtTime(tUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                if (bmp != null) {
+                    val stepX = (bmp.width / 16).coerceAtLeast(1)
+                    val stepY = (bmp.height / 16).coerceAtLeast(1)
+                    for (y in 0 until bmp.height step stepY) {
+                        for (x in 0 until bmp.width step stepX) {
+                            val px = bmp.getPixel(x, y)
+                            lumaSum += 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
+                            lumaSamples++
+                        }
+                    }
+                    bmp.recycle()
+                }
+            }
         } finally {
             runCatching { retriever.release() }
         }
 
         val extractor = MediaExtractor()
         var nominalFps = "n/a"
-        var frameCount = 0
-        var firstPts = -1L
-        var lastPts = -1L
+        val ptsList = mutableListOf<Long>()
         try {
             extractor.setDataSource(file.absolutePath)
             var videoTrack = -1
@@ -362,9 +422,7 @@ class Camera60FpsHardwareQualificationAndroidTest {
                 while (true) {
                     val pts = extractor.sampleTime
                     if (pts < 0L) break
-                    if (firstPts < 0L) firstPts = pts
-                    lastPts = pts
-                    frameCount++
+                    ptsList += pts
                     if (!extractor.advance()) break
                 }
             }
@@ -372,21 +430,14 @@ class Camera60FpsHardwareQualificationAndroidTest {
             runCatching { extractor.release() }
         }
 
-        val spanUs = if (firstPts >= 0L && lastPts > firstPts) lastPts - firstPts else 0L
-        val observedFps = if (frameCount > 1 && spanUs > 0L) {
-            (frameCount - 1) * 1_000_000.0 / spanUs.toDouble()
-        } else {
-            0.0
-        }
         return RecordedMp4Stats(
             width = width,
             height = height,
             durationMs = durationMs,
             nominalFps = nominalFps,
             captureFpsTag = captureTag,
-            videoFrameCount = frameCount,
-            ptsSpanMs = spanUs / 1_000L,
-            observedEffectiveFps = observedFps
+            ptsUsList = ptsList,
+            meanLuma = if (lumaSamples > 0) lumaSum / lumaSamples else 0.0
         )
     }
 
