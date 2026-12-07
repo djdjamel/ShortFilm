@@ -125,10 +125,14 @@ class FilmRenderForegroundService : Service() {
                             "[${state.versionIndex}/${state.totalVersions}] "
                         } else ""
                         val detailText = when {
+                            state.thermalDowngradedTo1080p && state.heavyEffectsFilteredForThermal ->
+                                "Température élevée : export 1080p et grain/halo GPU désactivés"
                             state.thermalDowngradedTo1080p ->
                                 "Température élevée : export ajusté en 1080p pour protéger l'appareil"
+                            state.heavyEffectsFilteredForThermal ->
+                                "Température élevée : grain/halo GPU désactivés (LUT 3D et vignette conservés)"
                             state.thermalWarning ->
-                                "Température élevée : régulation thermique active"
+                                "Température élevée : passe en cours maintenue sans modification"
                             else -> "Montage cinéma local Media3 · Annulable sans perte"
                         }
                         nm.notify(

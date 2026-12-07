@@ -32,7 +32,7 @@ class VideoAssetValidatorTest {
                 height = 512,
                 durationMs = 3_500L,
                 hasAudioTrack = false,
-                hasLoopBoundaryFrames = true,
+                hasValidStartAndEndFrames = true,
                 fileSizeBytes = 320_000L
             )
         )
@@ -53,7 +53,7 @@ class VideoAssetValidatorTest {
                 height = 720,
                 durationMs = 1_200L,
                 hasAudioTrack = true,
-                hasLoopBoundaryFrames = false,
+                hasValidStartAndEndFrames = false,
                 fileSizeBytes = 120_000L
             )
         )
@@ -74,7 +74,7 @@ class VideoAssetValidatorTest {
                 height = 720,
                 durationMs = 6_500L,
                 hasAudioTrack = false,
-                hasLoopBoundaryFrames = true,
+                hasValidStartAndEndFrames = true,
                 fileSizeBytes = 900_000L
             )
         )
@@ -94,11 +94,63 @@ class VideoAssetValidatorTest {
                 height = 720,
                 durationMs = 6_000L,
                 hasAudioTrack = false,
-                hasLoopBoundaryFrames = true,
+                hasValidStartAndEndFrames = true,
                 fileSizeBytes = 30L * 1024L * 1024L
             )
         )
         val budget = VideoAssetValidator.evaluateBundleBudget(listOf(oversizedReport))
         assertThat(budget.withinBudget).isFalse()
+    }
+
+    @Test
+    fun `complete catalog validation is false while any of the 23 assets is missing`() {
+        val allSpecs = VideoAssetValidator.allExpectedSpecs()
+        val presentPreviewsOnly = allSpecs.map { spec ->
+            val exists = spec.role == VideoAssetRole.TEMPLATE_PREVIEW
+            VideoAssetValidator.evaluateMetadata(
+                spec = spec,
+                metadata = VideoAssetMetadata(
+                    exists = exists,
+                    decodable = exists,
+                    videoCodecMime = if (exists) "video/avc" else null,
+                    width = if (exists) 640 else 0,
+                    height = if (exists) 360 else 0,
+                    durationMs = if (exists) 3_000L else 0L,
+                    hasAudioTrack = false,
+                    hasValidStartAndEndFrames = exists,
+                    fileSizeBytes = if (exists) 150_000L else 0L
+                )
+            )
+        }
+
+        val partialCatalog = VideoAssetValidator.evaluateCatalogReports(presentPreviewsOnly)
+        assertThat(partialCatalog.expectedCount).isEqualTo(23)
+        assertThat(partialCatalog.presentCount).isEqualTo(13)
+        assertThat(partialCatalog.missingAssetPaths).hasSize(10)
+        assertThat(partialCatalog.validPresentReports).hasSize(13)
+        assertThat(partialCatalog.invalidPresentReports).isEmpty()
+        assertThat(partialCatalog.budget.withinBudget).isTrue()
+        assertThat(partialCatalog.isCompleteCatalogValid).isFalse()
+
+        val fullValidReports = allSpecs.map { spec ->
+            VideoAssetValidator.evaluateMetadata(
+                spec = spec,
+                metadata = VideoAssetMetadata(
+                    exists = true,
+                    decodable = true,
+                    videoCodecMime = "video/avc",
+                    width = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 1280,
+                    height = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 720,
+                    durationMs = 3_500L,
+                    hasAudioTrack = false,
+                    hasValidStartAndEndFrames = true,
+                    fileSizeBytes = 500_000L
+                )
+            )
+        }
+        val completeCatalog = VideoAssetValidator.evaluateCatalogReports(fullValidReports)
+        assertThat(completeCatalog.missingAssetPaths).isEmpty()
+        assertThat(completeCatalog.presentCount).isEqualTo(23)
+        assertThat(completeCatalog.isCompleteCatalogValid).isTrue()
     }
 }

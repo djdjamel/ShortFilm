@@ -93,6 +93,9 @@ class FilmRenderEngine @Inject constructor(
     @Volatile
     private var isPassDowngradedTo1080p: Boolean = false
 
+    @Volatile
+    private var isPassHeavyEffectsFiltered: Boolean = false
+
     private data class RenderPassSpec(
         val versionLabel: String,
         val fileSuffix: String,
@@ -105,7 +108,8 @@ class FilmRenderEngine @Inject constructor(
         options: RenderRequestOptions = RenderRequestOptions(),
         renderProfileOverride: RenderProfile? = null,
         aspectRatioOverride: AspectRatio? = null,
-        shortEdgeOverridePx: Int? = null
+        shortEdgeOverridePx: Int? = null,
+        thermalLevel: ThermalLevel? = null
     ): FilmTimeline {
         val targetProfile = renderProfileOverride ?: project.renderProfile
         val spec = project.template.profileSpec(targetProfile)
@@ -176,7 +180,7 @@ class FilmRenderEngine @Inject constructor(
             }
         }
 
-        val thermalLevel = thermalMonitor.currentThermalLevel()
+        val resolvedThermalLevel = thermalLevel ?: thermalMonitor.currentThermalLevel()
         val isMultiVersionPass = renderProfileOverride != null && options.multiVersion
         val baseEffects = if (isMultiVersionPass) {
             spec.visualEffects
@@ -185,7 +189,7 @@ class FilmRenderEngine @Inject constructor(
         }
         val effectiveEffects = ThermalRenderPolicy.filterEffectsForThermal(
             effects = baseEffects,
-            level = thermalLevel
+            level = resolvedThermalLevel
         )
 
         return timelineGenerator.generate(
@@ -238,8 +242,12 @@ class FilmRenderEngine @Inject constructor(
 
         activeRenderJob = engineScope.launch {
             var downgradedForThermal = false
+            var filteredHeavyEffectsAnyPass = false
             var lastPersistedProgress = 0
             var thermalWatcherJob: Job? = null
+            isThermalElevated = false
+            isPassDowngradedTo1080p = false
+            isPassHeavyEffectsFiltered = false
 
             try {
                 val project = projectRepository.getProjectById(projectId)
@@ -325,9 +333,10 @@ class FilmRenderEngine @Inject constructor(
                 for ((passIdx, pass) in passes.withIndex()) {
                     if (gate.isCancelled()) return@launch
 
+                    val currentLevel = thermalMonitor.currentThermalLevel()
                     val prePassDecision = ThermalRenderPolicy.decideBeforePass(
                         requestedShortEdgePx = options.shortEdgePx,
-                        level = thermalMonitor.currentThermalLevel()
+                        level = currentLevel
                     )
                     if (prePassDecision is PrePassThermalDecision.AbortBeforePass) {
                         if (gate.tryClaimCancel()) {
@@ -354,8 +363,21 @@ class FilmRenderEngine @Inject constructor(
                             options = options,
                             renderProfileOverride = pass.renderProfileOverride,
                             aspectRatioOverride = pass.aspectRatioOverride,
-                            shortEdgeOverridePx = proceed.effectiveShortEdgePx
+                            shortEdgeOverridePx = proceed.effectiveShortEdgePx,
+                            thermalLevel = currentLevel
                         )
+                    }
+                    val targetProfileForPass = pass.renderProfileOverride ?: project.renderProfile
+                    val requestedEffectsBeforeThermal = if (pass.renderProfileOverride != null && options.multiVersion) {
+                        project.template.profileSpec(targetProfileForPass).visualEffects
+                    } else {
+                        options.visualEffectsOverride ?: project.template.profileSpec(targetProfileForPass).visualEffects
+                    }
+                    val passFilteredHeavy = proceed.disableHeavyGpuEffects &&
+                        requestedEffectsBeforeThermal.any { it.type.isHeavyGpu }
+                    isPassHeavyEffectsFiltered = passFilteredHeavy
+                    if (passFilteredHeavy) {
+                        filteredHeavyEffectsAnyPass = true
                     }
 
                     if (timeline.clips.isEmpty()) {
@@ -489,7 +511,8 @@ class FilmRenderEngine @Inject constructor(
                 _renderState.value = ActiveRenderState.Completed(
                     projectId = projectId,
                     outputs = artifacts,
-                    thermalDowngradedTo1080p = downgradedForThermal
+                    thermalDowngradedTo1080p = downgradedForThermal,
+                    heavyEffectsFilteredForThermal = filteredHeavyEffectsAnyPass
                 )
             } catch (_: CancellationException) {
                 deleteTempFileSafely()
@@ -528,6 +551,7 @@ class FilmRenderEngine @Inject constructor(
                 thermalWatcherJob?.cancel()
                 activeTransformer = null
                 isPassDowngradedTo1080p = false
+                isPassHeavyEffectsFiltered = false
                 if (activeJobId == jobId) {
                     activeJobId = null
                     activeCancellationGate = null
@@ -581,7 +605,8 @@ class FilmRenderEngine @Inject constructor(
                     totalVersions = totalVersions,
                     versionLabel = versionLabel,
                     thermalWarning = isThermalElevated,
-                    thermalDowngradedTo1080p = isPassDowngradedTo1080p
+                    thermalDowngradedTo1080p = isPassDowngradedTo1080p,
+                    heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
                 )
 
                 cont.invokeOnCancellation {
@@ -606,7 +631,8 @@ class FilmRenderEngine @Inject constructor(
                                 totalVersions = totalVersions,
                                 versionLabel = versionLabel,
                                 thermalWarning = isThermalElevated,
-                                thermalDowngradedTo1080p = isPassDowngradedTo1080p
+                                thermalDowngradedTo1080p = isPassDowngradedTo1080p,
+                                heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
                             )
                             onProgressPct(pct)
                         }

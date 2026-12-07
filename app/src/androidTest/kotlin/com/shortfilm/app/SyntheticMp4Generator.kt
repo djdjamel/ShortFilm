@@ -65,7 +65,8 @@ internal object SyntheticMp4Generator {
         label: String,
         toneHz: Double = 220.0,
         duplicateFrames: Boolean = false,
-        verticalStripes: Boolean = false
+        verticalStripes: Boolean = false,
+        customFrameDrawer: ((Canvas, Int, Int) -> Unit)? = null
     ): File {
         require(framePtsUs.size >= 2) { "framePtsUs must have at least 2 timestamps" }
         outputFile.parentFile?.mkdirs()
@@ -172,40 +173,44 @@ internal object SyntheticMp4Generator {
                     inputSurface.lockCanvas(null)
                 }
                 try {
-                    bgPaint.color = primaryColor
-                    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
-                    canvas.drawRect(
-                        width * 0.1f,
-                        height * 0.15f,
-                        width * 0.9f,
-                        height * 0.85f,
-                        accentPaint
-                    )
-                    if (verticalStripes) {
-                        val stripeWidth = (width * 0.025f).coerceAtLeast(8f)
-                        var sx = width * 0.14f
-                        while (sx < width * 0.84f) {
-                            canvas.drawRect(sx, height * 0.22f, sx + stripeWidth * 0.45f, height * 0.78f, stripePaint)
-                            sx += stripeWidth * 1.4f
-                        }
-                    } else if (!duplicateFrames) {
-                        val progress = (framePtsUs[frameIdx] - firstPtsUs).toFloat() / spanPtsUs.toFloat()
-                        val barX = width * (0.12f + 0.72f * progress.coerceIn(0f, 1f))
-                        canvas.drawRect(barX, height * 0.25f, barX + width * 0.04f, height * 0.75f, barPaint)
-                        canvas.drawText(
-                            "$label #${frameIdx + 1}/$totalFrames (${nominalFps}fps)",
-                            width * 0.14f,
-                            height * 0.52f,
-                            textPaint
-                        )
+                    if (customFrameDrawer != null) {
+                        customFrameDrawer(canvas, width, height)
                     } else {
-                        canvas.drawRect(width * 0.48f, height * 0.25f, width * 0.52f, height * 0.75f, barPaint)
-                        canvas.drawText(
-                            "$label STATIC",
-                            width * 0.14f,
-                            height * 0.52f,
-                            textPaint
+                        bgPaint.color = primaryColor
+                        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+                        canvas.drawRect(
+                            width * 0.1f,
+                            height * 0.15f,
+                            width * 0.9f,
+                            height * 0.85f,
+                            accentPaint
                         )
+                        if (verticalStripes) {
+                            val stripeWidth = (width * 0.025f).coerceAtLeast(8f)
+                            var sx = width * 0.14f
+                            while (sx < width * 0.84f) {
+                                canvas.drawRect(sx, height * 0.22f, sx + stripeWidth * 0.45f, height * 0.78f, stripePaint)
+                                sx += stripeWidth * 1.4f
+                            }
+                        } else if (!duplicateFrames) {
+                            val progress = (framePtsUs[frameIdx] - firstPtsUs).toFloat() / spanPtsUs.toFloat()
+                            val barX = width * (0.12f + 0.72f * progress.coerceIn(0f, 1f))
+                            canvas.drawRect(barX, height * 0.25f, barX + width * 0.04f, height * 0.75f, barPaint)
+                            canvas.drawText(
+                                "$label #${frameIdx + 1}/$totalFrames (${nominalFps}fps)",
+                                width * 0.14f,
+                                height * 0.52f,
+                                textPaint
+                            )
+                        } else {
+                            canvas.drawRect(width * 0.48f, height * 0.25f, width * 0.52f, height * 0.75f, barPaint)
+                            canvas.drawText(
+                                "$label STATIC",
+                                width * 0.14f,
+                                height * 0.52f,
+                                textPaint
+                            )
+                        }
                     }
                 } finally {
                     inputSurface.unlockCanvasAndPost(canvas)

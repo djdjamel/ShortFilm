@@ -6,7 +6,8 @@ sealed interface PrePassThermalDecision {
     data class Proceed(
         val effectiveShortEdgePx: Int,
         val downgradedTo1080p: Boolean,
-        val thermalWarning: Boolean
+        val thermalWarning: Boolean,
+        val disableHeavyGpuEffects: Boolean = false
     ) : PrePassThermalDecision
 
     data class AbortBeforePass(val reason: String) : PrePassThermalDecision
@@ -41,13 +42,15 @@ object ThermalRenderPolicy {
             PrePassThermalDecision.Proceed(
                 effectiveShortEdgePx = if (downgraded) 1080 else requestedShortEdgePx,
                 downgradedTo1080p = downgraded,
-                thermalWarning = true
+                thermalWarning = true,
+                disableHeavyGpuEffects = true
             )
         }
         else -> PrePassThermalDecision.Proceed(
             effectiveShortEdgePx = requestedShortEdgePx,
             downgradedTo1080p = false,
-            thermalWarning = false
+            thermalWarning = false,
+            disableHeavyGpuEffects = false
         )
     }
 

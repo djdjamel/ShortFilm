@@ -258,3 +258,18 @@ Dans cet exemple :
 ### Exemple C — Modèle modifié sans recompiler Kotlin vs Extensions nécessitant du code Kotlin
 - **Uniquement via JSON** : ajouter/réordonner des scènes ou plans, ajuster `targetDurationMs`, `minSourceDurationMs`, `durationScale`, `scoringWeights`, choisir parmi les 8 `colorGrading` + `lutIntensity`, combiner `visualEffects`, choisir parmi les 10 transitions ou `titleTypography`, changer `accentHex`, ou publier un nouveau pack `remote_https`.
 - **Nécessite une évolution Kotlin** : créer un nouvel algorithme de transition GLSL, un nouvel identifiant de `CameraMovement` ou `FramingGuide`, ou une nouvelle catégorie `TemplateCategory`.
+
+---
+
+## Politique thermique et parité Aperçu / Export
+
+1. **Parité `Quick Cinema` / `Creator Mode` / Export MP4** :
+   - Les valeurs `renderProfiles.*.lutIntensity` et `renderProfiles.*.visualEffects` du JSON sont appliquées à l'identique tant que l'utilisateur n'a pas effectué de surcharge explicite.
+   - L'aperçu dans `TimelinePreviewPlayerCard` superpose un **aperçu indicatif léger** (teinte/contraste LUT, vignettage, halo, grain visuel) ; le rendu colorimétrique exact par **LUT 3D (.cube)** et shaders **GLSL** est appliqué lors de l'encodage MP4 par `Media3 Transformer`.
+2. **Protection thermique (`ThermalRenderPolicy`)** :
+   - **Avant le démarrage d'une passe** (`decideBeforePass`) :
+     - Si le niveau est `CRITICAL`/`EMERGENCY`, la passe est interrompue proprement avant encodage sans perte des prises.
+     - Si le niveau est `SEVERE`, une éventuelle demande 4K est abaissée en **1080p** (`downgradedTo1080p = true`) et les post-traitements GPU coûteux (`film_grain`, `glow_halation`) sont filtrés avant l'encodage (`disableHeavyGpuEffects = true`), tout en conservant la LUT 3D et la vignette.
+   - **Pendant une passe active** (`decideDuringActivePass`) :
+     - Si le niveau passe à `SEVERE` en cours de passe, `Media3 Transformer` ne pouvant pas muter une composition déjà démarrée, la passe courante reste inchangée (`WARN_ONLY` + avertissement UI) ; une passe suivante (ex. Multi-Version) appliquera la protection avant de démarrer.
+     - Si le niveau passe à `CRITICAL`, l'encodage est immédiatement annulé proprement (`ABORT_CRITICAL`).

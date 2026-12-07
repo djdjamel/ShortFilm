@@ -20,7 +20,8 @@ class ThermalRenderPolicyAndCancellationTest {
             PrePassThermalDecision.Proceed(
                 effectiveShortEdgePx = 1080,
                 downgradedTo1080p = true,
-                thermalWarning = true
+                thermalWarning = true,
+                disableHeavyGpuEffects = true
             )
         )
     }
@@ -32,7 +33,8 @@ class ThermalRenderPolicyAndCancellationTest {
             PrePassThermalDecision.Proceed(
                 effectiveShortEdgePx = 2160,
                 downgradedTo1080p = false,
-                thermalWarning = false
+                thermalWarning = false,
+                disableHeavyGpuEffects = false
             )
         )
 
@@ -46,7 +48,8 @@ class ThermalRenderPolicyAndCancellationTest {
             PrePassThermalDecision.Proceed(
                 effectiveShortEdgePx = 1080,
                 downgradedTo1080p = true,
-                thermalWarning = true
+                thermalWarning = true,
+                disableHeavyGpuEffects = true
             )
         )
     }

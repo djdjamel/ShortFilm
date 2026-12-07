@@ -32,7 +32,7 @@ data class VideoAssetMetadata(
     val height: Int,
     val durationMs: Long,
     val hasAudioTrack: Boolean,
-    val hasLoopBoundaryFrames: Boolean,
+    val hasValidStartAndEndFrames: Boolean,
     val fileSizeBytes: Long
 )
 
@@ -55,10 +55,39 @@ data class VideoBundleBudgetReport(
         get() = totalBytes <= maxBudgetBytes
 }
 
+data class VideoCatalogValidationReport(
+    val reports: List<VideoAssetInspectionReport>,
+    val budget: VideoBundleBudgetReport
+) {
+    val expectedCount: Int
+        get() = reports.size
+
+    val presentReports: List<VideoAssetInspectionReport>
+        get() = reports.filter { it.metadata.exists }
+
+    val presentCount: Int
+        get() = presentReports.size
+
+    val missingAssetPaths: List<String>
+        get() = reports.filterNot { it.metadata.exists }.map { it.spec.assetPath }
+
+    val validPresentReports: List<VideoAssetInspectionReport>
+        get() = presentReports.filter { it.isValid }
+
+    val invalidPresentReports: List<VideoAssetInspectionReport>
+        get() = presentReports.filterNot { it.isValid }
+
+    val isCompleteCatalogValid: Boolean
+        get() = reports.isNotEmpty() &&
+            missingAssetPaths.isEmpty() &&
+            reports.all { it.isValid } &&
+            budget.withinBudget
+}
+
 /**
  * Validateur automatisé des ressources vidéo intégrées (`guides/movements/{id}.mp4` et
  * `previews/{id}_preview.mp4`) : existence, décodabilité, codec H.264, dimensions/ratio,
- * durée, absence de piste audio pour les guides, continuité début/fin et budget APK.
+ * durée, absence de piste audio pour les guides, frames de début et de fin décodables et budget APK.
  */
 object VideoAssetValidator {
 
@@ -149,8 +178,8 @@ object VideoAssetValidator {
         if (spec.requireNoAudio && metadata.hasAudioTrack) {
             issues += "Piste audio détectée alors que les guides de mouvement doivent être muets"
         }
-        if (!metadata.hasLoopBoundaryFrames) {
-            issues += "Frames de début ou de fin non décodables (boucle potentiellement cassée)"
+        if (!metadata.hasValidStartAndEndFrames) {
+            issues += "Frames de début ou de fin non décodables"
         }
         return VideoAssetInspectionReport(spec, metadata, issues)
     }
@@ -169,6 +198,22 @@ object VideoAssetValidator {
         )
     }
 
+    fun evaluateCatalogReports(
+        reports: List<VideoAssetInspectionReport>,
+        maxBudgetBytes: Long = DEFAULT_MAX_VIDEO_BUNDLE_BYTES
+    ): VideoCatalogValidationReport = VideoCatalogValidationReport(
+        reports = reports,
+        budget = evaluateBundleBudget(reports, maxBudgetBytes)
+    )
+
+    fun validateAllExpectedAssets(
+        context: Context,
+        maxBudgetBytes: Long = DEFAULT_MAX_VIDEO_BUNDLE_BYTES
+    ): VideoCatalogValidationReport {
+        val reports = allExpectedSpecs().map { spec -> validateAsset(context, spec) }
+        return evaluateCatalogReports(reports, maxBudgetBytes)
+    }
+
     fun validateFile(file: File, spec: VideoAssetSpec): VideoAssetInspectionReport {
         if (!file.exists() || !file.isFile) {
             return evaluateMetadata(
@@ -181,7 +226,7 @@ object VideoAssetValidator {
                     height = 0,
                     durationMs = 0L,
                     hasAudioTrack = false,
-                    hasLoopBoundaryFrames = false,
+                    hasValidStartAndEndFrames = false,
                     fileSizeBytes = 0L
                 )
             )
@@ -225,9 +270,10 @@ object VideoAssetValidator {
             val endUs = ((durationMs - 100L).coerceAtLeast(0L)) * 1_000L
             val lastFrame = retriever.getFrameAtTime(endUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             decodable = firstFrame != null
-            loopFramesOk = firstFrame != null && lastFrame != null
+            val boundaryFramesOk = firstFrame != null && lastFrame != null
             firstFrame?.recycle()
             lastFrame?.recycle()
+            loopFramesOk = boundaryFramesOk
         } catch (_: Exception) {
             decodable = false
             loopFramesOk = false
@@ -246,7 +292,7 @@ object VideoAssetValidator {
                 height = height,
                 durationMs = durationMs,
                 hasAudioTrack = hasAudio,
-                hasLoopBoundaryFrames = loopFramesOk,
+                hasValidStartAndEndFrames = loopFramesOk,
                 fileSizeBytes = file.length()
             )
         )
@@ -276,7 +322,7 @@ object VideoAssetValidator {
                     height = 0,
                     durationMs = 0L,
                     hasAudioTrack = false,
-                    hasLoopBoundaryFrames = false,
+                    hasValidStartAndEndFrames = false,
                     fileSizeBytes = 0L
                 )
             )

@@ -43,7 +43,8 @@ sealed interface ActiveRenderState {
         val totalVersions: Int = 1,
         val versionLabel: String = "",
         val thermalWarning: Boolean = false,
-        val thermalDowngradedTo1080p: Boolean = false
+        val thermalDowngradedTo1080p: Boolean = false,
+        val heavyEffectsFilteredForThermal: Boolean = false
     ) : ActiveRenderState
     data class PublishingToGallery(
         val projectId: String,
@@ -54,7 +55,8 @@ sealed interface ActiveRenderState {
     data class Completed(
         val projectId: String,
         val outputs: List<ExportedFilmArtifact>,
-        val thermalDowngradedTo1080p: Boolean = false
+        val thermalDowngradedTo1080p: Boolean = false,
+        val heavyEffectsFilteredForThermal: Boolean = false
     ) : ActiveRenderState
     data class Failed(
         val projectId: String,

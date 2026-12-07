@@ -178,18 +178,35 @@ fun FilmExportScreen(
                             CinemaBadge("H.264 + AAC")
                             CinemaBadge("LUT 3D ${renderState.timeline.colorGrading.labelFr}")
                         }
-                        if (renderState.thermalDowngradedTo1080p) {
-                            CinemaBadge(
-                                text = "Température élevée : export ajusté en 1080p pour protéger l'appareil",
-                                containerColor = CinemaGold.copy(alpha = 0.2f),
-                                contentColor = CinemaGold
-                            )
-                        } else if (renderState.thermalWarning) {
-                            CinemaBadge(
-                                text = "Température élevée : régulation thermique active",
-                                containerColor = CinemaCrimson.copy(alpha = 0.2f),
-                                contentColor = CinemaCrimson
-                            )
+                        when {
+                            renderState.thermalDowngradedTo1080p && renderState.heavyEffectsFilteredForThermal -> {
+                                CinemaBadge(
+                                    text = "Température élevée : export 1080p et grain/halo GPU désactivés avant la passe",
+                                    containerColor = CinemaGold.copy(alpha = 0.2f),
+                                    contentColor = CinemaGold
+                                )
+                            }
+                            renderState.thermalDowngradedTo1080p -> {
+                                CinemaBadge(
+                                    text = "Température élevée : export ajusté en 1080p pour protéger l'appareil",
+                                    containerColor = CinemaGold.copy(alpha = 0.2f),
+                                    contentColor = CinemaGold
+                                )
+                            }
+                            renderState.heavyEffectsFilteredForThermal -> {
+                                CinemaBadge(
+                                    text = "Température élevée : grain/halo GPU désactivés (LUT 3D et vignette conservés)",
+                                    containerColor = CinemaGold.copy(alpha = 0.2f),
+                                    contentColor = CinemaGold
+                                )
+                            }
+                            renderState.thermalWarning -> {
+                                CinemaBadge(
+                                    text = "Température élevée : passe en cours maintenue sans modification",
+                                    containerColor = CinemaCrimson.copy(alpha = 0.2f),
+                                    contentColor = CinemaCrimson
+                                )
+                            }
                         }
                         Text(
                             text = "Encodage matériel local via Media3 Transformer. Votre projet est préservé en cas d'annulation.",
@@ -426,13 +443,31 @@ private fun CompletedFilmView(
             CinemaBadge(sizeMb)
         }
 
-        if (completed.thermalDowngradedTo1080p) {
-            Text(
-                text = "Résolution adaptée en 1080p suite à une montée thermique de l'appareil.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = CinemaGold,
-                textAlign = TextAlign.Center
-            )
+        when {
+            completed.thermalDowngradedTo1080p && completed.heavyEffectsFilteredForThermal -> {
+                Text(
+                    text = "Résolution adaptée en 1080p et effets GPU lourds (grain/halo) désactivés suite à une montée thermique.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CinemaGold,
+                    textAlign = TextAlign.Center
+                )
+            }
+            completed.thermalDowngradedTo1080p -> {
+                Text(
+                    text = "Résolution adaptée en 1080p suite à une montée thermique de l'appareil.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CinemaGold,
+                    textAlign = TextAlign.Center
+                )
+            }
+            completed.heavyEffectsFilteredForThermal -> {
+                Text(
+                    text = "Grain/halo GPU désactivés avant l'encodage suite à une température élevée (LUT 3D et vignette conservés).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CinemaGold,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
 
         Text(

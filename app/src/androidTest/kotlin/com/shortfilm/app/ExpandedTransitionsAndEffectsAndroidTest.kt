@@ -2,6 +2,7 @@ package com.shortfilm.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
 import android.media.MediaMetadataRetriever
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
@@ -37,23 +38,26 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * Qualification instrumentée sur décodeur/encodeur Android réel validant par extraction de frames MP4 :
- * - les 5 nouvelles transitions GPU (`FADE_WHITE`, `SLIDE_LEFT`, `SLIDE_RIGHT`, `ZOOM_BLUR`, `LUMA_WIPE`),
+ * Qualification instrumentée sur décodeur/encodeur Android réel validant par extraction multi-points (0/25/50/75/100%) :
+ * - les 5 nouvelles transitions GPU (`FADE_WHITE`, `SLIDE_LEFT`, `SLIDE_RIGHT`, `ZOOM_BLUR`, `LUMA_WIPE`)
+ *   comparées à une référence `CROSS_DISSOLVE`,
  * - les filtres `BLACK_AND_WHITE`, `SEPIA` et leur curseur d'intensité (0% vs 100%),
- * - les post-traitements GPU `VIGNETTE`, `FILM_GRAIN` et `GLOW_HALATION`.
+ * - les post-traitements GPU `VIGNETTE`, `FILM_GRAIN` (variance spatiale + temporelle bornée) et `GLOW_HALATION`.
  */
 @RunWith(AndroidJUnit4::class)
 class ExpandedTransitionsAndEffectsAndroidTest {
 
     @Test
-    fun newGpuTransitionsRenderDistinctVisualFramesInExportedMp4() = runBlocking<Unit> {
+    fun newGpuTransitionsRenderDistinctMultiPointAndMaskFramesComparedToDissolve() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = File(context.cacheDir, "expanded_transitions_test").apply {
             deleteRecursively()
             mkdirs()
         }
         try {
-            // Clip A : rouge vif saturé ; Clip B : bleu vif saturé
+            val pts = List(36) { i -> i * (1_000_000L / 24L) } // 1.5s @ 24fps
+
+            // Clip A : rouge vif uniforme ; Clip B : bleu vif uniforme
             val clipA = SyntheticMp4Generator.generateColorBarsClip(
                 outputFile = File(dir, "clip_red.mp4"),
                 width = 480,
@@ -77,102 +81,66 @@ class ExpandedTransitionsAndEffectsAndroidTest {
                 verticalStripes = false
             )
 
+            // Clip damier haute fréquence pour différencier ZOOM_BLUR de CROSS_DISSOLVE
+            val checkerClip = SyntheticMp4Generator.generateCustomPtsClip(
+                outputFile = File(dir, "clip_checker.mp4"),
+                width = 480,
+                height = 270,
+                nominalFps = 24,
+                framePtsUs = pts,
+                includeAudio = false,
+                primaryColor = Color.BLACK,
+                secondaryColor = Color.WHITE,
+                label = "CHECKER",
+                customFrameDrawer = { canvas, w, h ->
+                    val paint = Paint()
+                    val cell = 24
+                    for (y in 0 until h step cell) {
+                        for (x in 0 until w step cell) {
+                            val isLight = ((x / cell) + (y / cell)) % 2 == 0
+                            paint.color = if (isLight) Color.rgb(245, 215, 45) else Color.rgb(20, 20, 25)
+                            canvas.drawRect(x.toFloat(), y.toFloat(), (x + cell).toFloat(), (y + cell).toFloat(), paint)
+                        }
+                    }
+                }
+            )
+
+            // Clip divisé verticalement (haut très lumineux cyan-blanc, bas bleu sombre) pour LUMA_WIPE
+            val lumaSplitClip = SyntheticMp4Generator.generateCustomPtsClip(
+                outputFile = File(dir, "clip_luma_split.mp4"),
+                width = 480,
+                height = 270,
+                nominalFps = 24,
+                framePtsUs = pts,
+                includeAudio = false,
+                primaryColor = Color.WHITE,
+                secondaryColor = Color.BLUE,
+                label = "SPLIT",
+                customFrameDrawer = { canvas, w, h ->
+                    val paint = Paint()
+                    paint.color = Color.rgb(230, 248, 255) // Haut : très clair (~243 luma)
+                    canvas.drawRect(0f, 0f, w.toFloat(), h * 0.5f, paint)
+                    paint.color = Color.rgb(18, 36, 98) // Bas : sombre (~40 luma)
+                    canvas.drawRect(0f, h * 0.5f, w.toFloat(), h.toFloat(), paint)
+                }
+            )
+
             val renderer = GlTransitionRenderer(Dispatchers.Default)
+            val timestamps5Pts = listOf(20L, 100L, 200L, 300L, 370L) // ~0%, 25%, 50%, 75%, 100% sur 400ms
 
-            // 1. FADE_WHITE : frame médiane nettement éclaircie vers le blanc
-            val fadeWhiteOut = File(dir, "fade_white.mp4")
-            val fadeWhiteRes = renderer.renderTransition(
-                TransitionRequest(
-                    transitionType = TransitionType.FADE_WHITE,
-                    outgoingVideoPath = clipA.absolutePath,
-                    outgoingStartMs = 900L,
-                    outgoingEndMs = 1300L,
-                    incomingVideoPath = clipB.absolutePath,
-                    incomingStartMs = 100L,
-                    incomingEndMs = 500L,
-                    overlapDurationMs = 400L,
-                    outputWidth = 480,
-                    outputHeight = 270,
-                    outputFile = fadeWhiteOut,
-                    fps = 24
-                )
-            )
-            assertThat(fadeWhiteRes).isInstanceOf(TransitionResult.Rendered::class.java)
-            val fadeMid = extractFrame(fadeWhiteOut, 200L)
-            try {
-                val midRgb = sampleRegionRgb(fadeMid, 0.35f, 0.35f, 0.65f, 0.65f)
-                assertThat(midRgb.luma).isGreaterThan(200f)
-            } finally {
-                fadeMid.recycle()
-            }
-
-            // 2. SLIDE_LEFT vs SLIDE_RIGHT : quadrants opposés à mi-parcours
-            val slideLeftOut = File(dir, "slide_left.mp4")
-            val slideLeftRes = renderer.renderTransition(
-                TransitionRequest(
-                    transitionType = TransitionType.SLIDE_LEFT,
-                    outgoingVideoPath = clipA.absolutePath,
-                    outgoingStartMs = 900L,
-                    outgoingEndMs = 1300L,
-                    incomingVideoPath = clipB.absolutePath,
-                    incomingStartMs = 100L,
-                    incomingEndMs = 500L,
-                    overlapDurationMs = 400L,
-                    outputWidth = 480,
-                    outputHeight = 270,
-                    outputFile = slideLeftOut,
-                    fps = 24
-                )
-            )
-            assertThat(slideLeftRes).isInstanceOf(TransitionResult.Rendered::class.java)
-            val slideLeftMid = extractFrame(slideLeftOut, 200L)
-            try {
-                val leftRgb = sampleRegionRgb(slideLeftMid, 0.15f, 0.25f, 0.35f, 0.75f)
-                val rightRgb = sampleRegionRgb(slideLeftMid, 0.65f, 0.25f, 0.85f, 0.75f)
-                assertThat(leftRgb.r).isGreaterThan(leftRgb.b + 40f)
-                assertThat(rightRgb.b).isGreaterThan(rightRgb.r + 40f)
-            } finally {
-                slideLeftMid.recycle()
-            }
-
-            val slideRightOut = File(dir, "slide_right.mp4")
-            val slideRightRes = renderer.renderTransition(
-                TransitionRequest(
-                    transitionType = TransitionType.SLIDE_RIGHT,
-                    outgoingVideoPath = clipA.absolutePath,
-                    outgoingStartMs = 900L,
-                    outgoingEndMs = 1300L,
-                    incomingVideoPath = clipB.absolutePath,
-                    incomingStartMs = 100L,
-                    incomingEndMs = 500L,
-                    overlapDurationMs = 400L,
-                    outputWidth = 480,
-                    outputHeight = 270,
-                    outputFile = slideRightOut,
-                    fps = 24
-                )
-            )
-            assertThat(slideRightRes).isInstanceOf(TransitionResult.Rendered::class.java)
-            val slideRightMid = extractFrame(slideRightOut, 200L)
-            try {
-                val leftRgb = sampleRegionRgb(slideRightMid, 0.15f, 0.25f, 0.35f, 0.75f)
-                val rightRgb = sampleRegionRgb(slideRightMid, 0.65f, 0.25f, 0.85f, 0.75f)
-                assertThat(leftRgb.b).isGreaterThan(leftRgb.r + 40f)
-                assertThat(rightRgb.r).isGreaterThan(rightRgb.b + 40f)
-            } finally {
-                slideRightMid.recycle()
-            }
-
-            // 3. ZOOM_BLUR et LUMA_WIPE produisent des transitions mixtes mesurables entre A et B
-            for (tr in listOf(TransitionType.ZOOM_BLUR, TransitionType.LUMA_WIPE)) {
-                val outFile = File(dir, "${tr.id}.mp4")
+            suspend fun renderTransition(
+                type: TransitionType,
+                outFile: File,
+                srcA: File = clipA,
+                srcB: File = clipB
+            ) {
                 val res = renderer.renderTransition(
                     TransitionRequest(
-                        transitionType = tr,
-                        outgoingVideoPath = clipA.absolutePath,
+                        transitionType = type,
+                        outgoingVideoPath = srcA.absolutePath,
                         outgoingStartMs = 900L,
                         outgoingEndMs = 1300L,
-                        incomingVideoPath = clipB.absolutePath,
+                        incomingVideoPath = srcB.absolutePath,
                         incomingStartMs = 100L,
                         incomingEndMs = 500L,
                         overlapDurationMs = 400L,
@@ -183,17 +151,113 @@ class ExpandedTransitionsAndEffectsAndroidTest {
                     )
                 )
                 assertThat(res).isInstanceOf(TransitionResult.Rendered::class.java)
-                val startFrame = extractFrame(outFile, 20L)
-                val endFrame = extractFrame(outFile, 370L)
-                try {
-                    val startRgb = sampleRegionRgb(startFrame, 0.2f, 0.2f, 0.8f, 0.8f)
-                    val endRgb = sampleRegionRgb(endFrame, 0.2f, 0.2f, 0.8f, 0.8f)
-                    assertThat(startRgb.r).isGreaterThan(startRgb.b + 30f)
-                    assertThat(endRgb.b).isGreaterThan(endRgb.r + 30f)
-                } finally {
-                    startFrame.recycle()
-                    endFrame.recycle()
-                }
+            }
+
+            // 1. FADE_WHITE multi-points (0%, 25%, 50%, 75%, 100%) : A rouge -> pic blanc à 50% -> B bleu
+            val fadeWhiteOut = File(dir, "fade_white.mp4")
+            renderTransition(TransitionType.FADE_WHITE, fadeWhiteOut)
+            val fadeFrames = timestamps5Pts.map { t -> extractFrame(fadeWhiteOut, t) }
+            try {
+                val lumas = fadeFrames.map { sampleRegionRgb(it, 0.35f, 0.35f, 0.65f, 0.65f).luma }
+                val rgbStart = sampleRegionRgb(fadeFrames.first(), 0.35f, 0.35f, 0.65f, 0.65f)
+                val rgbEnd = sampleRegionRgb(fadeFrames.last(), 0.35f, 0.35f, 0.65f, 0.65f)
+                assertThat(rgbStart.r).isGreaterThan(rgbStart.b + 40f)
+                assertThat(lumas[2]).isGreaterThan(200f) // Pic blanc à 50%
+                assertThat(lumas[2]).isGreaterThan(lumas[1] + 20f)
+                assertThat(lumas[2]).isGreaterThan(lumas[3] + 20f)
+                assertThat(rgbEnd.b).isGreaterThan(rgbEnd.r + 40f)
+            } finally {
+                fadeFrames.forEach { it.recycle() }
+            }
+
+            // 2. SLIDE_LEFT vs SLIDE_RIGHT multi-points (25%, 50%, 75%) : frontière mobile opposée
+            val slideLeftOut = File(dir, "slide_left.mp4")
+            val slideRightOut = File(dir, "slide_right.mp4")
+            renderTransition(TransitionType.SLIDE_LEFT, slideLeftOut)
+            renderTransition(TransitionType.SLIDE_RIGHT, slideRightOut)
+
+            val sl25 = extractFrame(slideLeftOut, 100L)
+            val sl50 = extractFrame(slideLeftOut, 200L)
+            val sl75 = extractFrame(slideLeftOut, 300L)
+            val sr25 = extractFrame(slideRightOut, 100L)
+            val sr50 = extractFrame(slideRightOut, 200L)
+            val sr75 = extractFrame(slideRightOut, 300L)
+            try {
+                // À 25%, le quart gauche de SLIDE_LEFT est encore A (rouge), à 75% le centre-gauche est devenu B (bleu)
+                assertThat(sampleRegionRgb(sl25, 0.10f, 0.25f, 0.25f, 0.75f).r)
+                    .isGreaterThan(sampleRegionRgb(sl25, 0.10f, 0.25f, 0.25f, 0.75f).b + 40f)
+                assertThat(sampleRegionRgb(sl50, 0.15f, 0.25f, 0.35f, 0.75f).r)
+                    .isGreaterThan(sampleRegionRgb(sl50, 0.15f, 0.25f, 0.35f, 0.75f).b + 40f)
+                assertThat(sampleRegionRgb(sl50, 0.65f, 0.25f, 0.85f, 0.75f).b)
+                    .isGreaterThan(sampleRegionRgb(sl50, 0.65f, 0.25f, 0.85f, 0.75f).r + 40f)
+                assertThat(sampleRegionRgb(sl75, 0.60f, 0.25f, 0.85f, 0.75f).b)
+                    .isGreaterThan(sampleRegionRgb(sl75, 0.60f, 0.25f, 0.85f, 0.75f).r + 40f)
+
+                // SLIDE_RIGHT inverse la direction : bleu entre par la gauche
+                assertThat(sampleRegionRgb(sr25, 0.70f, 0.25f, 0.90f, 0.75f).r)
+                    .isGreaterThan(sampleRegionRgb(sr25, 0.70f, 0.25f, 0.90f, 0.75f).b + 40f)
+                assertThat(sampleRegionRgb(sr50, 0.15f, 0.25f, 0.35f, 0.75f).b)
+                    .isGreaterThan(sampleRegionRgb(sr50, 0.15f, 0.25f, 0.35f, 0.75f).r + 40f)
+                assertThat(sampleRegionRgb(sr50, 0.65f, 0.25f, 0.85f, 0.75f).r)
+                    .isGreaterThan(sampleRegionRgb(sr50, 0.65f, 0.25f, 0.85f, 0.75f).b + 40f)
+                assertThat(sampleRegionRgb(sr75, 0.15f, 0.25f, 0.45f, 0.75f).b)
+                    .isGreaterThan(sampleRegionRgb(sr75, 0.15f, 0.25f, 0.45f, 0.75f).r + 40f)
+            } finally {
+                listOf(sl25, sl50, sl75, sr25, sr50, sr75).forEach { it.recycle() }
+            }
+
+            // 3. ZOOM_BLUR vs CROSS_DISSOLVE sur damier haute fréquence : zoom + flou radial mesurable
+            val zoomBlurOut = File(dir, "zoom_blur_checker.mp4")
+            val dissolveCheckerRef = File(dir, "dissolve_checker_ref.mp4")
+            renderTransition(TransitionType.ZOOM_BLUR, zoomBlurOut, srcA = checkerClip, srcB = clipB)
+            renderTransition(TransitionType.CROSS_DISSOLVE, dissolveCheckerRef, srcA = checkerClip, srcB = clipB)
+
+            val zbStart = extractFrame(zoomBlurOut, 20L)
+            val zbMid = extractFrame(zoomBlurOut, 200L)
+            val zbEnd = extractFrame(zoomBlurOut, 370L)
+            val cdMid = extractFrame(dissolveCheckerRef, 200L)
+            try {
+                val zbStartEdge = sampleEdgeGradientEnergy(zbStart, 0.08f, 0.10f, 0.35f, 0.45f)
+                val zbMidEdge = sampleEdgeGradientEnergy(zbMid, 0.08f, 0.10f, 0.35f, 0.45f)
+                val cdMidEdge = sampleEdgeGradientEnergy(cdMid, 0.08f, 0.10f, 0.35f, 0.45f)
+                val diffVsDissolve = meanAbsPixelDiff(zbMid, cdMid, 0.05f, 0.05f, 0.95f, 0.95f)
+                val endRgb = sampleRegionRgb(zbEnd, 0.2f, 0.2f, 0.8f, 0.8f)
+
+                // Le flou radial + zoom modifie nettement les pixels par rapport au fondu simple et atténue la netteté des bords périphériques
+                assertThat(diffVsDissolve).isGreaterThan(10f)
+                assertThat(zbMidEdge).isLessThan(cdMidEdge * 0.88f)
+                assertThat(zbMidEdge).isLessThan(zbStartEdge * 0.75f)
+                assertThat(endRgb.b).isGreaterThan(endRgb.r + 40f)
+            } finally {
+                listOf(zbStart, zbMid, zbEnd, cdMid).forEach { it.recycle() }
+            }
+
+            // 4. LUMA_WIPE vs CROSS_DISSOLVE sur clip entrant divisé verticalement (haut très clair, bas sombre)
+            val lumaWipeOut = File(dir, "luma_wipe_split.mp4")
+            val dissolveSplitRef = File(dir, "dissolve_split_ref.mp4")
+            renderTransition(TransitionType.LUMA_WIPE, lumaWipeOut, srcA = clipA, srcB = lumaSplitClip)
+            renderTransition(TransitionType.CROSS_DISSOLVE, dissolveSplitRef, srcA = clipA, srcB = lumaSplitClip)
+
+            val lwMid = extractFrame(lumaWipeOut, 140L) // p ~ 0.35 : zones sombres déjà révélées, zones claires encore en A rouge
+            val cdSplitMid = extractFrame(dissolveSplitRef, 140L)
+            val lwEnd = extractFrame(lumaWipeOut, 370L)
+            try {
+                // Au même intervalle horizontal X=[0.35..0.55], le haut clair reste rouge (A) alors que le bas sombre montre déjà B
+                val lwTop = sampleRegionRgb(lwMid, 0.35f, 0.12f, 0.55f, 0.38f)
+                val lwBottom = sampleRegionRgb(lwMid, 0.35f, 0.62f, 0.55f, 0.88f)
+                val cdTop = sampleRegionRgb(cdSplitMid, 0.35f, 0.12f, 0.55f, 0.38f)
+
+                assertThat(lwTop.r).isGreaterThan(lwTop.b + 100f)
+                assertThat(lwBottom.r).isLessThan(lwTop.r - 70f)
+                // Dans CROSS_DISSOLVE au même instant 35%, le haut mélange déjà ~35% du cyan clair entrant (bleu bien plus élevé que lwTop)
+                assertThat(cdTop.b).isGreaterThan(lwTop.b + 35f)
+
+                val endTopLuma = sampleRegionRgb(lwEnd, 0.3f, 0.15f, 0.7f, 0.35f).luma
+                val endBottomLuma = sampleRegionRgb(lwEnd, 0.3f, 0.65f, 0.7f, 0.85f).luma
+                assertThat(endTopLuma).isGreaterThan(170f)
+                assertThat(endBottomLuma).isLessThan(90f)
+            } finally {
+                listOf(lwMid, cdSplitMid, lwEnd).forEach { it.recycle() }
             }
         } finally {
             dir.deleteRecursively()
@@ -312,7 +376,7 @@ class ExpandedTransitionsAndEffectsAndroidTest {
                 fNoVig.recycle()
             }
 
-            // 4. FILM_GRAIN : variance spatiale dans une zone uniforme plus élevée avec grain
+            // 4. FILM_GRAIN : variance spatiale + variation temporelle bornée sur source statique
             val grainFile = exportSingleClipWithEffects(
                 context = context,
                 sourceFile = neutralGraySource,
@@ -325,15 +389,25 @@ class ExpandedTransitionsAndEffectsAndroidTest {
                     )
                 )
             )
-            val fGrain = extractFrame(grainFile, 400L)
-            val fFlat = extractFrame(neutralGraySource, 400L)
+            val fGrainT1 = extractFrame(grainFile, 200L)
+            val fGrainT2 = extractFrame(grainFile, 500L)
+            val fFlatT1 = extractFrame(neutralGraySource, 200L)
+            val fFlatT2 = extractFrame(neutralGraySource, 500L)
             try {
-                val stdGrain = sampleLumaStdDev(fGrain, 0.62f, 0.18f, 0.84f, 0.40f)
-                val stdFlat = sampleLumaStdDev(fFlat, 0.62f, 0.18f, 0.84f, 0.40f)
+                val stdGrain = sampleLumaStdDev(fGrainT1, 0.62f, 0.18f, 0.84f, 0.40f)
+                val stdFlat = sampleLumaStdDev(fFlatT1, 0.62f, 0.18f, 0.84f, 0.40f)
+                val temporalDiffGrain = meanAbsPixelDiff(fGrainT1, fGrainT2, 0.62f, 0.18f, 0.84f, 0.40f)
+                val temporalDiffBase = meanAbsPixelDiff(fFlatT1, fFlatT2, 0.62f, 0.18f, 0.84f, 0.40f)
+
                 assertThat(stdGrain).isGreaterThan(stdFlat + 3.0f)
+                assertThat(temporalDiffBase).isLessThan(1.0f)
+                assertThat(temporalDiffGrain).isGreaterThan(1.5f)
+                assertThat(temporalDiffGrain).isLessThan(35.0f)
             } finally {
-                fGrain.recycle()
-                fFlat.recycle()
+                fGrainT1.recycle()
+                fGrainT2.recycle()
+                fFlatT1.recycle()
+                fFlatT2.recycle()
             }
 
             // 5. GLOW_HALATION : pixels adjacents au bandeau blanc plus lumineux qu'à l'origine
@@ -474,5 +548,62 @@ class ExpandedTransitionsAndEffectsAndroidTest {
         val mean = values.average().toFloat()
         val variance = values.map { (it - mean) * (it - mean) }.average().toFloat()
         return sqrt(variance)
+    }
+
+    private fun sampleEdgeGradientEnergy(
+        bmp: Bitmap,
+        leftFrac: Float,
+        topFrac: Float,
+        rightFrac: Float,
+        bottomFrac: Float
+    ): Float {
+        val x0 = (bmp.width * leftFrac).toInt().coerceIn(0, bmp.width - 2)
+        val x1 = (bmp.width * rightFrac).toInt().coerceIn(x0 + 1, bmp.width - 1)
+        val y0 = (bmp.height * topFrac).toInt().coerceIn(0, bmp.height - 2)
+        val y1 = (bmp.height * bottomFrac).toInt().coerceIn(y0 + 1, bmp.height - 1)
+        var energySum = 0.0
+        var count = 0
+        for (y in y0 until y1) {
+            for (x in x0 until x1) {
+                val c = bmp.getPixel(x, y)
+                val r = bmp.getPixel(x + 1, y)
+                val d = bmp.getPixel(x, y + 1)
+                val lc = 0.2126f * Color.red(c) + 0.7152f * Color.green(c) + 0.0722f * Color.blue(c)
+                val lr = 0.2126f * Color.red(r) + 0.7152f * Color.green(r) + 0.0722f * Color.blue(r)
+                val ld = 0.2126f * Color.red(d) + 0.7152f * Color.green(d) + 0.0722f * Color.blue(d)
+                energySum += abs(lc - lr) + abs(lc - ld)
+                count++
+            }
+        }
+        return (energySum / count.coerceAtLeast(1)).toFloat()
+    }
+
+    private fun meanAbsPixelDiff(
+        a: Bitmap,
+        b: Bitmap,
+        leftFrac: Float,
+        topFrac: Float,
+        rightFrac: Float,
+        bottomFrac: Float
+    ): Float {
+        val x0 = (a.width * leftFrac).toInt().coerceIn(0, a.width - 1)
+        val x1 = (a.width * rightFrac).toInt().coerceIn(x0 + 1, a.width)
+        val y0 = (a.height * topFrac).toInt().coerceIn(0, a.height - 1)
+        val y1 = (a.height * bottomFrac).toInt().coerceIn(y0 + 1, a.height)
+        var diffSum = 0.0
+        var count = 0
+        for (y in y0 until y1 step 2) {
+            for (x in x0 until x1 step 2) {
+                val pa = a.getPixel(x, y)
+                val pb = b.getPixel(x, y)
+                diffSum += (
+                    abs(Color.red(pa) - Color.red(pb)) +
+                        abs(Color.green(pa) - Color.green(pb)) +
+                        abs(Color.blue(pa) - Color.blue(pb))
+                    ) / 3.0
+                count++
+            }
+        }
+        return (diffSum / count.coerceAtLeast(1)).toFloat()
     }
 }
