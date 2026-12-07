@@ -299,7 +299,7 @@ interface RenderJobDao {
     @Query("UPDATE render_jobs SET tempFilePath = :tempFilePath WHERE id = :jobId")
     suspend fun updateTempFilePath(jobId: String, tempFilePath: String?)
 
-    @Query("UPDATE render_jobs SET progressPercent = :progressPercent WHERE id = :jobId")
+    @Query("UPDATE render_jobs SET progressPercent = :progressPercent WHERE id = :jobId AND status = 'running'")
     suspend fun updateProgress(jobId: String, progressPercent: Int)
 
     @Query(

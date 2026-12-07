@@ -264,5 +264,12 @@ class FilmRenderForegroundService : Service() {
             }
             ContextCompat.startForegroundService(context, intent)
         }
+
+        fun cancelRender(context: Context) {
+            val intent = Intent(context, FilmRenderForegroundService::class.java).apply {
+                action = ACTION_CANCEL
+            }
+            context.startService(intent)
+        }
     }
 }

@@ -252,7 +252,7 @@ object FrameMotionAnalyzer {
  * repli explicite sur `MediaMetadataRetriever` marqué [FrameTimestampSource.ESTIMATED_REQUESTED_FALLBACK]
  * si le décodeur matériel est indisponible.
  */
-internal object VideoFrameSampler {
+object VideoFrameSampler {
 
     fun sampleDistinctFrames(
         file: File? = null,
@@ -326,10 +326,15 @@ internal object VideoFrameSampler {
                 var inputDone = false
                 var outputDone = false
                 var loopIterations = 0
-                val maxIterations = 120
+                val maxIterations = 400
 
                 while (!outputDone && loopIterations++ < maxIterations) {
                     if (!inputDone) {
+                        var peekPtsUs = extractor.sampleTime
+                        while (peekPtsUs < 0L) {
+                            if (!extractor.advance()) break
+                            peekPtsUs = extractor.sampleTime
+                        }
                         val inIdx = codec.dequeueInputBuffer(8_000L)
                         if (inIdx >= 0) {
                             val inBuf = codec.getInputBuffer(inIdx)
@@ -344,7 +349,7 @@ internal object VideoFrameSampler {
                                 )
                                 inputDone = true
                             } else {
-                                val ptsUs = extractor.sampleTime
+                                val ptsUs = extractor.sampleTime.coerceAtLeast(0L)
                                 val flags = extractor.sampleFlags
                                 codec.queueInputBuffer(inIdx, 0, sampleSize, ptsUs, flags)
                                 extractor.advance()
