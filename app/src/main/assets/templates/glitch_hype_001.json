@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 3,
+  "id": "glitch_hype_001",
+  "name": "Glitch Digital Hype",
+  "tagline": "Esthétique néon nocturne, coupes digitales et énergie urbaine",
+  "description": "5 plans urbains ou studio taillés pour les sorties nocturnes, événements musicaux ou montages énergiques avec glitch et aberration chromatique.",
+  "category": "cinematic",
+  "difficulty": "intermediate",
+  "shootingConditions": [
+    "Néons, vitrines ou lumière nocturne",
+    "Cadence rythmée",
+    "5 plans"
+  ],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#EC4899",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 17,
+      "colorGrading": "moody_dark",
+      "lutIntensity": 0.9,
+      "defaultTransition": "glitch",
+      "transitionDurationMs": 300,
+      "rhythmStyle": "dynamic_alternating",
+      "visualEffects": [
+        { "type": "rgb_split", "intensity": 0.35 },
+        { "type": "vignette", "intensity": 0.45 }
+      ],
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Électro nocturne",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
+      "sfxVolume": 0.32,
+      "titleTypography": "Bold Kinetic",
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 13,
+      "colorGrading": "teal_orange",
+      "lutIntensity": 0.95,
+      "defaultTransition": "glitch",
+      "transitionDurationMs": 260,
+      "rhythmStyle": "dynamic_alternating",
+      "visualEffects": [
+        { "type": "rgb_split", "intensity": 0.45 },
+        { "type": "camera_shake", "intensity": 0.3 }
+      ],
+      "musicTrackId": "commercial_pulse_01",
+      "musicTitle": "Kinetic Pulse",
+      "musicMood": "Digital & percutant",
+      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
+      "sfxVolume": 0.36,
+      "titleTypography": "Street Impact",
+      "supportedRatios": [
+        "9:16"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_neon",
+      "title": "Scène 1 — Signal nocturne",
+      "narrativeRole": "Accrocher immédiatement par la lumière et le détail",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Enseigne ou reflets lumineux",
+          "shotType": "detail",
+          "cameraMovement": "reveal",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Dévoilez une enseigne lumineuse ou un reflet néon depuis un premier plan sombre.",
+          "lightingOrSetupTip": "Exposition légèrement réduite pour saturer les néons.",
+          "targetDurationMs": 2800,
+          "minSourceDurationMs": 4200,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_02",
+          "title": "Silhouette en déplacement",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "center_subject",
+          "instruction": "Suivez le sujet de dos ou trois-quarts dans une rue animée.",
+          "lightingOrSetupTip": "Gardez un pas régulier.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 4800,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_03",
+          "title": "Détail d'attitude / main",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous d'un accessoire, d'une montre ou d'un geste fort.",
+          "lightingOrSetupTip": "Profitez des reflets colorés sur la texture.",
+          "targetDurationMs": 2400,
+          "minSourceDurationMs": 4000,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_drop",
+      "title": "Scène 2 — Impact visuel",
+      "narrativeRole": "Alterner rythmique serrée et grand angle final",
+      "shots": [
+        {
+          "id": "shot_04",
+          "title": "Contre-plongée urbaine",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "leading_lines",
+          "instruction": "Partez du pavé mouillé ou du sol et remontez vite vers le bâtiment ou le sujet.",
+          "lightingOrSetupTip": "Tenez le téléphone fermement à deux mains.",
+          "targetDurationMs": 3400,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_05",
+          "title": "Portrait fixe final",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "center_subject",
+          "instruction": "Terminez sur un regard caméra calme au milieu des lumières.",
+          "lightingOrSetupTip": "Évitez le contre-jour direct sur le visage.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ],
+  "thumbnailUri": "previews/glitch_hype_001_thumb.png",
+  "previewVideoUri": "previews/glitch_hype_001_preview.mp4"
+}

@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 3,
+  "id": "couple_memories_001",
+  "name": "Couple Memories",
+  "tagline": "Un récit tendre à deux en lumière dorée et fondus délicats",
+  "description": "5 plans intimes et accessibles pour capter regards, mains entrelacées et promenade complice sur une mélodie piano douce.",
+  "category": "memories",
+  "difficulty": "beginner",
+  "shootingConditions": [
+    "Fin d'après-midi ou intérieur lumineux",
+    "Duo",
+    "5 plans"
+  ],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#F472B6",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 21,
+      "colorGrading": "warm_cinema",
+      "lutIntensity": 0.85,
+      "defaultTransition": "cross_dissolve",
+      "transitionDurationMs": 480,
+      "rhythmStyle": "steady",
+      "visualEffects": [
+        { "type": "glow_halation", "intensity": 0.4 },
+        { "type": "light_leak", "intensity": 0.3 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_02": "ramp_slow_in",
+        "shot_04": "slow_mo"
+      },
+      "musicTrackId": "piano_romantic_01",
+      "musicTitle": "Tendresse Piano",
+      "musicMood": "Doux & romantique",
+      "musicAssetPath": "audio/piano_romantic_01.wav",
+      "titleTypography": "Souvenir Classique",
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 16,
+      "colorGrading": "warm_cinema",
+      "lutIntensity": 0.9,
+      "defaultTransition": "cross_dissolve",
+      "transitionDurationMs": 360,
+      "rhythmStyle": "steady",
+      "visualEffects": [
+        { "type": "glow_halation", "intensity": 0.45 },
+        { "type": "vignette", "intensity": 0.3 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_04": "ramp_slow_in"
+      },
+      "musicTrackId": "piano_romantic_01",
+      "musicTitle": "Tendresse Piano",
+      "musicMood": "Émotionnel",
+      "musicAssetPath": "audio/piano_romantic_01.wav",
+      "titleTypography": "Editorial Doux",
+      "supportedRatios": [
+        "9:16"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_proximity",
+      "title": "Scène 1 — Complicité",
+      "narrativeRole": "Capturer les petits gestes avant les portraits",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Pas côte à côte",
+          "shotType": "wide",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Suivez doucement le duo marchant main dans la main.",
+          "lightingOrSetupTip": "Contre-jour doux idéal pour détacher les silhouettes.",
+          "targetDurationMs": 4200,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_02",
+          "title": "Mains liées en gros plan",
+          "shotType": "detail",
+          "cameraMovement": "push_in",
+          "framingGuide": "close_detail",
+          "instruction": "Approchez-vous doucement des mains sans précipitation.",
+          "lightingOrSetupTip": "Touchez l'écran pour verrouiller la netteté sur les mains.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "ramp_slow_in"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_emotion",
+      "title": "Scène 2 — Regards et horizon",
+      "narrativeRole": "Suspendre le temps puis s'éloigner avec pudeur",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Rire ou regard spontané",
+          "shotType": "close_up",
+          "cameraMovement": "static",
+          "framingGuide": "center_subject",
+          "instruction": "Gardez la caméra immobile pendant qu'ils échangent un sourire naturel.",
+          "lightingOrSetupTip": "Placez les yeux sur la ligne supérieure des tiers.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 5800,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_04",
+          "title": "Orbite douce autour du duo",
+          "shotType": "medium",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Décrivez un demi-arc de cercle lent autour d'eux.",
+          "lightingOrSetupTip": "Ralentissez votre pas au milieu du mouvement.",
+          "targetDurationMs": 4400,
+          "minSourceDurationMs": 6200,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "slow_mo"
+        },
+        {
+          "id": "shot_05",
+          "title": "Éloignement final",
+          "shotType": "wide",
+          "cameraMovement": "pull_out",
+          "framingGuide": "horizon_level",
+          "instruction": "Reculez doucement pour les laisser dans le paysage.",
+          "lightingOrSetupTip": "Clôture parfaite face au coucher du soleil.",
+          "targetDurationMs": 4200,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ],
+  "thumbnailUri": "previews/couple_memories_001_thumb.png",
+  "previewVideoUri": "previews/couple_memories_001_preview.mp4"
+}

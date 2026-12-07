@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "day_in_my_life_001",
   "name": "A Day in My Life",
   "tagline": "Votre journée du réveil au soir en 9 plans narratifs",
@@ -40,11 +40,15 @@
       "durationScale": 0.72,
       "targetDurationSec": 22,
       "colorGrading": "natural_landscape",
+      "lutIntensity": 0.85,
       "defaultTransition": "cut",
-      "musicTrackId": "coffee_acoustic_01",
-      "musicTitle": "Morning Warmth",
+      "visualEffects": [
+        { "type": "light_leak", "intensity": 0.3 }
+      ],
+      "musicTrackId": "lofi_chill_01",
+      "musicTitle": "Sunset Lo-Fi",
       "musicMood": "Vlog moderne",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/lofi_chill_01.wav",
       "titleTypography": "Minimal Daily",
       "supportedRatios": [
         "9:16",

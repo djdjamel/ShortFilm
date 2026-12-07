@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "birthday_memories_001",
   "name": "Birthday Memories",
   "tagline": "Immortalisez une fête en un souvenir émouvant et vivant",
@@ -39,11 +39,15 @@
       "durationScale": 0.7,
       "targetDurationSec": 17,
       "colorGrading": "warm_cinema",
-      "defaultTransition": "cut",
-      "musicTrackId": "commercial_pulse_01",
-      "musicTitle": "Kinetic Pulse",
+      "lutIntensity": 0.85,
+      "defaultTransition": "cross_dissolve",
+      "rhythmStyle": "beat_locked",
+      "musicTrackId": "festive_celebration_01",
+      "musicTitle": "Sparkle Joy",
       "musicMood": "Festif & spontané",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/festive_celebration_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_cheer.wav",
+      "sfxVolume": 0.30,
       "titleTypography": "Story Moderne",
       "supportedRatios": [
         "9:16"

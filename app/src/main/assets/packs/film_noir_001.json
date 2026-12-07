@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "film_noir_001",
   "name": "Film Noir Shadows",
   "tagline": "Un court récit nocturne à forts contrastes façon cinéma noir",
@@ -24,11 +24,19 @@
       "durationScale": 1.0,
       "targetDurationSec": 18,
       "colorGrading": "moody_dark",
+      "lutIntensity": 0.95,
       "defaultTransition": "fade_black",
+      "visualEffects": [
+        { "type": "film_grain", "intensity": 0.42 },
+        { "type": "vignette", "intensity": 0.65 },
+        { "type": "flicker", "intensity": 0.25 }
+      ],
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Sombre, tendu & atmosphérique",
       "musicAssetPath": "audio/travel_ambient_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
+      "sfxVolume": 0.30,
       "titleTypography": "Noir Classique",
       "supportedRatios": [
         "16:9",

@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 3,
+  "id": "cinematic_trailer_001",
+  "name": "Short Film Teaser",
+  "tagline": "Bande-annonce progressive à tension montante et final orchestral",
+  "description": "6 plans construits en crescendo dramatique : plans larges posés, accélération progressive du rythme avant le climax puis coupe nette finale.",
+  "category": "cinematic",
+  "difficulty": "pro",
+  "shootingConditions": [
+    "Extérieur dramatique ou intérieur contrasté",
+    "1 sujet principal",
+    "6 plans"
+  ],
+  "defaultAspectRatio": "16:9",
+  "supportedAspectRatios": [
+    "16:9",
+    "9:16"
+  ],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#F59E0B",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 21,
+      "colorGrading": "moody_dark",
+      "lutIntensity": 0.95,
+      "defaultTransition": "fade_black",
+      "transitionDurationMs": 320,
+      "rhythmStyle": "progressive_build",
+      "visualEffects": [
+        { "type": "vignette", "intensity": 0.55 },
+        { "type": "film_grain", "intensity": 0.3 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_03": "ramp_slow_in",
+        "shot_05": "ramp_fast_out"
+      },
+      "musicTrackId": "trailer_orchestral_01",
+      "musicTitle": "Rise of Shadows",
+      "musicMood": "Épique & dramatique",
+      "musicAssetPath": "audio/trailer_orchestral_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
+      "sfxVolume": 0.4,
+      "titleTypography": "Serif Cinéma Espacé",
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 16,
+      "colorGrading": "teal_orange",
+      "lutIntensity": 0.9,
+      "defaultTransition": "zoom_blur",
+      "transitionDurationMs": 280,
+      "rhythmStyle": "progressive_build",
+      "visualEffects": [
+        { "type": "vignette", "intensity": 0.45 },
+        { "type": "camera_shake", "intensity": 0.25 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_05": "ramp_fast_out"
+      },
+      "musicTrackId": "trailer_orchestral_01",
+      "musicTitle": "Rise of Shadows",
+      "musicMood": "Tension bande-annonce",
+      "musicAssetPath": "audio/trailer_orchestral_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
+      "sfxVolume": 0.42,
+      "titleTypography": "Bold Impact",
+      "supportedRatios": [
+        "9:16",
+        "16:9"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_setup",
+      "title": "Acte I — Le mystère",
+      "narrativeRole": "Ouvrir lentement pour installer l'atmosphère",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Décor d'ouverture grand angle",
+          "shotType": "wide",
+          "cameraMovement": "static",
+          "framingGuide": "horizon_level",
+          "instruction": "Posez un plan large immobile révélant le lieu de l'histoire.",
+          "lightingOrSetupTip": "Privilégiez un ciel contrasté ou une lumière directionnelle.",
+          "targetDurationMs": 3800,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_02",
+          "title": "Révélation du protagoniste",
+          "shotType": "medium",
+          "cameraMovement": "reveal",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Dévoilez la silhouette depuis un mur ou un obstacle sombre.",
+          "lightingOrSetupTip": "Mouvement régulier de 3 à 4 secondes.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5200,
+          "stabilizationRequired": true
+        }
+      ]
+    },
+    {
+      "id": "scene_02_tension",
+      "title": "Acte II — Montée de tension",
+      "narrativeRole": "Accélérer progressivement les coupes vers le climax",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Travelling d'approche tendu",
+          "shotType": "close_up",
+          "cameraMovement": "push_in",
+          "framingGuide": "center_subject",
+          "instruction": "Avancez vers le visage concentré du personnage.",
+          "lightingOrSetupTip": "Gardez les yeux nets pendant l'approche.",
+          "targetDurationMs": 3400,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "ramp_slow_in",
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_04",
+          "title": "Détail décisif",
+          "shotType": "detail",
+          "cameraMovement": "pan_right",
+          "framingGuide": "close_detail",
+          "instruction": "Montrez un geste bref : poignée de porte, clé ou démarrage.",
+          "lightingOrSetupTip": "Prise courte et nette.",
+          "targetDurationMs": 3000,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true,
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_05",
+          "title": "Mouvement culminant (Climax)",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "leading_lines",
+          "instruction": "Suivez une action rapide en prenant de la vitesse.",
+          "lightingOrSetupTip": "Gardez de l'espace devant le sujet.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "ramp_fast_out"
+        }
+      ]
+    },
+    {
+      "id": "scene_03_cliffhanger",
+      "title": "Acte III — Chute finale",
+      "narrativeRole": "Suspendre sur une image forte avant le noir",
+      "shots": [
+        {
+          "id": "shot_06",
+          "title": "Regard suspendu avant le titre",
+          "shotType": "close_up",
+          "cameraMovement": "pull_out",
+          "framingGuide": "center_subject",
+          "instruction": "Tenez le regard 1 seconde puis reculez brièvement.",
+          "lightingOrSetupTip": "Le fondu au noir conclut le teaser.",
+          "targetDurationMs": 3800,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ],
+  "thumbnailUri": "previews/cinematic_trailer_001_thumb.png",
+  "previewVideoUri": "previews/cinematic_trailer_001_preview.mp4"
+}

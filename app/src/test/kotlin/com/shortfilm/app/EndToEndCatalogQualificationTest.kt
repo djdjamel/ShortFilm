@@ -179,10 +179,10 @@ class EndToEndCatalogQualificationTest {
     }
 
     @Test
-    fun `7_2 all 11 initial templates plus 2 extension packs qualify cleanly across both render profiles`() {
+    fun `7_2 all 16 initial and enriched templates plus 2 extension packs qualify cleanly across both render profiles`() {
         val assets = resolveAssetsRoot()
         val index = (parser.parseIndex(File(assets, "templates/index.json").readText()) as AppResult.Success).data
-        assertThat(index.templateFiles).hasSize(11)
+        assertThat(index.templateFiles).hasSize(16)
         val bpmById = index.musicTracks.associate { it.id to it.bpm }
 
         val packFiles = listOf("packs/alpine_roadtrip_001.json", "packs/film_noir_001.json")
@@ -231,10 +231,15 @@ class EndToEndCatalogQualificationTest {
             "gym_motivation_001",
             "birthday_memories_001",
             "cinematic_portrait_001",
+            "velocity_flow_001",
+            "glitch_hype_001",
+            "vintage_vlog_001",
+            "couple_memories_001",
+            "cinematic_trailer_001",
             "alpine_roadtrip_001",
             "film_noir_001"
         )
-        assertThat(qualifiedIds).hasSize(13)
+        assertThat(qualifiedIds).hasSize(18)
         assertThat(categories).containsExactlyElementsIn(TemplateCategory.entries)
     }
 

@@ -97,9 +97,13 @@ Gouverné par `TemplatePackCatalogDto` / `TemplatePackEntryDto` et `WorkManagerT
 | `targetDurationSec` | `Int` | `3..300` | **Durée indicative affichée** et horizon d'estimation de stockage / grille BPM — **ne garantit pas une durée exportée exacte à la seconde près**, car la durée réelle dépend de la longueur des prises, des ralentis, du recalage BPM et des chevauchements de transitions |
 | `colorGrading` | `String` | `warm_cinema`, `teal_orange`, `vintage_film`, `natural_landscape`, `moody_dark`, `clean_commercial`, `black_and_white`, `sepia` | Génère la LUT 3D cubique `17×17×17` appliquée à la vidéo et aux ponts |
 | `lutIntensity` *(v3)* | `Float` | Défaut `1.0`, `0.0..1.0` | Intensité par défaut de la LUT (`0` = neutre, `1` = plein effet), surclassable en Creator Mode |
-| `defaultTransition` | `String` | `cut`, `cross_dissolve`, `whip_pan`, `match_cut`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom_blur`, `luma_wipe` | **Connecté réellement** via `TemplateShot.effectiveTransitionOut(spec)` : tout plan dont `transitionOut` est omis (`null`) hérite automatiquement de cette transition selon le profil actif (`cinematic` vs `social`) |
+| `defaultTransition` | `String` | `cut`, `cross_dissolve`, `whip_pan`, `match_cut`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom_blur`, `luma_wipe`, `glitch` | **Connecté réellement** via `TemplateShot.effectiveTransitionOut(spec)` : tout plan dont `transitionOut` est omis (`null`) hérite automatiquement de cette transition selon le profil actif (`cinematic` vs `social`) |
 | `transitionDurationMs` *(v3)* | `Long?` | `null` (ou `200..700`) | Durée par défaut (en ms) des transitions pontées du profil si non surchargée par l'utilisateur |
-| `visualEffects` *(v3)* | `List<VisualEffectJsonDto>` | `[]` | Effets GPU par défaut (`film_grain`, `vignette`, `glow_halation`) avec `intensity` dans `0.0..1.0` |
+| `rhythmStyle` *(opt.)* | `String` | `"steady"` (`steady`, `progressive_build`, `dynamic_alternating`, `beat_locked`) | Pilote le rythme automatique des durées et l'aimantation musicale (`TimelineGenerator` / `BeatGridGenerator`) |
+| `shotSpeedProfiles` *(opt.)* | `Map<String, String>` | `{}` | Associe un profil de vitesse (`normal`, `slow_mo`, `speed_ramp`, `ramp_slow_in`, `ramp_fast_out`) à un `shotId` donné pour ce profil |
+| `visualEffects` *(v3)* | `List<VisualEffectJsonDto>` | `[]` | Effets GPU par défaut (`film_grain`, `vignette`, `glow_halation`, `light_leak`, `camera_shake`, `rgb_split`, `flicker`) avec `intensity` dans `0.0..1.0` |
+| `transitionSfxAssetPath` *(opt.)* | `String?` | `null` (ou chemin relatif WAV sûr) | Bruitage discret de transition (`audio/sfx/sfx_*.wav`) calé sur les transitions et temps forts |
+| `sfxVolume` *(opt.)* | `Float` | Défaut `0.35`, `0.0..1.0` | Gain relatif du bruitage avant normalisation de headroom dans `OriginalAudioLanePlanner` |
 | `musicTrackId` | `String` | Non vide (réf. `index.musicTracks`) | Résout le BPM officiel de la piste |
 | `musicTitle` | `String` | — | Libellé affiché |
 | `musicMood` | `String` | — | Libellé d'ambiance |
@@ -132,6 +136,7 @@ Gouverné par `TemplatePackCatalogDto` / `TemplatePackEntryDto` et `WorkManagerT
 | `minSourceDurationMs` | `Long` | `targetDurationMs..60000` | Seuil minimum conseillé pendant l'enregistrement guidé |
 | `stabilizationRequired` | `Boolean` | `true` | Active la stabilisation CameraX matérielle quand disponible |
 | `allowSlowMotion` | `Boolean` | `false` | Autorise le ralenti automatique (`SLOW_MO` en Cinematic / `SPEED_RAMP` en Social) si la source dépasse `3s` ou `48fps+` |
+| `speedProfile` | `String?` | `null` (`normal`, `slow_mo`, `speed_ramp`, `ramp_slow_in`, `ramp_fast_out`) | Profil de vitesse par défaut du plan (priorité inférieure aux surcharges de `renderProfiles.*.shotSpeedProfiles` et Creator Mode) |
 | `transitionOut` | `String?` | En `v3` : `null` (omis = hérite `renderProfile.defaultTransition`) ; en `v1`/`v2` : migré vers `"cut"` | En **`schemaVersion = 3`**, l'omission de `transitionOut` (`null`) hérite de `renderProfile.defaultTransition`. En **`schemaVersion = 1` ou `2`**, pour préserver exactement le comportement historique sans surprise, `TemplateSchemaMigrator` matérialise tout `transitionOut` omis en `"cut"`. Une valeur explicite (`"fade_black"`, `"whip_pan"`, `"slide_left"`, etc.) est toujours conservée quelle que soit la version. |
 | `scoringWeights` | `ScoringWeightsJsonDto` | `{sharpness: 0.30, motion: 0.25, exposure: 0.25, framing: 0.20}` | Voir normalisation ci-dessous |
 

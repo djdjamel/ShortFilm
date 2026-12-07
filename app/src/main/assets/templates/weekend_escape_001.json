@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "weekend_escape_001",
   "name": "Weekend Escape",
   "tagline": "Résumez une escapade de deux jours en 20 secondes solaires",
@@ -40,11 +40,16 @@
       "durationScale": 0.75,
       "targetDurationSec": 15,
       "colorGrading": "teal_orange",
+      "lutIntensity": 0.85,
       "defaultTransition": "whip_pan",
-      "musicTrackId": "commercial_pulse_01",
-      "musicTitle": "Kinetic Pulse",
+      "rhythmStyle": "dynamic_alternating",
+      "visualEffects": [
+        { "type": "light_leak", "intensity": 0.35 }
+      ],
+      "musicTrackId": "indie_pop_01",
+      "musicTitle": "Golden Road",
       "musicMood": "Dynamique & entraînant",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/indie_pop_01.wav",
       "titleTypography": "Bold Story",
       "supportedRatios": [
         "9:16",

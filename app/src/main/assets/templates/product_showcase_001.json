@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "product_showcase_001",
   "name": "Product Showcase",
   "tagline": "Mettez en valeur un objet ou une création comme une pub studio",
@@ -45,6 +45,8 @@
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Impact immédiat",
       "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_whoosh.wav",
+      "sfxVolume": 0.32,
       "titleTypography": "Impact Produit",
       "supportedRatios": [
         "9:16",

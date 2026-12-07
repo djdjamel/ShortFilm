@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 3,
+  "id": "velocity_flow_001",
+  "name": "Velocity Flow",
+  "tagline": "Ralentis progressifs et reprises nerveuses synchronisés sur le rythme",
+  "description": "5 plans conçus pour sublimer un geste sportif, une figures de glisse ou une course grâce aux variations fluides de vitesse et au zoom flouté.",
+  "category": "sports",
+  "difficulty": "intermediate",
+  "shootingConditions": [
+    "Extérieur ou salle lumineuse",
+    "Sujet en mouvement rapide",
+    "5 plans"
+  ],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9"
+  ],
+  "defaultRenderProfile": "social",
+  "isPremium": false,
+  "accentHex": "#00E5FF",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 18,
+      "colorGrading": "teal_orange",
+      "lutIntensity": 0.9,
+      "defaultTransition": "zoom_blur",
+      "rhythmStyle": "beat_locked",
+      "visualEffects": [
+        { "type": "vignette", "intensity": 0.35 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_02": "ramp_slow_in",
+        "shot_03": "speed_ramp",
+        "shot_04": "ramp_fast_out"
+      },
+      "musicTrackId": "hype_trap_01",
+      "musicTitle": "Midnight Drive",
+      "musicMood": "Cadencé & nerveux",
+      "musicAssetPath": "audio/hype_trap_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_whoosh.wav",
+      "sfxVolume": 0.36,
+      "titleTypography": "Bold Impact",
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 14,
+      "colorGrading": "teal_orange",
+      "lutIntensity": 1.0,
+      "defaultTransition": "zoom_blur",
+      "rhythmStyle": "beat_locked",
+      "visualEffects": [
+        { "type": "vignette", "intensity": 0.4 }
+      ],
+      "shotSpeedProfiles": {
+        "shot_02": "ramp_slow_in",
+        "shot_03": "speed_ramp",
+        "shot_04": "ramp_fast_out"
+      },
+      "musicTrackId": "hype_trap_01",
+      "musicTitle": "Midnight Drive",
+      "musicMood": "Explosif & rapide",
+      "musicAssetPath": "audio/hype_trap_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_whoosh.wav",
+      "sfxVolume": 0.4,
+      "titleTypography": "Bold Kinetic",
+      "supportedRatios": [
+        "9:16"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_launch",
+      "title": "Scène 1 — L'élan",
+      "narrativeRole": "Installer l'énergie dès l'ouverture",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Mise en tension au sol",
+          "shotType": "wide",
+          "cameraMovement": "push_in",
+          "framingGuide": "leading_lines",
+          "instruction": "Avancez rapidement vers l'athlète juste avant le départ.",
+          "lightingOrSetupTip": "Privilégiez 60 fps si votre appareil le supporte.",
+          "targetDurationMs": 2600,
+          "minSourceDurationMs": 4000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": false,
+          "speedProfile": "normal",
+          "transitionOut": "cut"
+        },
+        {
+          "id": "shot_02",
+          "title": "Entrée dans l'action",
+          "shotType": "medium",
+          "cameraMovement": "tracking",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Suivez latéralement le démarrage puis laissez le sujet s'exprimer.",
+          "lightingOrSetupTip": "Cadrez avec un peu d'air devant la direction de déplacement.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "ramp_slow_in"
+        }
+      ]
+    },
+    {
+      "id": "scene_02_peak",
+      "title": "Scène 2 — Sommet de vitesse",
+      "narrativeRole": "Mettre en valeur le ralenti central et la relance",
+      "shots": [
+        {
+          "id": "shot_03",
+          "title": "Figure ou accélération clé",
+          "shotType": "medium",
+          "cameraMovement": "orbit",
+          "framingGuide": "center_subject",
+          "instruction": "Tournez d'un tiers de cercle autour du pic d'action pour capter le mouvement.",
+          "lightingOrSetupTip": "Gardez le sujet proche du repère central.",
+          "targetDurationMs": 4200,
+          "minSourceDurationMs": 6000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "speed_ramp"
+        },
+        {
+          "id": "shot_04",
+          "title": "Relance pleine vitesse",
+          "shotType": "wide",
+          "cameraMovement": "pan_right",
+          "framingGuide": "horizon_level",
+          "instruction": "Accompagnez la sortie du plan dans un mouvement fluide et net.",
+          "lightingOrSetupTip": "Évitez les secousses en fin de panoramique.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": true,
+          "speedProfile": "ramp_fast_out"
+        },
+        {
+          "id": "shot_05",
+          "title": "Souffle final & posture",
+          "shotType": "close_up",
+          "cameraMovement": "pull_out",
+          "framingGuide": "center_subject",
+          "instruction": "Reculez doucement face au sujet qui reprend son souffle.",
+          "lightingOrSetupTip": "Laissez l'arrière-plan respirer à la fin du plan.",
+          "targetDurationMs": 3400,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true,
+          "allowSlowMotion": false,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ],
+  "thumbnailUri": "previews/velocity_flow_001_thumb.png",
+  "previewVideoUri": "previews/velocity_flow_001_preview.mp4"
+}

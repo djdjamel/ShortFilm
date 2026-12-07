@@ -1,11 +1,11 @@
-# Référentiel de génération des 23 ressources vidéo réelles
+# Référentiel de génération des 28 ressources vidéo réelles
 
-Ce document recense l'ensemble des **23 ressources vidéo** attendues par **Short Film Maker** :
+Ce document recense l'ensemble des **28 ressources vidéo** attendues par **Short Film Maker** :
 - **10 démonstrations de mouvements caméra** (`CameraMovement`), format carré **1:1**, **3 à 4 secondes**, **24 ou 30 fps**, MP4 H.264 sans piste audio.
-- **13 aperçus vidéo de modèles** (11 modèles embarqués + 2 packs), format **16:9** (aligné sur le lecteur actif `TemplateVideoPreviewPlayer` en `aspectRatio(16f / 9f)` + `RESIZE_MODE_ZOOM`), **6 à 8 secondes**, **24 ou 30 fps**, MP4 H.264.
+- **18 aperçus vidéo de modèles** (16 modèles embarqués + 2 packs), format **16:9** (aligné sur le lecteur actif `TemplateVideoPreviewPlayer` en `aspectRatio(16f / 9f)` + `RESIZE_MODE_ZOOM`), **6 à 8 secondes**, **24 ou 30 fps**, MP4 H.264.
 
 > [!IMPORTANT]
-> **Transparence sur l'état actuel** : Aucun outil externe de génération vidéo photoréaliste n'étant intégré dans cet environnement de build, les 10 vidéos de mouvements ont le statut `à générer` (l'application bascule automatiquement vers le repli vectoriel `CameraMovementGuideCanvas` tant que les fichiers sont absents), et les 13 aperçus embarqués actuels (`320x180`, 3s) sont des placeholders synthétiques en attendant leur remplacement photoréaliste.
+> **Transparence sur l'état actuel** : Aucun outil externe de génération vidéo photoréaliste n'étant intégré dans cet environnement de build, les 10 vidéos de mouvements ont le statut `à générer` (l'application bascule automatiquement vers le repli vectoriel `CameraMovementGuideCanvas` tant que les fichiers sont absents), et les 18 aperçus embarqués actuels (`320x180`, 3s) sont des placeholders synthétiques en attendant leur remplacement photoréaliste.
 
 ---
 
@@ -285,4 +285,49 @@ Photorealistic 16:9 alpine roadtrip preview, crisp natural landscape color gradi
 - **Prompt prêt à copier** :
 ```text
 Photorealistic 16:9 film noir urban night preview, deep moody slate chiaroscuro contrast: rain-slicked European cobblestone alley catching warm sodium streetlamp reflections, trench-coated silhouette stepping steadily across a sharp pool of light into deep shadows, slow pull-out atmosphere, 24fps, 6.5 seconds.
+```
+
+### 24. `velocity_flow_001` — Velocity Flow
+- **Rôle** : Illustrer l'accélération d'élan, le ralenti central progressif et la relance rythmée.
+- **Chemin** : `app/src/main/assets/previews/velocity_flow_001_preview.mp4`
+- **Format / Durée** : 16:9 (`1280x720`), 6s, 30fps, H.264.
+- **Prompt prêt à copier** :
+```text
+Photorealistic 16:9 dynamic sports velocity preview, teal and amber twilight stadium/street lighting: explosive tracking shot following an athlete or skateboarder carving swiftly into a silky slow-motion mid-air apex pivot and accelerating cleanly into horizon exit, 30fps, 6 seconds.
+```
+
+### 25. `glitch_hype_001` — Glitch Digital Hype
+- **Rôle** : Montrer l'esthétique néon urbaine nocturne, reflets colorés et énergie rythmée.
+- **Chemin** : `app/src/main/assets/previews/glitch_hype_001_preview.mp4`
+- **Format / Durée** : 16:9 (`1280x720`), 6s, 30fps, H.264.
+- **Prompt prêt à copier** :
+```text
+Photorealistic 16:9 nocturnal neon street cinema preview, moody urban cobalt and magenta neon reflections on damp asphalt: silhouette revealed beside glowing storefront signs, confident tracking walk and low-angle architectural upward tilt, crisp night clarity, 30fps, 6 seconds.
+```
+
+### 26. `vintage_vlog_001` — Vintage Film Vlog
+- **Rôle** : Transmettre la chaleur analogique pellicule, lumière de fenêtre et balade paisible.
+- **Chemin** : `app/src/main/assets/previews/vintage_vlog_001_preview.mp4`
+- **Format / Durée** : 16:9 (`1280x720`), 6.5s, 24fps, H.264.
+- **Prompt prêt à copier** :
+```text
+Photorealistic 16:9 analog film lifestyle vlog preview, subtle 35mm vintage warmth with gentle sunbeams: sunlit open book beside a ceramic cup, calm tree-lined walk bathed in golden afternoon light, natural candid smile in portrait close-up, 24fps, 6.5 seconds.
+```
+
+### 27. `couple_memories_001` — Couple Memories
+- **Rôle** : Évoquer la douceur romantique à deux (mains liées, regards, orbite lente au coucher du soleil).
+- **Chemin** : `app/src/main/assets/previews/couple_memories_001_preview.mp4`
+- **Format / Durée** : 16:9 (`1280x720`), 6.5s, 24fps, H.264.
+- **Prompt prêt à copier** :
+```text
+Photorealistic 16:9 golden-hour romantic memories preview, warm luminous halation and soft backlight: couple walking hand-in-hand along a sunlit park path, tender close-up of intertwined fingers and candid laughter transitioning into a slow half-orbit at sunset, 24fps, 6.5 seconds.
+```
+
+### 28. `cinematic_trailer_001` — Short Film Teaser
+- **Rôle** : Installer le suspense progressif d'une bande-annonce avec plans dramatiques et climax.
+- **Chemin** : `app/src/main/assets/previews/cinematic_trailer_001_preview.mp4`
+- **Format / Durée** : 16:9 (`1280x720`), 6.5s, 24fps, H.264.
+- **Prompt prêt à copier** :
+```text
+Photorealistic 16:9 dramatic indie short film teaser preview, deep moody directional chiaroscuro lighting: sweeping misty landscape establishing frame, tense silhouette revealed from shadow, tight push-in on determined eyes before a dramatic twilight pull-out, 24fps, 6.5 seconds.
 ```

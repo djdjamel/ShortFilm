@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "food_commercial_001",
   "name": "Food Commercial",
   "tagline": "Sublimez un plat ou une recette en vidéo gastronomique appétissante",
@@ -41,10 +41,10 @@
       "targetDurationSec": 15,
       "colorGrading": "clean_commercial",
       "defaultTransition": "whip_pan",
-      "musicTrackId": "commercial_pulse_01",
-      "musicTitle": "Kinetic Pulse",
-      "musicMood": "Appétissant & punchy",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicTrackId": "jazz_funk_01",
+      "musicTitle": "Neon Groove",
+      "musicMood": "Appétissant & groovy",
+      "musicAssetPath": "audio/jazz_funk_01.wav",
       "titleTypography": "Gastro Bold",
       "supportedRatios": [
         "9:16",

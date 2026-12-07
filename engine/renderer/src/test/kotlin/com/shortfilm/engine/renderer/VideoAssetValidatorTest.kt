@@ -15,8 +15,8 @@ class VideoAssetValidatorTest {
         assertThat(movementSpecs.map { it.assetPath }).containsExactlyElementsIn(
             CameraMovement.entries.map { "guides/movements/${it.id}.mp4" }
         )
-        assertThat(previewSpecs).hasSize(13)
-        assertThat(VideoAssetValidator.allExpectedSpecs()).hasSize(23)
+        assertThat(previewSpecs).hasSize(18)
+        assertThat(VideoAssetValidator.allExpectedSpecs()).hasSize(28)
     }
 
     @Test
@@ -124,10 +124,10 @@ class VideoAssetValidatorTest {
         }
 
         val partialCatalog = VideoAssetValidator.evaluateCatalogReports(presentPreviewsOnly)
-        assertThat(partialCatalog.expectedCount).isEqualTo(23)
-        assertThat(partialCatalog.presentCount).isEqualTo(13)
+        assertThat(partialCatalog.expectedCount).isEqualTo(28)
+        assertThat(partialCatalog.presentCount).isEqualTo(18)
         assertThat(partialCatalog.missingAssetPaths).hasSize(10)
-        assertThat(partialCatalog.validPresentReports).hasSize(13)
+        assertThat(partialCatalog.validPresentReports).hasSize(18)
         assertThat(partialCatalog.invalidPresentReports).isEmpty()
         assertThat(partialCatalog.budget.withinBudget).isTrue()
         assertThat(partialCatalog.isCompleteCatalogValid).isFalse()
@@ -150,7 +150,7 @@ class VideoAssetValidatorTest {
         }
         val completeCatalog = VideoAssetValidator.evaluateCatalogReports(fullValidReports)
         assertThat(completeCatalog.missingAssetPaths).isEmpty()
-        assertThat(completeCatalog.presentCount).isEqualTo(23)
+        assertThat(completeCatalog.presentCount).isEqualTo(28)
         assertThat(completeCatalog.isCompleteCatalogValid).isTrue()
     }
 }

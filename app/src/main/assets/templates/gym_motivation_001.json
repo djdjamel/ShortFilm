@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "gym_motivation_001",
   "name": "Gym Motivation",
   "tagline": "Intensité, concentration et dépassement en montage nerveux",
@@ -39,11 +39,18 @@
       "durationScale": 0.78,
       "targetDurationSec": 14,
       "colorGrading": "teal_orange",
-      "defaultTransition": "whip_pan",
-      "musicTrackId": "commercial_pulse_01",
-      "musicTitle": "Kinetic Pulse",
-      "musicMood": "Explosif",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "lutIntensity": 0.9,
+      "defaultTransition": "zoom_blur",
+      "rhythmStyle": "beat_locked",
+      "musicTrackId": "hype_trap_01",
+      "musicTitle": "Midnight Drive",
+      "musicMood": "Explosif & percutant",
+      "musicAssetPath": "audio/hype_trap_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_bass_drop.wav",
+      "sfxVolume": 0.38,
+      "shotSpeedProfiles": {
+        "shot_03": "ramp_fast_out"
+      },
       "titleTypography": "Bold Impact",
       "supportedRatios": [
         "9:16"

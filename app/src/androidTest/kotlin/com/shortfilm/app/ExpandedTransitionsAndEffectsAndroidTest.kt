@@ -259,6 +259,22 @@ class ExpandedTransitionsAndEffectsAndroidTest {
             } finally {
                 listOf(lwMid, cdSplitMid, lwEnd).forEach { it.recycle() }
             }
+
+            // 5. GLITCH vs CROSS_DISSOLVE sur damier haute fréquence : décalage de bandes & RGB mesurable à mi-parcours
+            val glitchOut = File(dir, "glitch_checker.mp4")
+            renderTransition(TransitionType.GLITCH, glitchOut, srcA = checkerClip, srcB = clipB)
+            val glStart = extractFrame(glitchOut, 20L)
+            val glMid = extractFrame(glitchOut, 200L)
+            val glEnd = extractFrame(glitchOut, 370L)
+            val cdRefMid = extractFrame(dissolveCheckerRef, 200L)
+            try {
+                val diffVsDissolve = meanAbsPixelDiff(glMid, cdRefMid, 0.05f, 0.05f, 0.95f, 0.95f)
+                assertThat(diffVsDissolve).isGreaterThan(8f)
+                val endRgb = sampleRegionRgb(glEnd, 0.2f, 0.2f, 0.8f, 0.8f)
+                assertThat(endRgb.b).isGreaterThan(endRgb.r + 40f)
+            } finally {
+                listOf(glStart, glMid, glEnd, cdRefMid).forEach { it.recycle() }
+            }
         } finally {
             dir.deleteRecursively()
         }
@@ -433,6 +449,102 @@ class ExpandedTransitionsAndEffectsAndroidTest {
             } finally {
                 fGlow.recycle()
                 fBase.recycle()
+            }
+
+            // 6. LIGHT_LEAK : coin supérieur droit réchauffé (rouge/orange plus élevé que la source neutre)
+            val lightLeakFile = exportSingleClipWithEffects(
+                context = context,
+                sourceFile = neutralGraySource,
+                outFile = File(dir, "out_light_leak.mp4"),
+                width = 480,
+                height = 270,
+                videoEffects = listOfNotNull(
+                    CinemaEffectsFactory.createPostProcessEffect(
+                        listOf(VisualEffectSpec(VisualEffectType.LIGHT_LEAK, 1.0f))
+                    )
+                )
+            )
+            val fLeak = extractFrame(lightLeakFile, 350L)
+            val fLeakBase = extractFrame(neutralGraySource, 350L)
+            try {
+                val topRightLeak = sampleRegionRgb(fLeak, 0.72f, 0.06f, 0.94f, 0.28f)
+                val topRightBase = sampleRegionRgb(fLeakBase, 0.72f, 0.06f, 0.94f, 0.28f)
+                assertThat(topRightLeak.r).isGreaterThan(topRightBase.r + 25f)
+                assertThat(topRightLeak.r).isGreaterThan(topRightLeak.b + 20f)
+            } finally {
+                fLeak.recycle()
+                fLeakBase.recycle()
+            }
+
+            // 7. RGB_SPLIT : coloration chromatique (canaux R/B décalés sur les bords de la barre blanche)
+            val rgbSplitFile = exportSingleClipWithEffects(
+                context = context,
+                sourceFile = neutralGraySource,
+                outFile = File(dir, "out_rgb_split.mp4"),
+                width = 480,
+                height = 270,
+                videoEffects = listOfNotNull(
+                    CinemaEffectsFactory.createPostProcessEffect(
+                        listOf(VisualEffectSpec(VisualEffectType.RGB_SPLIT, 1.0f))
+                    )
+                )
+            )
+            val fSplit = extractFrame(rgbSplitFile, 300L)
+            val fSplitBase = extractFrame(neutralGraySource, 300L)
+            try {
+                val edgeDiff = meanAbsPixelDiff(fSplit, fSplitBase, 0.44f, 0.25f, 0.56f, 0.75f)
+                assertThat(edgeDiff).isGreaterThan(5f)
+            } finally {
+                fSplit.recycle()
+                fSplitBase.recycle()
+            }
+
+            // 8. CAMERA_SHAKE : variation temporelle visible sans bords noirs sur source statique
+            val shakeFile = exportSingleClipWithEffects(
+                context = context,
+                sourceFile = neutralGraySource,
+                outFile = File(dir, "out_camera_shake.mp4"),
+                width = 480,
+                height = 270,
+                videoEffects = listOfNotNull(
+                    CinemaEffectsFactory.createPostProcessEffect(
+                        listOf(VisualEffectSpec(VisualEffectType.CAMERA_SHAKE, 1.0f))
+                    )
+                )
+            )
+            val fShake1 = extractFrame(shakeFile, 200L)
+            val fShake2 = extractFrame(shakeFile, 450L)
+            try {
+                val shakeTemporalDiff = meanAbsPixelDiff(fShake1, fShake2, 0.40f, 0.20f, 0.60f, 0.80f)
+                val borderLuma = sampleRegionRgb(fShake1, 0.01f, 0.01f, 0.05f, 0.05f).luma
+                assertThat(shakeTemporalDiff).isGreaterThan(2.5f)
+                assertThat(borderLuma).isGreaterThan(60f) // Pas de bordure noire accidentelle
+            } finally {
+                fShake1.recycle()
+                fShake2.recycle()
+            }
+
+            // 9. FLICKER : modulation lumineuse globale temporelle entre deux instants
+            val flickerFile = exportSingleClipWithEffects(
+                context = context,
+                sourceFile = neutralGraySource,
+                outFile = File(dir, "out_flicker.mp4"),
+                width = 480,
+                height = 270,
+                videoEffects = listOfNotNull(
+                    CinemaEffectsFactory.createPostProcessEffect(
+                        listOf(VisualEffectSpec(VisualEffectType.FLICKER, 1.0f))
+                    )
+                )
+            )
+            val fFlicker1 = extractFrame(flickerFile, 200L)
+            val fFlicker2 = extractFrame(flickerFile, 260L)
+            try {
+                val lumaDiff = meanAbsPixelDiff(fFlicker1, fFlicker2, 0.62f, 0.18f, 0.84f, 0.40f)
+                assertThat(lumaDiff).isGreaterThan(2.0f)
+            } finally {
+                fFlicker1.recycle()
+                fFlicker2.recycle()
             }
         } finally {
             dir.deleteRecursively()

@@ -13,19 +13,19 @@ import org.junit.runner.RunWith
 class BundledVideoAssetsValidationAndroidTest {
 
     @Test
-    fun catalogValidatorInspectsAll23ExpectedAssetsAndReportsMissingExplicitly() {
+    fun catalogValidatorInspectsAll28ExpectedAssetsAndReportsMissingExplicitly() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val catalog = VideoAssetValidator.validateAllExpectedAssets(context)
 
-        assertThat(catalog.expectedCount).isEqualTo(23)
+        assertThat(catalog.expectedCount).isEqualTo(28)
         assertThat(catalog.reports.map { it.spec.assetPath })
             .containsExactlyElementsIn(VideoAssetValidator.allExpectedSpecs().map { it.assetPath })
 
-        // Toutes les ressources effectivement embarquées (les 13 aperçus de modèles) doivent être valides
+        // Toutes les ressources effectivement embarquées (les 18 aperçus de modèles) doivent être valides
         val presentPreviewPaths = catalog.presentReports
             .filter { it.spec.role == VideoAssetRole.TEMPLATE_PREVIEW }
             .map { it.spec.assetPath }
-        assertThat(presentPreviewPaths).hasSize(13)
+        assertThat(presentPreviewPaths).hasSize(18)
         catalog.presentReports.forEach { report ->
             assertWithMessage("Problème détecté sur l'asset présent ${report.spec.assetPath}")
                 .that(report.issues)

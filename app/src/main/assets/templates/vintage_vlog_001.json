@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 3,
+  "id": "vintage_vlog_001",
+  "name": "Vintage Film Vlog",
+  "tagline": "Esthétique pellicule 8mm/35mm douce avec grain, fuites de lumière et lo-fi",
+  "description": "5 plans de vie quotidienne filmés comme de véritables bobines souvenir : textures pellicule, légers scintillements et chaleur analogique.",
+  "category": "lifestyle",
+  "difficulty": "beginner",
+  "shootingConditions": [
+    "Lumière du jour ou lampe chaude",
+    "Ambiance calme",
+    "5 plans"
+  ],
+  "defaultAspectRatio": "9:16",
+  "supportedAspectRatios": [
+    "9:16",
+    "16:9",
+    "1:1"
+  ],
+  "defaultRenderProfile": "cinematic",
+  "isPremium": false,
+  "accentHex": "#D97706",
+  "renderProfiles": {
+    "cinematic": {
+      "durationScale": 1.0,
+      "targetDurationSec": 19,
+      "colorGrading": "vintage_film",
+      "lutIntensity": 0.9,
+      "defaultTransition": "cross_dissolve",
+      "transitionDurationMs": 420,
+      "rhythmStyle": "steady",
+      "visualEffects": [
+        { "type": "film_grain", "intensity": 0.42 },
+        { "type": "flicker", "intensity": 0.25 },
+        { "type": "light_leak", "intensity": 0.4 },
+        { "type": "vignette", "intensity": 0.45 }
+      ],
+      "musicTrackId": "lofi_chill_01",
+      "musicTitle": "Sunset Lo-Fi",
+      "musicMood": "Analogique & nostalgique",
+      "musicAssetPath": "audio/lofi_chill_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
+      "sfxVolume": 0.28,
+      "titleTypography": "Serif Voyage",
+      "supportedRatios": [
+        "16:9",
+        "9:16"
+      ]
+    },
+    "social": {
+      "durationScale": 0.78,
+      "targetDurationSec": 15,
+      "colorGrading": "sepia",
+      "lutIntensity": 0.65,
+      "defaultTransition": "fade_white",
+      "transitionDurationMs": 300,
+      "rhythmStyle": "steady",
+      "visualEffects": [
+        { "type": "film_grain", "intensity": 0.35 },
+        { "type": "light_leak", "intensity": 0.45 },
+        { "type": "vignette", "intensity": 0.4 }
+      ],
+      "musicTrackId": "lofi_chill_01",
+      "musicTitle": "Sunset Lo-Fi",
+      "musicMood": "Rétro doux",
+      "musicAssetPath": "audio/lofi_chill_01.wav",
+      "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
+      "sfxVolume": 0.25,
+      "titleTypography": "Journal Cinéma",
+      "supportedRatios": [
+        "9:16",
+        "1:1"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_01_analog",
+      "title": "Scène 1 — Souvenirs sur pellicule",
+      "narrativeRole": "Poser une atmosphère chaleureuse et tactile",
+      "shots": [
+        {
+          "id": "shot_01",
+          "title": "Lumière du matin sur un objet",
+          "shotType": "detail",
+          "cameraMovement": "static",
+          "framingGuide": "close_detail",
+          "instruction": "Posez le cadre sur un livre, une tasse ou des lunettes baignés de soleil.",
+          "lightingOrSetupTip": "Cherchez une ombre douce dessinée par la fenêtre.",
+          "targetDurationMs": 3200,
+          "minSourceDurationMs": 4500,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_02",
+          "title": "Balade en point de vue",
+          "shotType": "wide",
+          "cameraMovement": "tracking",
+          "framingGuide": "horizon_level",
+          "instruction": "Marchez calmement le long d'une allée bordée d'arbres ou de façades.",
+          "lightingOrSetupTip": "Laissez le soleil accrocher légèrement les bords de l'image.",
+          "targetDurationMs": 4000,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_03",
+          "title": "Geste du quotidien",
+          "shotType": "medium",
+          "cameraMovement": "pan_left",
+          "framingGuide": "rule_of_thirds",
+          "instruction": "Balayez doucement la table, l'atelier ou la scène devant vous.",
+          "lightingOrSetupTip": "Mouvement lent sans à-coup.",
+          "targetDurationMs": 3600,
+          "minSourceDurationMs": 5000,
+          "stabilizationRequired": true
+        }
+      ]
+    },
+    {
+      "id": "scene_02_evening",
+      "title": "Scène 2 — Fin d'après-midi dorée",
+      "narrativeRole": "Clôturer avec douceur",
+      "shots": [
+        {
+          "id": "shot_04",
+          "title": "Portrait spontané",
+          "shotType": "close_up",
+          "cameraMovement": "push_in",
+          "framingGuide": "center_subject",
+          "instruction": "Approchez-vous doucement d'un visage souriant ou concentré.",
+          "lightingOrSetupTip": "Lumière latérale idéale en fin d'après-midi.",
+          "targetDurationMs": 3800,
+          "minSourceDurationMs": 5500,
+          "stabilizationRequired": true
+        },
+        {
+          "id": "shot_05",
+          "title": "Ciel ou horizon de clôture",
+          "shotType": "wide",
+          "cameraMovement": "tilt_up",
+          "framingGuide": "horizon_level",
+          "instruction": "Levez doucement l'objectif vers les cimes ou les toits au soleil couchant.",
+          "lightingOrSetupTip": "Conservez l'horizon bien droit au début du mouvement.",
+          "targetDurationMs": 3800,
+          "minSourceDurationMs": 5200,
+          "stabilizationRequired": true,
+          "transitionOut": "fade_black"
+        }
+      ]
+    }
+  ],
+  "thumbnailUri": "previews/vintage_vlog_001_thumb.png",
+  "previewVideoUri": "previews/vintage_vlog_001_preview.mp4"
+}

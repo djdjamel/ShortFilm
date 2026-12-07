@@ -29,7 +29,7 @@ class BundledTemplatesCatalogTest {
         assertThat(indexRes).isInstanceOf(AppResult.Success::class.java)
         val index = (indexRes as AppResult.Success).data
 
-        assertThat(index.templateFiles).hasSize(11)
+        assertThat(index.templateFiles).hasSize(16)
         assertThat(index.musicTracks).hasSize(10)
 
         index.musicTracks.forEach { track ->
@@ -58,15 +58,23 @@ class BundledTemplatesCatalogTest {
 
         val knownMusicIds = index.musicTracks.map { it.id }.toSet()
         val categoriesCovered = mutableSetOf<TemplateCategory>()
+        val seenIds = mutableSetOf<String>()
         index.templateFiles.forEach { relPath ->
             val file = File(assetsDir, relPath)
             assertThat(file.exists()).isTrue()
             val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8), knownMusicIds)
             assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
             val tpl = (parseRes as AppResult.Success).data
+            assertThat(seenIds.add(tpl.id)).isTrue()
             assertThat(tpl.isPremium).isFalse()
             categoriesCovered += tpl.category
             assertThat(tpl.totalShots).isAtLeast(5)
+            tpl.renderProfiles.values.forEach { spec ->
+                assertThat(File(assetsDir, spec.musicAssetPath).isFile).isTrue()
+                spec.transitionSfxAssetPath?.let { sfxPath ->
+                    assertThat(File(assetsDir, sfxPath).isFile).isTrue()
+                }
+            }
             assertTemplatePreviewAssetsExist(assetsDir, tpl)
         }
 
@@ -88,6 +96,12 @@ class BundledTemplatesCatalogTest {
             val tpl = (parseRes as AppResult.Success).data
             assertThat(tpl.isPremium).isFalse()
             assertThat(tpl.totalShots).isAtLeast(5)
+            tpl.renderProfiles.values.forEach { spec ->
+                assertThat(File(assetsDir, spec.musicAssetPath).isFile).isTrue()
+                spec.transitionSfxAssetPath?.let { sfxPath ->
+                    assertThat(File(assetsDir, sfxPath).isFile).isTrue()
+                }
+            }
             assertTemplatePreviewAssetsExist(assetsDir, tpl)
         }
     }

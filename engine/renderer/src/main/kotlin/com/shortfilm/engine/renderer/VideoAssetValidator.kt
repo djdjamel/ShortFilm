@@ -105,6 +105,11 @@ object VideoAssetValidator {
         "food_commercial_001",
         "gym_motivation_001",
         "cinematic_portrait_001",
+        "velocity_flow_001",
+        "glitch_hype_001",
+        "vintage_vlog_001",
+        "couple_memories_001",
+        "cinematic_trailer_001",
         "alpine_roadtrip_001",
         "film_noir_001"
     )
