@@ -108,6 +108,7 @@ class GuidedCameraHudStabilityAndroidTest {
             LensZoomPreset("5x", 5.0f)
         )
 
+        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             ShortFilmTheme {
                 var currentTelemetry by remember { telemetryState }
@@ -148,6 +149,7 @@ class GuidedCameraHudStabilityAndroidTest {
             }
         }
 
+        composeRule.mainClock.advanceTimeBy(100L)
         composeRule.waitForIdle()
         val refInitial = composeRule.onNodeWithTag("reference_instruction_card").getUnclippedBoundsInRoot()
         val stripInitial = composeRule.onNodeWithTag("level2_telemetry_strip").getUnclippedBoundsInRoot()
@@ -172,6 +174,7 @@ class GuidedCameraHudStabilityAndroidTest {
                 subjectPresenceState = SubjectPresenceState.OFF_FRAME
             )
         }
+        composeRule.mainClock.advanceTimeBy(100L)
         composeRule.waitForIdle()
 
         val refAfter = composeRule.onNodeWithTag("reference_instruction_card").getUnclippedBoundsInRoot()

@@ -160,11 +160,12 @@ private class CinemaPostProcessShaderProgram(
 
                 if (uGrainIntensity > 0.005) {
                     float seedShift = fract(uTimeSec * 24.0) * 19.37;
-                    float n = randNoise(floor(vTexSamplingCoord / max(uTexelSize, vec2(0.0005))) + vec2(seedShift, seedShift * 0.71));
+                    vec2 grainCell = max(uTexelSize * 2.5, vec2(0.0025));
+                    float n = randNoise(floor(vTexSamplingCoord / grainCell) + vec2(seedShift, seedShift * 0.71));
                     float grainSigned = (n - 0.5) * 2.0;
                     float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-                    float midtoneWeight = 0.55 + 0.45 * (1.0 - abs(luma - 0.5) * 2.0);
-                    color = clamp(color + vec3(grainSigned * 0.14 * uGrainIntensity * midtoneWeight), 0.0, 1.0);
+                    float midtoneWeight = 0.65 + 0.35 * (1.0 - abs(luma - 0.5) * 2.0);
+                    color = clamp(color + vec3(grainSigned * 0.22 * uGrainIntensity * midtoneWeight), 0.0, 1.0);
                 }
 
                 gl_FragColor = vec4(color, baseCol.a);
