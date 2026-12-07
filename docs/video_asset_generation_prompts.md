@@ -18,7 +18,7 @@ text, titles, subtitles, arrows, UI overlay, viewfinder HUD, grid lines, waterma
 
 ### Commande FFmpeg de normalisation avant intégration dans `app/src/main/assets/`
 
-**Pour un guide de mouvement (1:1, 512×512 ou 720×720, 3–4s, muet, boucle propre)** :
+**Pour un guide de mouvement (1:1, 512×512 ou 720×720, 3–4s, muet, lecture unique avec maintien sur la dernière image + bouton Rejouer)** :
 ```bash
 ffmpeg -y -i input_movement.mp4 \
   -t 3.5 \

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,12 +90,17 @@ object MovementGuideAssetCatalog {
             }
         }.getOrDefault(false)
     }
+    fun resolveExistingAssetUri(context: Context, movement: CameraMovement): Uri? =
+        if (hasAsset(context, movement)) assetUriFor(movement) else null
 }
 
 /**
  * Lecteur dédié aux démonstrations de mouvements caméra.
- * - Lit uniquement la ressource vidéo du plan actif (un seul `ExoPlayer` recyclé).
- * - Gère le cycle de vie Android (`ON_PAUSE` / `ON_STOP` / `ON_RESUME` / libération complète).
+ * - Lit uniquement la ressource vidéo du plan actif (un seul `ExoPlayer` actif à la fois).
+ * - Mode lecture unique (`REPEAT_MODE_OFF`) : maintient la dernière image à la fin du plan
+ *   et affiche un bouton Rejouer explicite (`movement_guide_replay_button`).
+ * - Redémarre automatiquement lors d'un changement de mouvement ou de source vidéo.
+ * - Libère activement le lecteur lorsque [isPausedExternally] est vrai (ex. modale ouverte).
  * - Bascule automatiquement vers [CameraMovementGuideCanvas] uniquement si le `.mp4` est absent
  *   ou illisible.
  */
@@ -107,22 +114,21 @@ fun MovementVideoGuidePlayer(
     isPausedExternally: Boolean = false,
     showFramingOverlay: Boolean = true,
     overrideVideoUri: Uri? = null,
+    assetResolver: (Context, CameraMovement) -> Uri? = MovementGuideAssetCatalog::resolveExistingAssetUri,
+    onPlayerActiveChanged: ((Boolean) -> Unit)? = null,
     onClickExpand: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val currentOnPlayerActiveChanged by rememberUpdatedState(onPlayerActiveChanged)
 
-    val resolvedUri = remember(context, movement, overrideVideoUri) {
-        when {
-            overrideVideoUri != null -> overrideVideoUri
-            MovementGuideAssetCatalog.hasAsset(context, movement) ->
-                MovementGuideAssetCatalog.assetUriFor(movement)
-            else -> null
-        }
+    val resolvedUri = remember(context, movement, overrideVideoUri, assetResolver) {
+        overrideVideoUri ?: assetResolver(context, movement)
     }
 
-    var playbackFailed by remember(resolvedUri) { mutableStateOf(false) }
-    var hasRenderedFirstFrame by remember(resolvedUri) { mutableStateOf(false) }
+    var playbackFailed by remember(resolvedUri, movement) { mutableStateOf(false) }
+    var hasRenderedFirstFrame by remember(resolvedUri, movement) { mutableStateOf(false) }
+    var isPlaybackEnded by remember(resolvedUri, movement) { mutableStateOf(false) }
 
     val clickModifier = if (onClickExpand != null) {
         Modifier.clickable(onClick = onClickExpand)
@@ -156,62 +162,90 @@ fun MovementVideoGuidePlayer(
         return
     }
 
-    val exoPlayer = remember(context) {
-        ExoPlayer.Builder(context.applicationContext).build().apply {
-            repeatMode = Player.REPEAT_MODE_ONE
+    val shape = RoundedCornerShape(14.dp)
+    if (isPausedExternally) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(Color(0xFF0E131C))
+                .border(1.dp, CinemaOutline, shape)
+                .then(clickModifier)
+                .testTag("movement_guide_video_player_paused")
+        ) {
+            CameraMovementGuideCanvas(
+                movement = movement,
+                framingGuide = framingGuide,
+                accentColor = accentColor,
+                showLabelOverlay = false,
+                showFramingOverlay = showFramingOverlay,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (onClickExpand != null) {
+                ExpandGuideCornerBadge(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(4.dp)
+                )
+            }
+        }
+        return
+    }
+
+    var exoPlayer by remember(context, resolvedUri) { mutableStateOf<ExoPlayer?>(null) }
+
+    DisposableEffect(context, resolvedUri, lifecycleOwner) {
+        val player = ExoPlayer.Builder(context.applicationContext).build().apply {
+            repeatMode = Player.REPEAT_MODE_OFF
             volume = 0f
         }
-    }
-
-    LaunchedEffect(exoPlayer, resolvedUri, isPausedExternally) {
-        hasRenderedFirstFrame = false
-        playbackFailed = false
-        exoPlayer.setMediaItem(MediaItem.fromUri(resolvedUri))
-        exoPlayer.prepare()
-        exoPlayer.playWhenReady = !isPausedExternally
-    }
-
-    LaunchedEffect(exoPlayer, isPausedExternally) {
-        exoPlayer.playWhenReady = !isPausedExternally
-        if (isPausedExternally) {
-            exoPlayer.pause()
-        } else if (exoPlayer.playbackState == Player.STATE_READY) {
-            exoPlayer.play()
-        }
-    }
-
-    DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 hasRenderedFirstFrame = true
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    isPlaybackEnded = true
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 playbackFailed = true
             }
         }
-        exoPlayer.addListener(listener)
-        onDispose {
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
-        }
-    }
-
-    DisposableEffect(lifecycleOwner, exoPlayer, isPausedExternally) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> exoPlayer.pause()
-                Lifecycle.Event.ON_RESUME -> if (!isPausedExternally) exoPlayer.play()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> player.pause()
+                Lifecycle.Event.ON_RESUME -> if (!isPlaybackEnded) player.play()
                 else -> Unit
             }
         }
+        player.addListener(listener)
         lifecycleOwner.lifecycle.addObserver(observer)
+        exoPlayer = player
+        currentOnPlayerActiveChanged?.invoke(true)
+
         onDispose {
+            exoPlayer = null
             lifecycleOwner.lifecycle.removeObserver(observer)
+            player.removeListener(listener)
+            player.release()
+            currentOnPlayerActiveChanged?.invoke(false)
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
+    LaunchedEffect(exoPlayer, resolvedUri, movement) {
+        val player = exoPlayer ?: return@LaunchedEffect
+        hasRenderedFirstFrame = false
+        playbackFailed = false
+        isPlaybackEnded = false
+        player.setMediaItem(MediaItem.fromUri(resolvedUri))
+        player.prepare()
+        player.seekTo(0L)
+        player.playWhenReady = true
+        player.play()
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
@@ -220,25 +254,28 @@ fun MovementVideoGuidePlayer(
             .then(clickModifier)
             .testTag("movement_guide_video_player")
     ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    player = exoPlayer
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                }
-            },
-            update = { view ->
-                if (view.player !== exoPlayer) {
-                    view.player = exoPlayer
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+        exoPlayer?.let { activePlayer ->
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        player = activePlayer
+                        useController = false
+                        setKeepContentOnPlayerReset(true)
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+                },
+                update = { view ->
+                    if (view.player !== activePlayer) {
+                        view.player = activePlayer
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (!hasRenderedFirstFrame) {
             CameraMovementGuideCanvas(
@@ -256,6 +293,33 @@ fun MovementVideoGuidePlayer(
                 framingGuide = framingGuide,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        if (isPlaybackEnded) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xCC0A0C10))
+                    .border(1.dp, accentColor.copy(alpha = 0.85f), CircleShape)
+                    .clickable {
+                        val player = exoPlayer ?: return@clickable
+                        isPlaybackEnded = false
+                        player.seekTo(0L)
+                        player.playWhenReady = true
+                        player.play()
+                    }
+                    .testTag("movement_guide_replay_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Replay,
+                    contentDescription = "Rejouer la démonstration",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
 
         if (onClickExpand != null) {
@@ -295,6 +359,8 @@ fun MovementVideoPreviewDialog(
     instructionText: String,
     accentColor: Color,
     overrideVideoUri: Uri? = null,
+    assetResolver: (Context, CameraMovement) -> Uri? = MovementGuideAssetCatalog::resolveExistingAssetUri,
+    onPlayerActiveChanged: ((Boolean) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var showFramingOverlay by remember { mutableStateOf(true) }
@@ -341,6 +407,8 @@ fun MovementVideoPreviewDialog(
                 accentColor = accentColor,
                 showFramingOverlay = showFramingOverlay,
                 overrideVideoUri = overrideVideoUri,
+                assetResolver = assetResolver,
+                onPlayerActiveChanged = onPlayerActiveChanged,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
@@ -357,7 +425,7 @@ fun MovementVideoPreviewDialog(
                     label = { Text("Grille de cadrage") }
                 )
                 Text(
-                    text = "Format 1:1 · Boucle continue",
+                    text = "Format 1:1 · Lecture unique + Rejouer",
                     style = MaterialTheme.typography.labelSmall,
                     color = CinemaTeal
                 )
