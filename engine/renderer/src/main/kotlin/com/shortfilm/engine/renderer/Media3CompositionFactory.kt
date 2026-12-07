@@ -1,6 +1,8 @@
 package com.shortfilm.engine.renderer
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -20,6 +22,69 @@ import com.shortfilm.engine.timeline.TimelineClip
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToLong
+
+data class AudioMixGains(
+    val sourceMasterGain: Float,
+    val musicMasterGain: Float
+)
+
+sealed interface AudioLaneSegment {
+    data class Gap(val durationMs: Long) : AudioLaneSegment
+    data class ClipAudio(val clipIndex: Int, val clip: TimelineClip) : AudioLaneSegment
+}
+
+/**
+ * Pure-Kotlin audio timeline planner that maps source clips onto parallel audio lanes
+ * using un-shortened clip bounds (`trimStartMs..trimEndMs`, `outputDurationMs`) and explicit gaps
+ * so pre-rendered video transition bridges (`CROSS_DISSOLVE`, `WHIP_PAN`) never interrupt
+ * source audio continuity.
+ */
+object OriginalAudioLanePlanner {
+
+    fun computeMixGains(hasOriginalAudioLanes: Boolean, hasMusic: Boolean): AudioMixGains = when {
+        hasOriginalAudioLanes && hasMusic -> AudioMixGains(sourceMasterGain = 0.50f, musicMasterGain = 0.25f)
+        hasOriginalAudioLanes -> AudioMixGains(sourceMasterGain = 0.70f, musicMasterGain = 0f)
+        hasMusic -> AudioMixGains(sourceMasterGain = 0f, musicMasterGain = 0.90f)
+        else -> AudioMixGains(sourceMasterGain = 0f, musicMasterGain = 0f)
+    }
+
+    fun planAudioLanes(
+        timeline: FilmTimeline,
+        clipHasAudio: (TimelineClip) -> Boolean = { true }
+    ): List<List<AudioLaneSegment>> {
+        if (!timeline.keepOriginalAudio || timeline.clips.isEmpty()) return emptyList()
+
+        val lanes = mutableListOf<MutableList<AudioLaneSegment>>()
+        val laneCursorsMs = mutableListOf<Long>()
+
+        timeline.clips.forEachIndexed { idx, clip ->
+            if (!clipHasAudio(clip) || clip.outputDurationMs <= 0L) return@forEachIndexed
+
+            val clipStartMs = clip.timelineStartMs.coerceAtLeast(0L)
+            var targetLaneIdx = -1
+            for (l in laneCursorsMs.indices) {
+                if (laneCursorsMs[l] <= clipStartMs) {
+                    targetLaneIdx = l
+                    break
+                }
+            }
+            if (targetLaneIdx < 0) {
+                lanes += mutableListOf<AudioLaneSegment>()
+                laneCursorsMs += 0L
+                targetLaneIdx = lanes.lastIndex
+            }
+
+            val gapMs = clipStartMs - laneCursorsMs[targetLaneIdx]
+            if (gapMs > 0L) {
+                lanes[targetLaneIdx] += AudioLaneSegment.Gap(gapMs)
+            }
+            lanes[targetLaneIdx] += AudioLaneSegment.ClipAudio(clipIndex = idx, clip = clip)
+            laneCursorsMs[targetLaneIdx] = clipStartMs + clip.outputDurationMs
+        }
+
+        return lanes.filter { lane -> lane.any { it is AudioLaneSegment.ClipAudio } }
+    }
+}
 
 @OptIn(UnstableApi::class)
 object Media3CompositionFactory {
@@ -56,29 +121,15 @@ object Media3CompositionFactory {
                 )
                 .build()
 
-            val (speedAudioProcessors, speedVideoEffects) = CinemaEffectsFactory.createSpeedEffects(
+            val (_, speedVideoEffects) = CinemaEffectsFactory.createSpeedEffects(
                 sourceClipDurationMs = effectiveClipDurMs,
                 speedProfile = clip.speedProfile,
-                keepOriginalAudio = timeline.keepOriginalAudio
+                keepOriginalAudio = false
             )
 
             val effectiveClipOutputMs = (clip.outputDurationMs -
                 (if (hasBridgedIn) clip.overlapInMs else 0L) -
                 (if (hasBridgedOut) clip.overlapOutMs else 0L)).coerceAtLeast(250L)
-
-            val clipAudioProcessors = buildList<AudioProcessor> {
-                addAll(speedAudioProcessors)
-                if (timeline.keepOriginalAudio) {
-                    add(
-                        CrossfadeGainAudioProcessor(
-                            totalDurationMs = effectiveClipOutputMs,
-                            fadeInMs = clip.audioFadeInMs,
-                            fadeOutMs = clip.audioFadeOutMs,
-                            masterGain = 0.65f
-                        )
-                    )
-                }
-            }
 
             val videoEffects = mutableListOf<Effect>()
             videoEffects += speedVideoEffects
@@ -121,9 +172,10 @@ object Media3CompositionFactory {
                 )
             }
 
+            // Video track carries visuals only; original source audio runs on continuous overlapping audio lanes below.
             editedVideoItems += EditedMediaItem.Builder(mediaItem)
-                .setEffects(Effects(clipAudioProcessors, videoEffects))
-                .setRemoveAudio(!timeline.keepOriginalAudio)
+                .setEffects(Effects(emptyList(), videoEffects))
+                .setRemoveAudio(true)
                 .build()
 
             if (hasBridgedOut) {
@@ -142,19 +194,73 @@ object Media3CompositionFactory {
             }
         }
 
-        val videoTrackTypes = if (timeline.keepOriginalAudio) {
-            setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
-        } else {
-            setOf(C.TRACK_TYPE_VIDEO)
-        }
-        val videoSequence = EditedMediaItemSequence.Builder(videoTrackTypes)
+        val videoSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
             .addItems(editedVideoItems)
             .build()
         val sequences = mutableListOf(videoSequence)
 
+        val audioPathCache = mutableMapOf<String, Boolean>()
+        val plannedAudioLanes = OriginalAudioLanePlanner.planAudioLanes(timeline) { clip ->
+            audioPathCache.getOrPut(clip.localVideoPath) { hasAudioTrack(File(clip.localVideoPath)) }
+        }
         val cachedMusicFile = materializeMusicAsset(context, timeline.musicAssetPath)
-        if (cachedMusicFile != null && cachedMusicFile.exists() && timeline.totalDurationMs > 0L) {
-            val trackDurationMs = readAudioDurationMs(cachedMusicFile).coerceAtLeast(1_000L)
+        val hasMusic = cachedMusicFile != null && cachedMusicFile.exists() && timeline.totalDurationMs > 0L
+        val mixGains = OriginalAudioLanePlanner.computeMixGains(
+            hasOriginalAudioLanes = plannedAudioLanes.isNotEmpty(),
+            hasMusic = hasMusic
+        )
+
+        plannedAudioLanes.forEach { laneSegments ->
+            val seqBuilder = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+            laneSegments.forEach { segment ->
+                when (segment) {
+                    is AudioLaneSegment.Gap -> {
+                        if (segment.durationMs > 0L) {
+                            seqBuilder.addGap(segment.durationMs * 1_000L)
+                        }
+                    }
+                    is AudioLaneSegment.ClipAudio -> {
+                        val clip = segment.clip
+                        val audioMediaItem = MediaItem.Builder()
+                            .setUri(Uri.fromFile(File(clip.localVideoPath)))
+                            .setClippingConfiguration(
+                                MediaItem.ClippingConfiguration.Builder()
+                                    .setStartPositionMs(clip.trimStartMs)
+                                    .setEndPositionMs(clip.trimEndMs.coerceAtLeast(clip.trimStartMs + 250L))
+                                    .build()
+                            )
+                            .build()
+                        val (speedAudioProcessors, _) = CinemaEffectsFactory.createSpeedEffects(
+                            sourceClipDurationMs = clip.clipDurationMs,
+                            speedProfile = clip.speedProfile,
+                            keepOriginalAudio = true
+                        )
+                        val laneAudioProcessors = buildList<AudioProcessor> {
+                            addAll(speedAudioProcessors)
+                            add(
+                                CrossfadeGainAudioProcessor(
+                                    totalDurationMs = clip.outputDurationMs,
+                                    fadeInMs = clip.audioFadeInMs,
+                                    fadeOutMs = clip.audioFadeOutMs,
+                                    masterGain = mixGains.sourceMasterGain
+                                )
+                            )
+                        }
+                        seqBuilder.addItem(
+                            EditedMediaItem.Builder(audioMediaItem)
+                                .setEffects(Effects(laneAudioProcessors, emptyList()))
+                                .setRemoveVideo(true)
+                                .build()
+                        )
+                    }
+                }
+            }
+            sequences += seqBuilder.build()
+        }
+
+        if (hasMusic) {
+            val musicFile = checkNotNull(cachedMusicFile)
+            val trackDurationMs = readAudioDurationMs(musicFile).coerceAtLeast(1_000L)
             val musicFadeOutMs = timeline.clips.lastOrNull()?.audioFadeOutMs?.coerceAtLeast(450L) ?: 650L
             val musicItems = mutableListOf<EditedMediaItem>()
             var cursorMs = 0L
@@ -166,7 +272,7 @@ object Media3CompositionFactory {
                     totalDurationMs = tileDurMs,
                     fadeInMs = if (isFirst) 350L.coerceAtMost(tileDurMs / 2L) else 0L,
                     fadeOutMs = if (isLast) musicFadeOutMs.coerceAtMost(tileDurMs / 2L) else 0L,
-                    masterGain = 1.0f
+                    masterGain = mixGains.musicMasterGain
                 )
                 val itemBuilder = MediaItem.Builder().setUri(Uri.fromFile(cachedMusicFile))
                 if (tileDurMs < trackDurationMs) {
@@ -195,6 +301,21 @@ object Media3CompositionFactory {
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .build()
     }
+
+    private fun hasAudioTrack(file: File): Boolean = runCatching {
+        if (!file.exists() || !file.isFile || file.length() <= 0L) return@runCatching false
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            for (i in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/")) return@runCatching true
+            }
+            false
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }.getOrDefault(false)
 
     private fun readAudioDurationMs(file: File): Long = runCatching {
         val retriever = MediaMetadataRetriever()
