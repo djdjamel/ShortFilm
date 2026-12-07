@@ -198,7 +198,7 @@ private class CinemaPostProcessShaderProgram(
                 }
 
                 if (uLightLeakIntensity > 0.005) {
-                    vec2 leakCenter = vec2(0.86 + 0.06 * sin(uTimeSec * 1.4), 0.16);
+                    vec2 leakCenter = vec2(0.86 + 0.06 * sin(uTimeSec * 1.4), 0.84);
                     float distLeak = length(uv - leakCenter);
                     float pulse = 0.72 + 0.28 * sin(uTimeSec * 2.1);
                     float leakMask = smoothstep(0.92, 0.05, distLeak) * pulse;
@@ -218,9 +218,13 @@ private class CinemaPostProcessShaderProgram(
                 }
 
                 if (uGrainIntensity > 0.005) {
-                    float seedShift = fract(uTimeSec * 24.0) * 19.37;
+                    float frameIdx = floor(uTimeSec * 24.0 + 0.5);
+                    vec2 seedOffset = vec2(
+                        fract(sin(frameIdx * 12.9898) * 437.5453),
+                        fract(sin(frameIdx * 78.233) * 293.173)
+                    ) * 37.13;
                     vec2 grainCell = max(uTexelSize * 2.5, vec2(0.0025));
-                    float n = randNoise(floor(vTexSamplingCoord / grainCell) + vec2(seedShift, seedShift * 0.71));
+                    float n = randNoise(floor(vTexSamplingCoord / grainCell) + seedOffset);
                     float grainSigned = (n - 0.5) * 2.0;
                     float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
                     float midtoneWeight = 0.65 + 0.35 * (1.0 - abs(luma - 0.5) * 2.0);
