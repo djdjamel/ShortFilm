@@ -175,7 +175,8 @@ object Media3CompositionFactory {
                 videoEffects += CinemaEffectsFactory.createOpeningTitleOverlayEffect(
                     titleText = titleSpec.title,
                     subtitleText = titleSpec.subtitle,
-                    visibleEndMs = titleSpec.endMs.coerceAtMost(clip.outputDurationMs)
+                    visibleEndMs = titleSpec.endMs.coerceAtMost(clip.outputDurationMs),
+                    titleTypography = timeline.titleTypography
                 )
             }
 

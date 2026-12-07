@@ -158,7 +158,7 @@ class FilmRenderEngine @Inject constructor(
         val boundaryProfiles = mutableMapOf<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>>()
         for (i in 0 until capturedShots.lastIndex) {
             val effectiveReqTransition = options.transitionOverridesByShotId[capturedShots[i].id]
-                ?: capturedShots[i].templateShot.transitionOut
+                ?: capturedShots[i].templateShot.effectiveTransitionOut(spec)
             if (effectiveReqTransition == TransitionType.MATCH_CUT) {
                 listOf(capturedShots[i], capturedShots[i + 1]).forEach { shot ->
                     if (!boundaryProfiles.containsKey(shot.id)) {

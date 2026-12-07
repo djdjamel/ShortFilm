@@ -46,6 +46,7 @@ class BundledTemplatesCatalogTest {
             val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8), knownMusicIds)
             assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
             val tpl = (parseRes as AppResult.Success).data
+            assertThat(tpl.isPremium).isFalse()
             categoriesCovered += tpl.category
             assertThat(tpl.totalShots).isAtLeast(5)
             assertTemplatePreviewAssetsExist(assetsDir, tpl)
@@ -55,8 +56,11 @@ class BundledTemplatesCatalogTest {
     }
 
     @Test
-    fun `all downloadable expansion pack templates are valid`() {
+    fun `all downloadable expansion pack templates are valid and 100 percent free`() {
         val assetsDir = resolveAssetsRoot()
+        val catalogJson = File(assetsDir, "packs/packs_catalog.json").readText(Charsets.UTF_8)
+        assertThat(catalogJson).doesNotContain("\"isPremium\": true")
+
         val packFiles = listOf("packs/alpine_roadtrip_001.json", "packs/film_noir_001.json")
         packFiles.forEach { relPath ->
             val file = File(assetsDir, relPath)
@@ -64,6 +68,7 @@ class BundledTemplatesCatalogTest {
             val parseRes = parser.parseAndValidate(file.readText(Charsets.UTF_8))
             assertThat(parseRes).isInstanceOf(AppResult.Success::class.java)
             val tpl = (parseRes as AppResult.Success).data
+            assertThat(tpl.isPremium).isFalse()
             assertThat(tpl.totalShots).isAtLeast(5)
             assertTemplatePreviewAssetsExist(assetsDir, tpl)
         }

@@ -8,6 +8,7 @@ import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
@@ -32,6 +33,31 @@ import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
 import com.shortfilm.domain.model.VisualEffectType
 import com.shortfilm.engine.timeline.SpeedCurveCalculator
+
+/**
+ * Presets typographiques visuels associés à `renderProfiles.*.titleTypography`.
+ */
+enum class TitleTypographyPreset {
+    CINEMA_SERIF,
+    MODERN_BOLD,
+    EDITORIAL_CLEAN;
+
+    companion object {
+        fun fromName(raw: String): TitleTypographyPreset {
+            val v = raw.trim().lowercase()
+            return when {
+                v.isEmpty() -> EDITORIAL_CLEAN
+                v.contains("sans") || v.contains("bold") || v.contains("impact") ||
+                    v.contains("reel") || v.contains("street") || v.contains("futura") ||
+                    v.contains("condensed") || v.contains("kinetic") -> MODERN_BOLD
+                v.contains("serif") || v.contains("classique") || v.contains("auteur") ||
+                    v.contains("bistro") || v.contains("noir") || v.contains("album") ||
+                    v.contains("souvenir") || v.contains("voyage") -> CINEMA_SERIF
+                else -> EDITORIAL_CLEAN
+            }
+        }
+    }
+}
 
 @OptIn(UnstableApi::class)
 object CinemaEffectsFactory {
@@ -231,34 +257,69 @@ object CinemaEffectsFactory {
     fun createOpeningTitleOverlayEffect(
         titleText: String,
         subtitleText: String,
-        visibleEndMs: Long
+        visibleEndMs: Long,
+        titleTypography: String = ""
     ): Effect {
-        val safeTitle = titleText.trim().ifEmpty { "SHORT FILM" }
+        val preset = TitleTypographyPreset.fromName(titleTypography)
+        val rawTitle = titleText.trim().ifEmpty { "SHORT FILM" }
+        val formattedTitle = when (preset) {
+            TitleTypographyPreset.CINEMA_SERIF ->
+                if (rawTitle.length <= 20) rawTitle.uppercase().toCharArray().joinToString(" ") else rawTitle
+            TitleTypographyPreset.MODERN_BOLD -> rawTitle.uppercase()
+            TitleTypographyPreset.EDITORIAL_CLEAN -> rawTitle
+        }
         val safeSub = subtitleText.trim()
-        val fullText = if (safeSub.isNotEmpty()) "$safeTitle\n$safeSub" else safeTitle
+        val fullText = if (safeSub.isNotEmpty()) "$formattedTitle\n$safeSub" else formattedTitle
         val endUs = (visibleEndMs * 1000L).coerceAtLeast(600_000L)
+
+        val (typefaceFamily, titleStyle, titleRelSize, subtitleColor) = when (preset) {
+            TitleTypographyPreset.CINEMA_SERIF -> QuadStyle(
+                family = "serif",
+                style = Typeface.NORMAL,
+                size = 0.56f,
+                subtitleColor = Color.argb(235, 232, 168, 56) // Or cinéma
+            )
+            TitleTypographyPreset.MODERN_BOLD -> QuadStyle(
+                family = "sans-serif-black",
+                style = Typeface.BOLD,
+                size = 0.66f,
+                subtitleColor = Color.argb(235, 45, 212, 191) // Sarcelle dynamique
+            )
+            TitleTypographyPreset.EDITORIAL_CLEAN -> QuadStyle(
+                family = "sans-serif",
+                style = Typeface.BOLD,
+                size = 0.60f,
+                subtitleColor = Color.argb(225, 226, 232, 240)
+            )
+        }
 
         val spannable = SpannableString(fullText).apply {
             setSpan(
+                TypefaceSpan(typefaceFamily),
+                0,
+                fullText.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
                 ForegroundColorSpan(Color.WHITE),
                 0,
-                safeTitle.length,
+                formattedTitle.length,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             setSpan(
-                StyleSpan(Typeface.BOLD),
+                StyleSpan(titleStyle),
                 0,
-                safeTitle.length,
+                formattedTitle.length,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             setSpan(
-                RelativeSizeSpan(0.62f),
+                RelativeSizeSpan(titleRelSize),
                 0,
-                safeTitle.length,
+                formattedTitle.length,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             if (safeSub.isNotEmpty()) {
-                val subStart = safeTitle.length + 1
+                val subStart = formattedTitle.length + 1
                 setSpan(
                     RelativeSizeSpan(0.34f),
                     subStart,
@@ -266,7 +327,7 @@ object CinemaEffectsFactory {
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
                 )
                 setSpan(
-                    ForegroundColorSpan(Color.argb(230, 232, 168, 56)),
+                    ForegroundColorSpan(subtitleColor),
                     subStart,
                     fullText.length,
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -311,4 +372,11 @@ object CinemaEffectsFactory {
 
         return OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
     }
+
+    private data class QuadStyle(
+        val family: String,
+        val style: Int,
+        val size: Float,
+        val subtitleColor: Int
+    )
 }

@@ -69,7 +69,6 @@
           "targetDurationMs": 3500,
           "minSourceDurationMs": 5500,
           "stabilizationRequired": true,
-          "transitionOut": "cross_dissolve",
           "scoringWeights": {
             "sharpness": 0.35,
             "motion": 0.15,
@@ -152,8 +151,7 @@
           "lightingOrSetupTip": "Évitez le soleil plein face : placez la source lumineuse de trois-quarts.",
           "targetDurationMs": 3500,
           "minSourceDurationMs": 5000,
-          "stabilizationRequired": true,
-          "transitionOut": "cross_dissolve"
+          "stabilizationRequired": true
         }
       ]
     },
@@ -172,8 +170,7 @@
           "lightingOrSetupTip": "Vérifiez l'absence d'obstacle derrière vous avant d'enregistrer.",
           "targetDurationMs": 4000,
           "minSourceDurationMs": 6000,
-          "stabilizationRequired": true,
-          "transitionOut": "cross_dissolve"
+          "stabilizationRequired": true
         },
         {
           "id": "shot_08",

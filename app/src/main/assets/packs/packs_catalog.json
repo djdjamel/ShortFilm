@@ -15,7 +15,7 @@
       "title": "Pack Film Noir & Clair-Obscur",
       "description": "Scénario dramatique nocturne à forts contrastes, transitions match-cut et cadence lente.",
       "version": 1,
-      "isPremium": true,
+      "isPremium": false,
       "accentHex": "#A855F7",
       "templateFiles": ["packs/film_noir_001.json"],
       "templateIds": ["film_noir_001"]

@@ -42,6 +42,12 @@ data class TemplateJsonDto(
 )
 
 @Serializable
+data class VisualEffectJsonDto(
+    val type: String,
+    val intensity: Float = 0.5f
+)
+
+@Serializable
 data class RenderProfileJsonDto(
     val durationScale: Float = 1.0f,
     val targetDurationSec: Int,
@@ -52,7 +58,10 @@ data class RenderProfileJsonDto(
     val musicMood: String,
     val musicAssetPath: String,
     val titleTypography: String,
-    val supportedRatios: List<String> = listOf("9:16", "16:9")
+    val supportedRatios: List<String> = listOf("9:16", "16:9"),
+    val lutIntensity: Float = 1.0f,
+    val visualEffects: List<VisualEffectJsonDto> = emptyList(),
+    val transitionDurationMs: Long? = null
 )
 
 @Serializable
@@ -76,7 +85,7 @@ data class ShotJsonDto(
     val minSourceDurationMs: Long,
     val stabilizationRequired: Boolean = true,
     val allowSlowMotion: Boolean = false,
-    val transitionOut: String = "cut",
+    val transitionOut: String? = null,
     val scoringWeights: ScoringWeightsJsonDto = ScoringWeightsJsonDto()
 )
 

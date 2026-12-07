@@ -104,8 +104,73 @@ class TemplateParserTest {
         val socialSpec = template.profileSpec(RenderProfile.SOCIAL)
         assertThat(template.durationSecondsFor(RenderProfile.CINEMATIC)).isEqualTo(30)
         assertThat(template.durationSecondsFor(RenderProfile.SOCIAL)).isEqualTo(19)
+        assertThat(template.allShots[0].transitionOut).isEqualTo(com.shortfilm.domain.model.TransitionType.CROSS_DISSOLVE)
+        assertThat(template.allShots[1].transitionOut).isNull()
+        assertThat(template.allShots[1].effectiveTransitionOut(socialSpec))
+            .isEqualTo(com.shortfilm.domain.model.TransitionType.WHIP_PAN)
         assertThat(template.allShots[1].effectiveDurationMs(cinematicSpec)).isEqualTo(4000L)
         assertThat(template.allShots[1].effectiveDurationMs(socialSpec)).isEqualTo(2600L)
+    }
+
+    @Test
+    fun `parseAndValidate supports schemaVersion 3 with profile effects lutIntensity and transitionDurationMs`() {
+        val v3Json = """
+            {
+              "schemaVersion": 3,
+              "id": "v3_noir",
+              "name": "V3 Noir",
+              "tagline": "Test v3",
+              "description": "Test v3",
+              "category": "cinematic",
+              "renderProfiles": {
+                "cinematic": {
+                  "durationScale": 1.0,
+                  "targetDurationSec": 12,
+                  "colorGrading": "black_and_white",
+                  "lutIntensity": 0.85,
+                  "defaultTransition": "slide_left",
+                  "transitionDurationMs": 420,
+                  "visualEffects": [
+                    { "type": "film_grain", "intensity": 0.4 },
+                    { "type": "vignette", "intensity": 0.6 }
+                  ],
+                  "musicTrackId": "travel_ambient_01",
+                  "musicTitle": "Horizon",
+                  "musicMood": "Dark",
+                  "musicAssetPath": "audio/travel_ambient_01.wav",
+                  "titleTypography": "Noir Classique"
+                }
+              },
+              "scenes": [
+                {
+                  "id": "sc1",
+                  "title": "Scène 1",
+                  "narrativeRole": "Ouverture",
+                  "shots": [
+                    {
+                      "id": "s1",
+                      "title": "Ombre",
+                      "shotType": "wide",
+                      "cameraMovement": "static",
+                      "instruction": "Fixe",
+                      "targetDurationMs": 3000,
+                      "minSourceDurationMs": 5000
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val result = parser.parseAndValidate(v3Json)
+        assertThat(result).isInstanceOf(AppResult.Success::class.java)
+        val tpl = (result as AppResult.Success).data
+        val spec = tpl.profileSpec(RenderProfile.CINEMATIC)
+        assertThat(tpl.schemaVersion).isEqualTo(3)
+        assertThat(spec.lutIntensity).isWithin(0.001f).of(0.85f)
+        assertThat(spec.transitionDurationMs).isEqualTo(420L)
+        assertThat(spec.visualEffects).hasSize(2)
+        assertThat(tpl.allShots[0].effectiveTransitionOut(spec))
+            .isEqualTo(com.shortfilm.domain.model.TransitionType.SLIDE_LEFT)
     }
 
     @Test

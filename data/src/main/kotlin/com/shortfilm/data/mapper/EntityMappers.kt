@@ -29,7 +29,10 @@ import com.shortfilm.domain.model.TemplateScene
 import com.shortfilm.domain.model.TemplateShot
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VideoTake
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import com.shortfilm.engine.template.RenderProfileJsonDto
+import com.shortfilm.engine.template.VisualEffectJsonDto
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -57,7 +60,12 @@ object EntityMappers {
                 musicMood = spec.musicMood,
                 musicAssetPath = spec.musicAssetPath,
                 titleTypography = spec.titleTypography,
-                supportedRatios = spec.supportedRatios.map { it.code }
+                supportedRatios = spec.supportedRatios.map { it.code },
+                lutIntensity = spec.lutIntensity.coerceIn(0f, 1f),
+                visualEffects = spec.visualEffects.map {
+                    VisualEffectJsonDto(type = it.type.id, intensity = it.clampedIntensity)
+                },
+                transitionDurationMs = spec.transitionDurationMs
             )
         }
 
@@ -105,7 +113,7 @@ object EntityMappers {
                     minSourceDurationMs = shot.minSourceDurationMs,
                     stabilizationRequired = shot.stabilizationRequired,
                     allowSlowMotion = shot.allowSlowMotion,
-                    transitionOut = shot.transitionOut.id,
+                    transitionOut = shot.transitionOut?.id.orEmpty(),
                     weightSharpness = shot.scoringWeights.sharpness,
                     weightMotion = shot.scoringWeights.motion,
                     weightExposure = shot.scoringWeights.exposure,
@@ -142,7 +150,13 @@ object EntityMappers {
                         musicMood = dto.musicMood,
                         musicAssetPath = dto.musicAssetPath,
                         titleTypography = dto.titleTypography,
-                        supportedRatios = dto.supportedRatios.map(AspectRatio::fromCode)
+                        supportedRatios = dto.supportedRatios.map(AspectRatio::fromCode),
+                        lutIntensity = dto.lutIntensity.coerceIn(0f, 1f),
+                        visualEffects = dto.visualEffects.mapNotNull { vfx ->
+                            val type = VisualEffectType.fromIdStrict(vfx.type) ?: return@mapNotNull null
+                            VisualEffectSpec(type = type, intensity = vfx.intensity.coerceIn(0f, 1f))
+                        },
+                        transitionDurationMs = dto.transitionDurationMs?.coerceIn(200L, 700L)
                     )
                 }
         }.getOrDefault(emptyMap())
@@ -199,7 +213,7 @@ object EntityMappers {
         minSourceDurationMs = minSourceDurationMs,
         stabilizationRequired = stabilizationRequired,
         allowSlowMotion = allowSlowMotion,
-        transitionOut = TransitionType.fromId(transitionOut),
+        transitionOut = transitionOut.takeIf { it.isNotBlank() }?.let(TransitionType::fromId),
         scoringWeights = ScoringWeights(
             sharpness = weightSharpness,
             motion = weightMotion,

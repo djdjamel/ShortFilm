@@ -203,4 +203,29 @@ class TemplateValidatorTest {
         assertThat(errorsOf(d.copy(previewVideoUri = ""))).isNotEmpty()
         assertThat(errorsOf(d.copy(thumbnailUri = "previews/t1_thumb.png", previewVideoUri = "previews/t1_preview.mp4"))).isEmpty()
     }
+
+    @Test
+    fun `v3 profile effect and transition bounds are validated strictly`() {
+        assertThat(errorsOf(withProfile { it.copy(lutIntensity = 1.5f) })).isNotEmpty()
+        assertThat(errorsOf(withProfile { it.copy(lutIntensity = Float.NaN) })).isNotEmpty()
+        assertThat(errorsOf(withProfile { it.copy(transitionDurationMs = 50L) })).isNotEmpty()
+        assertThat(errorsOf(withProfile { it.copy(transitionDurationMs = 1500L) })).isNotEmpty()
+        assertThat(
+            errorsOf(withProfile { it.copy(visualEffects = listOf(VisualEffectJsonDto("laser", 0.5f))) })
+        ).isNotEmpty()
+        assertThat(
+            errorsOf(withProfile { it.copy(visualEffects = listOf(VisualEffectJsonDto("vignette", 2.0f))) })
+        ).isNotEmpty()
+        assertThat(
+            errorsOf(
+                withProfile {
+                    it.copy(
+                        lutIntensity = 0.7f,
+                        transitionDurationMs = 450L,
+                        visualEffects = listOf(VisualEffectJsonDto("vignette", 0.6f))
+                    )
+                }
+            )
+        ).isEmpty()
+    }
 }

@@ -50,8 +50,8 @@ class TimelineGenerator @Inject constructor() {
         val effectiveAspectRatio = aspectRatioOverride ?: project.aspectRatio
         val spec = project.template.profileSpec(effectiveRenderProfile)
         val effectiveGrading = colorGradingOverride ?: spec.colorGrading
-        val effectiveLutIntensity = (lutIntensityOverride ?: 1.0f).coerceIn(0f, 1f)
-        val effectiveVisualEffects = visualEffectsOverride ?: emptyList()
+        val effectiveLutIntensity = (lutIntensityOverride ?: spec.lutIntensity).coerceIn(0f, 1f)
+        val effectiveVisualEffects = visualEffectsOverride ?: spec.visualEffects
 
         val (outW, outH) = resolveDimensions(effectiveAspectRatio, shortEdgePx)
 
@@ -223,8 +223,9 @@ class TimelineGenerator @Inject constructor() {
             val outVisual = boundaryProfilesByShotId[outDraft.shot.id]?.second
             val inVisual = boundaryProfilesByShotId[inDraft.shot.id]?.first
             val requestedTransition = transitionOverridesByShotId[outDraft.shot.id]
-                ?: outDraft.shot.templateShot.transitionOut
+                ?: outDraft.shot.templateShot.effectiveTransitionOut(spec)
             val requestedDurationMs = transitionDurationOverridesMsByShotId[outDraft.shot.id]
+                ?: spec.transitionDurationMs
             val qualified = TransitionQualifier.qualifyTransition(
                 requestedType = requestedTransition,
                 renderProfile = effectiveRenderProfile,
@@ -240,7 +241,7 @@ class TimelineGenerator @Inject constructor() {
         }
         // Dernière sortie (transition finale vers le noir / fin du film)
         val lastRequested = transitionOverridesByShotId[drafts.last().shot.id]
-            ?: drafts.last().shot.templateShot.transitionOut
+            ?: drafts.last().shot.templateShot.effectiveTransitionOut(spec)
         seamTransitions += QualifiedTransition(
             effectiveType = lastRequested,
             overlapMs = 0L
@@ -314,7 +315,7 @@ class TimelineGenerator @Inject constructor() {
                 fadeInDurationMs = fadeIn,
                 fadeOutDurationMs = fadeOut,
                 requestedTransitionOut = transitionOverridesByShotId[pShot.id]
-                    ?: pShot.templateShot.transitionOut,
+                    ?: pShot.templateShot.effectiveTransitionOut(spec),
                 overlapInMs = overlapIn,
                 overlapOutMs = overlapOut,
                 whipPanAxisX = outSeam.whipPanAxis.dirX,

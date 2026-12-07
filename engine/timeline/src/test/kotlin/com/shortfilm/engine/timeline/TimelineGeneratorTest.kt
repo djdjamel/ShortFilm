@@ -180,4 +180,32 @@ class TimelineGeneratorTest {
         assertThat(social1080.outputHeight).isEqualTo(1920)
         assertThat(social1080.renderProfile).isEqualTo(RenderProfile.SOCIAL)
     }
+
+    @Test
+    fun `omitted shot transitionOut inherits defaultTransition per profile while explicit overrides win`() {
+        val base = sampleProject(RenderProfile.CINEMATIC)
+        val inheritedShot1 = base.shots[0].templateShot.copy(
+            transitionOut = null,
+            cameraMovement = CameraMovement.PAN_RIGHT
+        )
+        val explicitShot2 = base.shots[1].templateShot.copy(transitionOut = TransitionType.FADE_BLACK)
+        val updatedTemplate = base.template.copy(
+            scenes = listOf(base.template.scenes[0].copy(shots = listOf(inheritedShot1, explicitShot2)))
+        )
+        val project = base.copy(
+            template = updatedTemplate,
+            shots = listOf(
+                base.shots[0].copy(templateShot = inheritedShot1),
+                base.shots[1].copy(templateShot = explicitShot2)
+            )
+        )
+
+        val cinematicTimeline = generator.generate(project = project, renderProfileOverride = RenderProfile.CINEMATIC)
+        assertThat(cinematicTimeline.clips[0].transitionOut).isEqualTo(TransitionType.CROSS_DISSOLVE)
+        assertThat(cinematicTimeline.clips[1].transitionOut).isEqualTo(TransitionType.FADE_BLACK)
+
+        val socialTimeline = generator.generate(project = project, renderProfileOverride = RenderProfile.SOCIAL)
+        assertThat(socialTimeline.clips[0].transitionOut).isEqualTo(TransitionType.WHIP_PAN)
+        assertThat(socialTimeline.clips[1].transitionOut).isEqualTo(TransitionType.FADE_BLACK)
+    }
 }

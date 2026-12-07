@@ -17,7 +17,7 @@
     "9:16"
   ],
   "defaultRenderProfile": "cinematic",
-  "isPremium": true,
+  "isPremium": false,
   "accentHex": "#9B7EDE",
   "renderProfiles": {
     "cinematic": {

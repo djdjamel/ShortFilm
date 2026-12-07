@@ -9,6 +9,7 @@ import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.ShotType
 import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectType
 
 sealed interface TemplateValidationResult {
     data object Valid : TemplateValidationResult
@@ -94,6 +95,20 @@ object TemplateValidator {
             } else if (knownMusicTrackIds != null && profile.musicTrackId !in knownMusicTrackIds) {
                 errors += "RenderProfile '$key' references unknown musicTrackId '${profile.musicTrackId}'"
             }
+            if (!profile.lutIntensity.isFinite() || profile.lutIntensity !in 0f..1f) {
+                errors += "RenderProfile '$key' lutIntensity=${profile.lutIntensity} out of [0..1]"
+            }
+            if (profile.transitionDurationMs != null && profile.transitionDurationMs !in 200L..700L) {
+                errors += "RenderProfile '$key' transitionDurationMs=${profile.transitionDurationMs} out of [200..700]"
+            }
+            profile.visualEffects.forEach { vfx ->
+                if (VisualEffectType.fromIdStrict(vfx.type) == null) {
+                    errors += "RenderProfile '$key' has unknown visualEffect '${vfx.type}'"
+                }
+                if (!vfx.intensity.isFinite() || vfx.intensity !in 0f..1f) {
+                    errors += "RenderProfile '$key' visualEffect '${vfx.type}' intensity=${vfx.intensity} out of [0..1]"
+                }
+            }
         }
 
         if (dto.scenes.isEmpty()) {
@@ -128,7 +143,7 @@ object TemplateValidator {
                 if (FramingGuide.fromIdStrict(shot.framingGuide) == null) {
                     errors += "Shot '${shot.id}' has unknown framingGuide '${shot.framingGuide}'"
                 }
-                if (TransitionType.fromIdStrict(shot.transitionOut) == null) {
+                if (shot.transitionOut != null && TransitionType.fromIdStrict(shot.transitionOut) == null) {
                     errors += "Shot '${shot.id}' has unknown transitionOut '${shot.transitionOut}'"
                 }
                 if (shot.targetDurationMs !in 500L..30_000L) {

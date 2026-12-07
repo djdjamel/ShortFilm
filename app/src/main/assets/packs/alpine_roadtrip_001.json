@@ -66,8 +66,7 @@
           "lightingOrSetupTip": "Utilisez l'ultra grand-angle 0.6x si disponible.",
           "targetDurationMs": 3600,
           "minSourceDurationMs": 5500,
-          "stabilizationRequired": true,
-          "transitionOut": "cross_dissolve"
+          "stabilizationRequired": true
         },
         {
           "id": "shot_02",
@@ -113,8 +112,7 @@
           "lightingOrSetupTip": "Effectuez un mouvement lent de 5 secondes.",
           "targetDurationMs": 3800,
           "minSourceDurationMs": 6000,
-          "stabilizationRequired": true,
-          "transitionOut": "cross_dissolve"
+          "stabilizationRequired": true
         },
         {
           "id": "shot_05",

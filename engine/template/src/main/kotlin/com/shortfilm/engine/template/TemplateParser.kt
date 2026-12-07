@@ -16,6 +16,8 @@ import com.shortfilm.domain.model.TemplateCategory
 import com.shortfilm.domain.model.TemplateScene
 import com.shortfilm.domain.model.TemplateShot
 import com.shortfilm.domain.model.TransitionType
+import com.shortfilm.domain.model.VisualEffectSpec
+import com.shortfilm.domain.model.VisualEffectType
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -116,7 +118,7 @@ class TemplateParser @Inject constructor() {
                     minSourceDurationMs = shotDto.minSourceDurationMs,
                     stabilizationRequired = shotDto.stabilizationRequired,
                     allowSlowMotion = shotDto.allowSlowMotion,
-                    transitionOut = TransitionType.fromId(shotDto.transitionOut),
+                    transitionOut = shotDto.transitionOut?.takeIf { it.isNotBlank() }?.let(TransitionType::fromId),
                     scoringWeights = normalizedWeights
                 )
             }
@@ -142,7 +144,13 @@ class TemplateParser @Inject constructor() {
                 musicMood = pDto.musicMood,
                 musicAssetPath = pDto.musicAssetPath,
                 titleTypography = pDto.titleTypography,
-                supportedRatios = pDto.supportedRatios.map(AspectRatio::fromCode).distinct()
+                supportedRatios = pDto.supportedRatios.map(AspectRatio::fromCode).distinct(),
+                lutIntensity = pDto.lutIntensity.coerceIn(0f, 1f),
+                visualEffects = pDto.visualEffects.mapNotNull { vfx ->
+                    val type = VisualEffectType.fromIdStrict(vfx.type) ?: return@mapNotNull null
+                    VisualEffectSpec(type = type, intensity = vfx.intensity.coerceIn(0f, 1f))
+                },
+                transitionDurationMs = pDto.transitionDurationMs?.coerceIn(200L, 700L)
             )
         }
 

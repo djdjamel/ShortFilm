@@ -20,7 +20,10 @@ data class RenderProfileSpec(
     val musicMood: String,
     val musicAssetPath: String,
     val titleTypography: String,
-    val supportedRatios: List<AspectRatio>
+    val supportedRatios: List<AspectRatio>,
+    val lutIntensity: Float = 1.0f,
+    val visualEffects: List<VisualEffectSpec> = emptyList(),
+    val transitionDurationMs: Long? = null
 )
 
 data class TemplateShot(
@@ -38,13 +41,20 @@ data class TemplateShot(
     val minSourceDurationMs: Long,
     val stabilizationRequired: Boolean,
     val allowSlowMotion: Boolean,
-    val transitionOut: TransitionType,
+    val transitionOut: TransitionType? = null,
     val scoringWeights: ScoringWeights
 ) {
     fun effectiveDurationMs(profileSpec: RenderProfileSpec?): Long {
         val scale = profileSpec?.durationScale ?: 1f
         return (targetDurationMs * scale).roundToInt().toLong().coerceAtLeast(800L)
     }
+
+    /**
+     * Retourne la transition explicite du plan si renseignée, ou hérite de
+     * `profileSpec.defaultTransition` lorsque `transitionOut` est omis (`null`).
+     */
+    fun effectiveTransitionOut(profileSpec: RenderProfileSpec?): TransitionType =
+        transitionOut ?: profileSpec?.defaultTransition ?: TransitionType.CUT
 }
 
 data class TemplateScene(

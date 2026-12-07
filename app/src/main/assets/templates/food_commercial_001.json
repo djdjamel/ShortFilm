@@ -18,7 +18,7 @@
     "16:9"
   ],
   "defaultRenderProfile": "social",
-  "isPremium": true,
+  "isPremium": false,
   "accentHex": "#F77F00",
   "renderProfiles": {
     "cinematic": {

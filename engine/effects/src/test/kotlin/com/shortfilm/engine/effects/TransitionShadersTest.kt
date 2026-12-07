@@ -52,4 +52,15 @@ class TransitionShadersTest {
             )
         ).isNotNull()
     }
+
+    @Test
+    fun titleTypographyMapsDistinctPresetsAcrossTemplateStyles() {
+        assertThat(TitleTypographyPreset.fromName("Serif Cinéma Espacé")).isEqualTo(TitleTypographyPreset.CINEMA_SERIF)
+        assertThat(TitleTypographyPreset.fromName("Noir Classique")).isEqualTo(TitleTypographyPreset.CINEMA_SERIF)
+        assertThat(TitleTypographyPreset.fromName("Sans-Serif Animé")).isEqualTo(TitleTypographyPreset.MODERN_BOLD)
+        assertThat(TitleTypographyPreset.fromName("Bold Impact")).isEqualTo(TitleTypographyPreset.MODERN_BOLD)
+        assertThat(TitleTypographyPreset.fromName("Futura Studio")).isEqualTo(TitleTypographyPreset.MODERN_BOLD)
+        assertThat(TitleTypographyPreset.fromName("Éditorial Minimal")).isEqualTo(TitleTypographyPreset.EDITORIAL_CLEAN)
+        assertThat(TitleTypographyPreset.fromName("")).isEqualTo(TitleTypographyPreset.EDITORIAL_CLEAN)
+    }
 }
