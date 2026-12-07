@@ -403,7 +403,7 @@ private fun GuidedCameraScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // === Zone Haute : Barre plateau + Assistance Niveau 2 + Guide PiP ===
+            // === Zone Haute : Barre plateau + Guide PiP fixe + Assistance Niveau 2 dessous ===
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TopDirectorBar(
                     projectTitle = project.title,
@@ -422,8 +422,6 @@ private fun GuidedCameraScreen(
                     onSwitchLens = { controller.requestLensSwitch() }
                 )
 
-                Level2TelemetryStrip(telemetry = telemetry)
-
                 AnimatedVisibility(visible = showReferenceCard) {
                     ReferenceInstructionPipCard(
                         shotOrderIndex = state.activeShotIndex,
@@ -435,6 +433,8 @@ private fun GuidedCameraScreen(
                         accentColor = accent
                     )
                 }
+
+                Level2TelemetryStrip(telemetry = telemetry)
             }
 
             // === Zone Basse : Optiques Zoom + Barre durée + Tiroir des Takes + Déclencheur ===
