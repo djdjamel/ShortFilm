@@ -272,10 +272,20 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
   - `app-debug-androidTest.apk` : **`3 114 615` octets**
 
 ### 9.3. État des tests instrumentés sur appareil physique (`Xiaomi 13 Ultra`)
-- **Compilation `androidTest`** : **`PASSÉ`** (`:app:assembleDebugAndroidTest`, `3 114 615` octets).
-- **Exécution post-correctif sur Xiaomi 13 Ultra (`adb devices -l`)** : **`NOT EXECUTED`** — aucun appareil Android connecté/autorisé en ADB au moment de la validation finale (`List of devices attached` vide).
-- Par conséquent, l'exécution réelle sur matériel physique des suites ajoutées/durcies après `995476e` (`BundledVideoAssetsValidationAndroidTest`, `ExpandedTransitionsAndEffectsAndroidTest`, `GuidedCameraHudStabilityAndroidTest`, `MovementVideoGuideAndAssetValidatorAndroidTest`, ainsi que les non-régressions `VisualTransitionQualificationAndroidTest` et `AudioTransitionContinuityAndroidTest`) reste **`NOT EXECUTED`** jusqu'à reconnexion ADB du Xiaomi 13 Ultra.
+- **Appareil & transport** : `Xiaomi 13 Ultra` (`2304FPN6DG`, Android 14), ADB sans fil (`100.85.1.139:42519`).
+- **Compilation `androidTest`** : **`PASSÉ`** (`:app:assembleDebugAndroidTest`, `3 119 287` octets, incluant le correctif GLSL `6267304` découvert durant la qualification matérielle : correction de l'aliasing temporel 24 fps de `FILM_GRAIN` via `floor(uTimeSec * 24.0 + 0.5)` et ancrage en haut à droite de `LIGHT_LEAK` via `leakCenter.y = 0.84`).
+- **Exécution matérielle via `am instrument -w -e class ...`** : **`9` suites exécutées, `21/21` tests PASS, `0` échec, `0` ignoré** (`278,45 s` cumulés JUnit / `294,02 s` temps mur) :
+  1. `BundledVideoAssetsValidationAndroidTest` : **`OK (1 test)`** — `3,816 s` (mur `5,25 s`)
+  2. `ExpandedTransitionsAndEffectsAndroidTest` : **`OK (2 tests)`** — `41,004 s` (mur `42,41 s`) *(après `6267304`)*
+  3. `VisualTransitionQualificationAndroidTest` : **`OK (1 test)`** — `26,283 s` (mur `27,64 s`)
+  4. `AudioTransitionContinuityAndroidTest` : **`OK (3 tests)`** — `41,793 s` (mur `42,82 s`)
+  5. `VideoFrameSamplerRealMp4AndroidTest` : **`OK (3 tests)`** — `36,355 s` (mur `37,55 s`)
+  6. `RealRenderPipelineQualificationAndroidTest` : **`OK (2 tests)`** — `54,135 s` (mur `55,23 s`)
+  7. `FullExportLifecycleIntegrationAndroidTest` : **`OK (4 tests)`** — `61,062 s` (mur `62,12 s`)
+  8. `GuidedCameraHudStabilityAndroidTest` : **`OK (3 tests)`** — `3,915 s` (mur `7,81 s`) *(après autorisation HyperOS « Afficher les fenêtres pop-up en arrière-plan » pour `Short Film Maker`)*
+  9. `MovementVideoGuideAndAssetValidatorAndroidTest` : **`OK (2 tests)`** — `10,085 s` (mur `13,19 s`)
+- **Suite non réexécutée** : `Camera60FpsHardwareQualificationAndroidTest` n'a pas été réexécuté lors de cette passe (conditions caméra physique/trépied dédiées requises ; inchangé depuis la qualification `9fd31d2`).
 
 ### 9.4. Actifs vidéo restants
 - **10 vidéos de démonstration des mouvements (`app/src/main/assets/guides/movements/{id}.mp4`)** : `à générer` (repli vectoriel `CameraMovementGuideCanvas` actif par défaut).
-- **13 vidéos d'aperçus de modèles (`app/src/main/assets/previews/*_preview.mp4`)** : placeholders synthétiques `320×180` (3s) embarqués et validés techniquement, en attente des médias photoréalistes définitifs.
+- **18 vidéos d'aperçus de modèles (`app/src/main/assets/previews/*_preview.mp4`)** : placeholders synthétiques `320×180` (3s) embarqués et validés techniquement (catalogue complet de `28` chemins attendus contrôlé par `BundledVideoAssetsValidationAndroidTest`), en attente des médias photoréalistes définitifs.

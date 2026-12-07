@@ -125,9 +125,9 @@ Inventaire complet documenté dans [audio_licenses_and_provenance.md](file:///c:
 
 | Catégorie | Éléments actifs | Statut |
 |---|---|---|
-| **Transitions (11)** | `cut`, `cross_dissolve`, `whip_pan`, `match_cut`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom_blur`, `luma_wipe`, **`glitch`** | 10 déjà qualifiées matériellement précédemment (`9fd31d2`) ; **`glitch`** implémenté et compilé (non exécuté sur téléphone réel post-ajout) |
+| **Transitions (11)** | `cut`, `cross_dissolve`, `whip_pan`, `match_cut`, `fade_black`, `fade_white`, `slide_left`, `slide_right`, `zoom_blur`, `luma_wipe`, **`glitch`** | 11/11 qualifiées matériellement sur Xiaomi 13 Ultra (`ExpandedTransitionsAndEffectsAndroidTest` `OK (2 tests)` en `41,004 s`, et `VisualTransitionQualificationAndroidTest` `OK (1 test)` en `26,283 s`) |
 | **LUT 3D (8)** | `warm_cinema`, `teal_orange`, `vintage_film`, `natural_landscape`, `moody_dark`, `clean_commercial`, `black_and_white`, `sepia` | Implémentées et testées (génération cube 17³ JVM ; aperçu UI indicatif clairement signalé) |
-| **Effets GPU passe unique (7)** | `film_grain`, `vignette`, `glow_halation`, **`light_leak`**, **`camera_shake`**, **`rgb_split`**, **`flicker`** | `film_grain`, `vignette`, `glow_halation` + 4 nouveaux shaders compilés et couverts par `ExpandedTransitionsAndEffectsAndroidTest` (non exécutés sur appareil réel post-ajout) |
+| **Effets GPU passe unique (7)** | `film_grain`, `vignette`, `glow_halation`, **`light_leak`**, **`camera_shake`**, **`rgb_split`**, **`flicker`** | 7/7 qualifiés matériellement sur Xiaomi 13 Ultra (`ExpandedTransitionsAndEffectsAndroidTest` `OK (2 tests)` en `41,004 s`) après 2 correctifs GLSL découverts sur appareil réel dans `CinemaPostProcessGlEffect.kt` (`6267304`) : anti-crénelage temporel 24 fps du `FILM_GRAIN` via `floor(uTimeSec * 24.0 + 0.5)` et ancrage coin supérieur droit du `LIGHT_LEAK` (`leakCenter.y = 0.84`) |
 | **Courbes de vitesse (5)** | `normal`, `slow_mo` (0.5x), `speed_ramp` (cosinus multi-paliers), **`ramp_slow_in`**, **`ramp_fast_out`** | Implémentées et testées JVM (`SpeedCurveCalculatorTest`) + câblage Media3 `SpeedChangeEffect` / `SpeedChangingAudioProcessor` |
 | **Rythmes (4)** | `steady`, **`progressive_build`**, **`dynamic_alternating`**, **`beat_locked`** | Implémentées et testées JVM (`BeatGridAndSyncTest`, `TimelineGeneratorTest`) |
 
@@ -146,25 +146,35 @@ Inventaire complet documenté dans [audio_licenses_and_provenance.md](file:///c:
 
 ## 10. Tests exécutés et vérifiés
 
-### Tests unitaires JVM (après le dernier commit de code `3a8fe9d`)
-- Commande : `.\gradlew.bat clean test lintDebug assembleDebug assembleRelease :app:assembleDebugAndroidTest`
-- Résultat : **`BUILD SUCCESSFUL` (`24m 56s`, code de sortie `0`)**
-  - **`174`** cas de test uniques (**`299`** exécutions totales, **`41`** suites, **`73`** fichiers XML)
-  - **`0`** échec, **`0`** erreur, **`0`** test ignoré.
+### Tests unitaires JVM
+- **Passe complète CI locale (à `3a8fe9d`)** : `.\gradlew.bat clean test lintDebug assembleDebug assembleRelease :app:assembleDebugAndroidTest`
+  - Résultat : **`BUILD SUCCESSFUL` (`24m 56s`, code de sortie `0`)** — **`174`** cas de test uniques (**`299`** exécutions totales, **`41`** suites, **`73`** fichiers XML), **`0`** échec, **`0`** erreur, **`0`** test ignoré.
   - Suites clés couvertes : `TemplateParserTest`, `TemplateValidatorTest`, `BundledTemplatesCatalogTest`, `EndToEndCatalogQualificationTest` (`18` modèles), `SpeedCurveCalculatorTest`, `BeatGridAndSyncTest`, `ExpandedTransitionQualifierTest`, `TimelineGeneratorTest`, `CrossfadeGainAudioProcessorTest`, `TransitionShadersTest`, `OriginalAudioLanePlannerTest`, `ThermalRenderPolicyAndCancellationTest`, `VideoAssetValidatorTest` (`28` assets), `EditorLutAndEffectsResolutionTest`.
+- **Vérification incrémentale post-correctif GLSL (`6267304`)** : `.\gradlew.bat :engine:effects:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease`
+  - Résultat : **`BUILD SUCCESSFUL in 11m 38s`** (`GRADLE_EXIT_CODE=0`) — `:engine:effects` + `:app` : **`6`** fichiers XML, **`21`** tests, **`0`** échec, **`0`** erreur, **`0`** ignoré.
 
-### Tests instrumentés Android (`androidTest`)
-- Compilation : `:app:assembleDebugAndroidTest` **PASSÉE** (`3 119 287` octets).
-- Exécution sur appareil physique (`adb devices -l`) : **`NOT EXECUTED`** — aucun smartphone connecté/autorisé en ADB au moment de la validation finale (`List of devices attached` vide). Les nouveaux contrôles instrumentés ajoutés/enrichis (`BundledVideoAssetsValidationAndroidTest` sur 28 assets, `ExpandedTransitionsAndEffectsAndroidTest` incluant `GLITCH`, `LIGHT_LEAK`, `CAMERA_SHAKE`, `RGB_SPLIT`, `FLICKER`, ainsi que les suites existantes) n'ont donc **pas été exécutés sur Xiaomi 13 Ultra** après ces modifications.
+### Tests instrumentés Android (`androidTest` sur Xiaomi 13 Ultra — `2304FPN6DG`, Android 14, ADB sans fil `100.85.1.139:42519`)
+- Compilation : `:app:assembleDebugAndroidTest` **PASSÉE** (`3 119 287` octets, incluant le correctif GLSL `6267304`).
+- Exécution matérielle via `am instrument -w -e class ...` : **9 suites exécutées, `21/21` tests PASS, `0` échec, `0` ignoré** (`278,45 s` cumulés JUnit / `294,02 s` mur soit `~4 min 54 s`) :
+  1. `BundledVideoAssetsValidationAndroidTest` : **`OK (1 test)`** — `3,816 s` (mur `5,25 s`)
+  2. `ExpandedTransitionsAndEffectsAndroidTest` : **`OK (2 tests)`** — `41,004 s` (mur `42,41 s`) *(après `6267304`)*
+  3. `VisualTransitionQualificationAndroidTest` : **`OK (1 test)`** — `26,283 s` (mur `27,64 s`)
+  4. `AudioTransitionContinuityAndroidTest` : **`OK (3 tests)`** — `41,793 s` (mur `42,82 s`)
+  5. `VideoFrameSamplerRealMp4AndroidTest` : **`OK (3 tests)`** — `36,355 s` (mur `37,55 s`)
+  6. `RealRenderPipelineQualificationAndroidTest` : **`OK (2 tests)`** — `54,135 s` (mur `55,23 s`)
+  7. `FullExportLifecycleIntegrationAndroidTest` : **`OK (4 tests)`** — `61,062 s` (mur `62,12 s`)
+  8. `GuidedCameraHudStabilityAndroidTest` : **`OK (3 tests)`** — `3,915 s` (mur `7,81 s`) *(après autorisation HyperOS « Afficher les fenêtres pop-up en arrière-plan » pour `Short Film Maker`)*
+  9. `MovementVideoGuideAndAssetValidatorAndroidTest` : **`OK (2 tests)`** — `10,085 s` (mur `13,19 s`)
+- Note : `Camera60FpsHardwareQualificationAndroidTest` n'a **pas été réexécuté** lors de cette passe (nécessite une session de capture caméra en direct avec conditions de trépied/éclairage dédiées ; déjà qualifié précédemment à `9fd31d2`).
 
 ---
 
 ## 11. Résultats de compilation et de CI locale
 
-- **Android Lint (`lintDebug`)** : **`15` modules, `0` erreur, `40` avertissements**.
-- **APK Debug (`assembleDebug`)** : `app-debug.apk` — **`170 923 703` octets**.
-- **APK Release R8 (`assembleRelease`)** : `app-release-unsigned.apk` — **`98 443 172` octets** (`mapping.txt` : **`87 778 522` octets**, R8 + `shrinkResources` verts).
-- **APK AndroidTest (`:app:assembleDebugAndroidTest`)** : `app-debug-androidTest.apk` — **`3 119 287` octets**.
+- **Android Lint** : `:app:lintDebug` vert après le correctif GLSL `6267304` ; passe complète multi-modules (`lintDebug` à `3a8fe9d`) : **`15` modules, `0` erreur, `40` avertissements**.
+- **APK Debug (`assembleDebug`)** : `app-debug.apk` — **`171 161 909` octets** (post-`6267304`).
+- **APK Release R8 (`assembleRelease`)** : `app-release-unsigned.apk` — **`98 443 172` octets** (`mapping.txt` : **`87 778 522` octets**, R8 + `shrinkResources` verts après `6267304`).
+- **APK AndroidTest (`:app:assembleDebugAndroidTest`)** : `app-debug-androidTest.apk` — **`3 119 287` octets** (post-`6267304`).
 
 ---
 
@@ -172,7 +182,7 @@ Inventaire complet documenté dans [audio_licenses_and_provenance.md](file:///c:
 
 - **Temps de build complet CI locale (`clean test lintDebug assembleDebug assembleRelease :app:assembleDebugAndroidTest`)** : **`24 min 56 s`** sur poste de développement Windows (JDK 21 Android Studio JBR).
 - **Budget taille des assets audio** : `10` pistes musicales WAV (`~220 Ko` à `~353 Ko` l'unité) + `6` SFX WAV (`~18 Ko` à `~42 Ko`) ajoutent `~2,4 Mo` au paquet total, absorbés facilement grâce à la synthèse compacte 22,05 kHz mono et au shrink R8 (`98,4 Mo` Release vs `95,6 Mo` avant enrichissement audio et 5 modèles).
-- **Mesures d'exécution vidéo/mémoire sur smartphone réel (exports enchaînés, vitesse multi-effets, Xiaomi 13 Ultra 1080p/4K)** : **`NOT EXECUTED`** faute d'appareil connecté en ADB lors de cette passe.
+- **Mesures d'exécution vidéo/mémoire sur Xiaomi 13 Ultra (`2304FPN6DG`, Android 14)** : **`9` suites / `21` tests validés en `278,45 s` JUnit (`294,02 s` mur, soit `~4 min 54 s`)**, exports MP4 multi-transitions/multi-effets enchaînés sans OOM ni fuite (`FullExportLifecycleIntegrationAndroidTest` : `4` tests en `61,062 s` ; `RealRenderPipelineQualificationAndroidTest` : `2` tests en `54,135 s` ; `ExpandedTransitionsAndEffectsAndroidTest` : `2` tests en `41,004 s` ; `AudioTransitionContinuityAndroidTest` : `3` tests en `41,793 s` ; `VideoFrameSamplerRealMp4AndroidTest` : `3` tests en `36,355 s`).
 
 ---
 
@@ -185,8 +195,8 @@ Inventaire complet documenté dans [audio_licenses_and_provenance.md](file:///c:
    - Dans l'éditeur, `LiveColorGradingPreviewOverlay` reste un aperçu léger indicatif ; la LUT 3D exacte (`.cube`) et les 7 effets GPU passe unique sont appliqués pendant l'encodage MP4 `Media3 Transformer`.
 3. **Variation continue du Speed Ramp** :
    - Media3 `SpeedChangeEffect` / `SpeedChangingAudioProcessor` s'appuie sur des paliers discrets dans `SpeedProvider`. Le passage à 5–9 paliers cosinus supprime les ruptures brutales à `Δ = 1.0x`, sans être une interpolation continue image-par-image au sens flux optique.
-4. **Validation matérielle post-enrichissement** :
-   - Les nouvelles transitions (`GLITCH`), les 4 nouveaux shaders GPU et le mixage SFX multi-pistes dans `Media3 Transformer` restent **à exécuter sur appareil Android physique** via ADB.
+4. **Test caméra 60 fps en conditions réelles** :
+   - `9/9` suites de rendu, transitions, effets GLSL, audio, validation de catalogue et UI (`21/21` tests) sont désormais validées sur Xiaomi 13 Ultra (`2304FPN6DG`, Android 14). Seule la suite `Camera60FpsHardwareQualificationAndroidTest` (qui requiert une prise vidéo caméra en direct avec conditions de cadrage dédiées) n'a pas été réexécutée lors de cette passe (inchangée depuis la qualification `9fd31d2`).
 
 ---
 
@@ -206,4 +216,6 @@ Conformément aux limites du périmètre produit :
 2. **`0d221e0`** — `feat(editing-engine): add eased speed ramps, rhythm styles, glitch transition, and single-pass GPU effects` *(Lot 2A)*
 3. **`b3eff99`** — `feat(audio): add 7 original music tracks, 6 subtle transition SFX, headroom mixing, and license docs` *(Lot 2B)*
 4. **`3a8fe9d`** — `feat(catalog): enrich existing templates and add 5 guided video scenarios with full catalog validation` *(Lot 3)*
-5. **Commit 5 (courant)** — `docs(enrichment): add comprehensive implementation, catalog, and validation report` *(Lot 4)*
+5. **`c1a3e81`** — `docs(enrichment): add comprehensive implementation, catalog, and validation report` *(Lot 4)*
+6. **`6267304`** — `fix(effects-gl): prevent 24fps film grain temporal aliasing and anchor light leak top-right`
+7. **Commit 7 (courant)** — `docs(qualification): record Xiaomi 13 Ultra hardware test results and GLSL fixes`
