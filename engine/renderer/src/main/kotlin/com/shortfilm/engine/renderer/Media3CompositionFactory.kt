@@ -1,6 +1,7 @@
 package com.shortfilm.engine.renderer
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -152,31 +153,58 @@ object Media3CompositionFactory {
         val sequences = mutableListOf(videoSequence)
 
         val cachedMusicFile = materializeMusicAsset(context, timeline.musicAssetPath)
-        if (cachedMusicFile != null && cachedMusicFile.exists()) {
+        if (cachedMusicFile != null && cachedMusicFile.exists() && timeline.totalDurationMs > 0L) {
+            val trackDurationMs = readAudioDurationMs(cachedMusicFile).coerceAtLeast(1_000L)
             val musicFadeOutMs = timeline.clips.lastOrNull()?.audioFadeOutMs?.coerceAtLeast(450L) ?: 650L
-            val musicGainProcessor = CrossfadeGainAudioProcessor(
-                totalDurationMs = timeline.totalDurationMs,
-                fadeInMs = 350L.coerceAtMost(timeline.totalDurationMs / 4L),
-                fadeOutMs = musicFadeOutMs.coerceAtMost(timeline.totalDurationMs / 3L),
-                masterGain = 1.0f
-            )
-            val musicItem = EditedMediaItem.Builder(
-                MediaItem.fromUri(Uri.fromFile(cachedMusicFile))
-            )
-                .setEffects(Effects(listOf(musicGainProcessor), emptyList()))
-                .setRemoveVideo(true)
-                .build()
-            val musicSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
-                .addItem(musicItem)
-                .setIsLooping(true)
-                .build()
-            sequences += musicSequence
+            val musicItems = mutableListOf<EditedMediaItem>()
+            var cursorMs = 0L
+            while (cursorMs < timeline.totalDurationMs) {
+                val tileDurMs = minOf(trackDurationMs, timeline.totalDurationMs - cursorMs).coerceAtLeast(100L)
+                val isFirst = cursorMs == 0L
+                val isLast = cursorMs + tileDurMs >= timeline.totalDurationMs
+                val tileGain = CrossfadeGainAudioProcessor(
+                    totalDurationMs = tileDurMs,
+                    fadeInMs = if (isFirst) 350L.coerceAtMost(tileDurMs / 2L) else 0L,
+                    fadeOutMs = if (isLast) musicFadeOutMs.coerceAtMost(tileDurMs / 2L) else 0L,
+                    masterGain = 1.0f
+                )
+                val itemBuilder = MediaItem.Builder().setUri(Uri.fromFile(cachedMusicFile))
+                if (tileDurMs < trackDurationMs) {
+                    itemBuilder.setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(0L)
+                            .setEndPositionMs(tileDurMs)
+                            .build()
+                    )
+                }
+                musicItems += EditedMediaItem.Builder(itemBuilder.build())
+                    .setEffects(Effects(listOf(tileGain), emptyList()))
+                    .setRemoveVideo(true)
+                    .build()
+                cursorMs += tileDurMs
+            }
+            if (musicItems.isNotEmpty()) {
+                val musicSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                    .addItems(musicItems)
+                    .build()
+                sequences += musicSequence
+            }
         }
 
         return Composition.Builder(sequences)
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
             .build()
     }
+
+    private fun readAudioDurationMs(file: File): Long = runCatching {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 5_000L
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }.getOrDefault(5_000L)
 
     private fun estimateSourceDurationForOutputOverlap(
         clip: TimelineClip,
