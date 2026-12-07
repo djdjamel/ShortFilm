@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -80,6 +81,8 @@ class FilmRenderEngine @Inject constructor(
     private val _renderState = MutableStateFlow<ActiveRenderState>(ActiveRenderState.Idle)
     val renderState: StateFlow<ActiveRenderState> = _renderState.asStateFlow()
 
+    private val activeRenderLock = Any()
+    private val renderInFlight = AtomicBoolean(false)
     private var activeTransformer: Transformer? = null
     private var activeRenderJob: Job? = null
     private var currentTempOutputFile: File? = null
@@ -225,22 +228,29 @@ class FilmRenderEngine @Inject constructor(
         options: RenderRequestOptions,
         onFinishedCallback: () -> Unit = {}
     ) {
+        if (!renderInFlight.compareAndSet(false, true)) {
+            return
+        }
         val currentState = _renderState.value
         if (currentState is ActiveRenderState.Rendering ||
             currentState is ActiveRenderState.PreparingTimeline ||
             currentState is ActiveRenderState.PublishingToGallery
         ) {
+            renderInFlight.set(false)
             return
         }
 
         val jobId = UUID.randomUUID().toString()
         val gate = RenderCancellationGate()
-        activeProjectId = projectId
-        activeJobId = jobId
-        activeCancellationGate = gate
+        synchronized(activeRenderLock) {
+            activeProjectId = projectId
+            activeJobId = jobId
+            activeCancellationGate = gate
+        }
         _renderState.value = ActiveRenderState.PreparingTimeline(projectId)
 
-        activeRenderJob = engineScope.launch {
+        activeRenderJob = try {
+            engineScope.launch {
             var downgradedForThermal = false
             var filteredHeavyEffectsAnyPass = false
             var lastPersistedProgress = 0
@@ -312,6 +322,9 @@ class FilmRenderEngine @Inject constructor(
                 }
 
                 val exportsDir = File(context.filesDir, "projects/$projectId/exports").apply { mkdirs() }
+                withContext(ioDispatcher) {
+                    cleanupStaleTempArtifacts(exportsDir)
+                }
                 val estimatedDurationMs = project.activeProfileSpec.targetDurationSec * 1_000L
                 val storageCheck = withContext(ioDispatcher) {
                     RenderPreflightValidator.validateStorage(
@@ -552,12 +565,21 @@ class FilmRenderEngine @Inject constructor(
                 activeTransformer = null
                 isPassDowngradedTo1080p = false
                 isPassHeavyEffectsFiltered = false
-                if (activeJobId == jobId) {
-                    activeJobId = null
-                    activeCancellationGate = null
+                synchronized(activeRenderLock) {
+                    if (activeJobId == jobId) {
+                        activeJobId = null
+                        activeCancellationGate = null
+                        activeProjectId = null
+                    }
                 }
+                renderInFlight.set(false)
                 onFinishedCallback()
             }
+        }
+        } catch (t: Throwable) {
+            renderInFlight.set(false)
+            onFinishedCallback()
+            throw t
         }
     }
 
@@ -776,6 +798,21 @@ class FilmRenderEngine @Inject constructor(
                 renderedBridgeDurationsMs = renderedDurationsMs
             )
             return effectiveTimeline to preRenderedTransitions
+        }
+
+        /**
+         * Supprime les fichiers `.mp4.tmp` incomplets et les dossiers temporaires `transitions_*`
+         * issus d'une exécution précédente interrompue, tout en préservant les exports `.mp4` valides.
+         */
+        internal fun cleanupStaleTempArtifacts(exportsDir: File) {
+            if (!exportsDir.isDirectory) return
+            exportsDir.listFiles()?.forEach { child ->
+                val isStaleTmp = child.isFile && child.name.endsWith(".mp4.tmp")
+                val isStaleTransitionsDir = child.isDirectory && child.name.startsWith("transitions_")
+                if (isStaleTmp || isStaleTransitionsDir) {
+                    runCatching { child.deleteRecursively() }
+                }
+            }
         }
     }
 }

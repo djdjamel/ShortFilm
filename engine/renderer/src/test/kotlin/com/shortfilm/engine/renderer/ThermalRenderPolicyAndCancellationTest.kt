@@ -7,6 +7,8 @@ import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
 import com.shortfilm.domain.model.VisualEffectType
 import org.junit.Test
+import java.io.File
+import kotlin.io.path.createTempDirectory
 
 class ThermalRenderPolicyAndCancellationTest {
 
@@ -121,5 +123,24 @@ class ThermalRenderPolicyAndCancellationTest {
         assertThat(decoded.visualEffectsOverride).isNull()
         assertThat(decoded.colorGradingOverride).isNull()
         assertThat(decoded).isEqualTo(autoOptions)
+    }
+
+    @Test
+    fun `cleanupStaleTempArtifacts deletes stale tmp files and transitions dirs while preserving valid mp4s`() {
+        val dir = createTempDirectory("render_cleanup_test").toFile()
+        try {
+            val validFinal = File(dir, "render_final_123.mp4").apply { writeText("valid") }
+            val staleTmp = File(dir, "render_aborted.mp4.tmp").apply { writeText("partial") }
+            val staleBridgeDir = File(dir, "transitions_job_0").apply { mkdirs() }
+            File(staleBridgeDir, "bridge_0.mp4").apply { writeText("bridge") }
+
+            FilmRenderEngine.cleanupStaleTempArtifacts(dir)
+
+            assertThat(validFinal.exists()).isTrue()
+            assertThat(staleTmp.exists()).isFalse()
+            assertThat(staleBridgeDir.exists()).isFalse()
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

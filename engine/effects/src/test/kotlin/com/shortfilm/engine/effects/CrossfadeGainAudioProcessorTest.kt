@@ -66,4 +66,35 @@ class CrossfadeGainAudioProcessorTest {
             assertThat(sample.toInt()).isIn(Short.MIN_VALUE.toInt()..Short.MAX_VALUE.toInt())
         }
     }
+
+    @Test
+    fun `soft-knee headroom prevents flat-top digital clipping on hot gain spikes`() {
+        val lowerHot = EqualPowerFadeMath.applyGainToPcm16(
+            samples = shortArrayOf(28_000, -28_000),
+            startFrameIndex = 0L,
+            sampleRateHz = 48_000,
+            channelCount = 1,
+            totalDurationMs = 1_000L,
+            fadeInMs = 0L,
+            fadeOutMs = 0L,
+            masterGain = 1.18f
+        )
+        val higherHot = EqualPowerFadeMath.applyGainToPcm16(
+            samples = shortArrayOf(32_000, -32_000),
+            startFrameIndex = 0L,
+            sampleRateHz = 48_000,
+            channelCount = 1,
+            totalDurationMs = 1_000L,
+            fadeInMs = 0L,
+            fadeOutMs = 0L,
+            masterGain = 1.45f
+        )
+
+        // Aucun débordement ni saturation plate identique à Short.MAX_VALUE
+        assertThat(lowerHot[0].toInt()).isGreaterThan(26_868)
+        assertThat(lowerHot[0].toInt()).isLessThan(Short.MAX_VALUE.toInt())
+        assertThat(higherHot[0].toInt()).isGreaterThan(lowerHot[0].toInt())
+        assertThat(higherHot[0].toInt()).isLessThan(Short.MAX_VALUE.toInt())
+        assertThat(higherHot[1].toInt()).isEqualTo(-higherHot[0].toInt())
+    }
 }

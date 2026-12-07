@@ -6,7 +6,6 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
-import kotlin.math.roundToInt
 
 /**
  * Deterministic PCM 16-bit audio envelope processor applying equal-power (`sin`/`cos`)
@@ -57,10 +56,7 @@ class CrossfadeGainAudioProcessor(
             )
             for (c in 0 until channels) {
                 val sample = inputBuffer.getShort()
-                val scaled = (sample * gain).roundToInt()
-                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                    .toShort()
-                out.putShort(scaled)
+                out.putShort(EqualPowerFadeMath.softLimitPcmSample(sample * gain))
             }
         }
         processedFrames += frameCount

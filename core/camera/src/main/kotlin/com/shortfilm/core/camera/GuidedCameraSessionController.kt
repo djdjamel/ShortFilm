@@ -375,7 +375,17 @@ class GuidedCameraSessionController(
                 is VideoRecordEvent.Finalize -> {
                     activeRecording = null
                     if (event.hasError()) {
+                        runCatching {
+                            if (outputFile.exists()) outputFile.delete()
+                        }
                         val msg = "Erreur d'enregistrement (${event.error})"
+                        _recordingState.value = RecordingSessionState.Error(msg)
+                        onError(msg)
+                    } else if (!outputFile.isFile || outputFile.length() <= 0L) {
+                        runCatching {
+                            if (outputFile.exists()) outputFile.delete()
+                        }
+                        val msg = "Enregistrement incomplet ou fichier vide"
                         _recordingState.value = RecordingSessionState.Error(msg)
                         onError(msg)
                     } else {
