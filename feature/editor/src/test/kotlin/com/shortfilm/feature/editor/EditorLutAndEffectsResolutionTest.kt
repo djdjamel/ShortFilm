@@ -295,4 +295,46 @@ class EditorLutAndEffectsResolutionTest {
         assertThat(exportRequest.showOpeningTitle).isFalse()
         assertThat(exportRequest.shortEdgePx).isEqualTo(2160)
     }
+
+    @Test
+    fun `7 - Opening and closing title overrides stay identical between preview timeline, draft options and export request`() {
+        val project = sampleProject(ExperienceMode.CREATOR, RenderProfile.CINEMATIC)
+        val controls = EditorControlsState(
+            showOpeningTitle = true,
+            customOpeningTitle = "Souvenirs du Sud",
+            customOpeningSubtitle = "Décembre 2026",
+            showClosingTitle = true,
+            customClosingTitle = "Merci",
+            customClosingSubtitle = "Réalisé avec Short Film Maker"
+        )
+        val timeline = timelineGenerator.generate(
+            project = project,
+            showOpeningTitle = controls.showOpeningTitle,
+            openingTitleOverride = controls.customOpeningTitle,
+            openingSubtitleOverride = controls.customOpeningSubtitle,
+            showClosingTitle = controls.showClosingTitle,
+            closingTitleOverride = controls.customClosingTitle,
+            closingSubtitleOverride = controls.customClosingSubtitle
+        )
+        val exportRequest = EditorOptionsResolver.buildExportRequest(project, controls, 1080)
+        val draftOptions = EditorOptionsResolver.buildRenderOptions(project, controls, 540)
+
+        assertThat(timeline.openingTitle?.title).isEqualTo("SOUVENIRS DU SUD")
+        assertThat(timeline.openingTitle?.subtitle).isEqualTo("Décembre 2026")
+        assertThat(timeline.showClosingTitle).isTrue()
+        assertThat(timeline.closingTitle?.title).isEqualTo("MERCI")
+
+        assertThat(exportRequest.openingTitleOverride).isEqualTo("Souvenirs du Sud")
+        assertThat(exportRequest.openingSubtitleOverride).isEqualTo("Décembre 2026")
+        assertThat(exportRequest.showClosingTitle).isTrue()
+        assertThat(exportRequest.closingTitleOverride).isEqualTo("Merci")
+        assertThat(exportRequest.closingSubtitleOverride).isEqualTo("Réalisé avec Short Film Maker")
+
+        assertThat(draftOptions.openingTitleOverride).isEqualTo(exportRequest.openingTitleOverride)
+        assertThat(draftOptions.openingSubtitleOverride).isEqualTo(exportRequest.openingSubtitleOverride)
+        assertThat(draftOptions.showClosingTitle).isEqualTo(exportRequest.showClosingTitle)
+        assertThat(draftOptions.closingTitleOverride).isEqualTo(exportRequest.closingTitleOverride)
+        assertThat(draftOptions.closingSubtitleOverride).isEqualTo(exportRequest.closingSubtitleOverride)
+        assertThat(draftOptions.shortEdgePx).isEqualTo(540)
+    }
 }

@@ -17,6 +17,11 @@ data class RenderRequestOptions(
     val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
+    val openingTitleOverride: String? = null,
+    val openingSubtitleOverride: String? = null,
+    val showClosingTitle: Boolean = false,
+    val closingTitleOverride: String? = null,
+    val closingSubtitleOverride: String? = null,
     val shortEdgePx: Int = 1080,
     val multiVersion: Boolean = false
 )

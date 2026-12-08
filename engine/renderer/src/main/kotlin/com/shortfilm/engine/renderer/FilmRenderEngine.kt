@@ -9,6 +9,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.shortfilm.core.common.AppResult
 import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
 import com.shortfilm.domain.model.AnalysisConfidence
@@ -216,6 +217,11 @@ class FilmRenderEngine @Inject constructor(
             aspectRatioOverride = aspectRatioOverride,
             keepOriginalAudio = options.keepOriginalAudio,
             showOpeningTitle = options.showOpeningTitle,
+            openingTitleOverride = options.openingTitleOverride,
+            openingSubtitleOverride = options.openingSubtitleOverride,
+            showClosingTitle = options.showClosingTitle,
+            closingTitleOverride = options.closingTitleOverride,
+            closingSubtitleOverride = options.closingSubtitleOverride,
             shortEdgePx = shortEdgeOverridePx ?: options.shortEdgePx,
             beatGrid = beatGrid,
             boundaryProfilesByShotId = boundaryProfiles,
@@ -583,6 +589,108 @@ class FilmRenderEngine @Inject constructor(
         }
     }
 
+    /**
+     * Génère à la demande un aperçu brouillon MP4 540p dans `cacheDir/render_tmp`
+     * via le moteur Media3 complet (transitions GPU, speed ramps, titres, mix audio),
+     * sans toucher à `_renderState`, à la table `RenderJob` ni à MediaStore.
+     */
+    suspend fun renderDraftPreviewMp4(
+        projectId: String,
+        options: RenderRequestOptions,
+        onProgressPct: (Int) -> Unit = {}
+    ): AppResult<File> {
+        if (!renderInFlight.compareAndSet(false, true)) {
+            return AppResult.Error("Un rendu ou export est déjà en cours.")
+        }
+        val currentState = _renderState.value
+        if (currentState is ActiveRenderState.Rendering ||
+            currentState is ActiveRenderState.PreparingTimeline ||
+            currentState is ActiveRenderState.PublishingToGallery
+        ) {
+            renderInFlight.set(false)
+            return AppResult.Error("Un export est déjà en cours.")
+        }
+
+        val draftDir = File(context.cacheDir, "render_tmp").apply { mkdirs() }
+        val transitionsDir = File(draftDir, "draft_tr_${UUID.randomUUID()}").apply { mkdirs() }
+        val tempFile = File(draftDir, "draft_preview_${projectId}.mp4.tmp")
+        val finalFile = File(draftDir, "draft_preview_${projectId}.mp4")
+
+        return try {
+            val project = withContext(ioDispatcher) { projectRepository.getProjectById(projectId) }
+                ?: return AppResult.Error("Projet introuvable pour l'aperçu.")
+            val draftOptions = options.copy(shortEdgePx = 540, multiVersion = false)
+            val timeline = withContext(ioDispatcher) {
+                buildAnalyzedTimeline(
+                    project = project,
+                    options = draftOptions,
+                    shortEdgeOverridePx = 540
+                )
+            }
+            if (timeline.clips.isEmpty()) {
+                return AppResult.Error("Aucune prise disponible pour générer l'aperçu.")
+            }
+
+            runCatching { tempFile.delete() }
+            runCatching { finalFile.delete() }
+
+            val (effectiveTimeline, preRenderedTransitions) = renderBridgesAndReconcileTimeline(
+                timeline = timeline,
+                transitionsDir = transitionsDir,
+                transitionRenderer = transitionRenderer
+            )
+            val composition = withContext(ioDispatcher) {
+                Media3CompositionFactory.buildComposition(
+                    context = context,
+                    timeline = effectiveTimeline,
+                    preRenderedTransitions = preRenderedTransitions
+                )
+            }
+
+            onProgressPct(1)
+            withContext(mainDispatcher) {
+                executeTransformerInternal(
+                    composition = composition,
+                    outputPath = tempFile.absolutePath,
+                    onTransformerCreated = { activeTransformer = it },
+                    onTransformerCleared = { ref -> if (activeTransformer === ref) activeTransformer = null },
+                    onProgressPct = onProgressPct
+                )
+            }
+
+            val validation = withContext(ioDispatcher) {
+                mediaContainerValidator.validateMp4(tempFile)
+            }
+            if (validation is ContainerValidationResult.Invalid) {
+                runCatching { tempFile.delete() }
+                return AppResult.Error("Aperçu 540p invalide : ${validation.reason}")
+            }
+
+            withContext(ioDispatcher) {
+                if (!tempFile.renameTo(finalFile)) {
+                    tempFile.copyTo(finalFile, overwrite = true)
+                    tempFile.delete()
+                }
+            }
+            onProgressPct(100)
+            AppResult.Success(finalFile)
+        } catch (ce: CancellationException) {
+            runCatching { tempFile.delete() }
+            throw ce
+        } catch (e: ExportException) {
+            runCatching { tempFile.delete() }
+            val detail = e.cause?.message ?: e.localizedMessage ?: "erreur interne"
+            AppResult.Error("Échec de l'aperçu 540p (${e.errorCodeName}) : $detail", e)
+        } catch (e: Exception) {
+            runCatching { tempFile.delete() }
+            AppResult.Error("Impossible de générer l'aperçu 540p : ${e.message ?: "erreur inconnue"}", e)
+        } finally {
+            activeTransformer = null
+            runCatching { transitionsDir.deleteRecursively() }
+            renderInFlight.set(false)
+        }
+    }
+
     private suspend fun runTransformerPass(
         projectId: String,
         composition: Composition,
@@ -593,16 +701,57 @@ class FilmRenderEngine @Inject constructor(
         versionLabel: String,
         onProgressPct: (Int) -> Unit
     ): ExportResult {
+        _renderState.value = ActiveRenderState.Rendering(
+            projectId = projectId,
+            progressPercent = 1,
+            timeline = timeline,
+            versionIndex = versionIndex,
+            totalVersions = totalVersions,
+            versionLabel = versionLabel,
+            thermalWarning = isThermalElevated,
+            thermalDowngradedTo1080p = isPassDowngradedTo1080p,
+            heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
+        )
+        return executeTransformerInternal(
+            composition = composition,
+            outputPath = outputPath,
+            onTransformerCreated = { activeTransformer = it },
+            onTransformerCleared = { ref -> if (activeTransformer === ref) activeTransformer = null },
+            onProgressPct = { pct ->
+                _renderState.value = ActiveRenderState.Rendering(
+                    projectId = projectId,
+                    progressPercent = pct,
+                    timeline = timeline,
+                    versionIndex = versionIndex,
+                    totalVersions = totalVersions,
+                    versionLabel = versionLabel,
+                    thermalWarning = isThermalElevated,
+                    thermalDowngradedTo1080p = isPassDowngradedTo1080p,
+                    heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
+                )
+                onProgressPct(pct)
+            }
+        )
+    }
+
+    private suspend fun executeTransformerInternal(
+        composition: Composition,
+        outputPath: String,
+        onTransformerCreated: (Transformer) -> Unit,
+        onTransformerCleared: (Transformer) -> Unit,
+        onProgressPct: (Int) -> Unit
+    ): ExportResult {
         var progressPollingJob: Job? = null
         return try {
             suspendCancellableCoroutine { cont ->
-                val transformer = Transformer.Builder(context)
+                lateinit var transformer: Transformer
+                transformer = Transformer.Builder(context)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             progressPollingJob?.cancel()
-                            activeTransformer = null
+                            onTransformerCleared(transformer)
                             if (cont.isActive) cont.resume(exportResult)
                         }
 
@@ -612,50 +761,28 @@ class FilmRenderEngine @Inject constructor(
                             exportException: ExportException
                         ) {
                             progressPollingJob?.cancel()
-                            activeTransformer = null
+                            onTransformerCleared(transformer)
                             if (cont.isActive) cont.resumeWithException(exportException)
                         }
                     })
                     .build()
 
-                activeTransformer = transformer
-                _renderState.value = ActiveRenderState.Rendering(
-                    projectId = projectId,
-                    progressPercent = 1,
-                    timeline = timeline,
-                    versionIndex = versionIndex,
-                    totalVersions = totalVersions,
-                    versionLabel = versionLabel,
-                    thermalWarning = isThermalElevated,
-                    thermalDowngradedTo1080p = isPassDowngradedTo1080p,
-                    heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
-                )
+                onTransformerCreated(transformer)
 
                 cont.invokeOnCancellation {
                     progressPollingJob?.cancel()
                     runCatching { transformer.cancel() }
-                    activeTransformer = null
+                    onTransformerCleared(transformer)
                 }
 
                 transformer.start(composition, outputPath)
 
                 val progressHolder = ProgressHolder()
                 progressPollingJob = engineScope.launch {
-                    while (isActive && activeTransformer === transformer) {
+                    while (isActive) {
                         val stateCode = transformer.getProgress(progressHolder)
                         if (stateCode == Transformer.PROGRESS_STATE_AVAILABLE) {
                             val pct = progressHolder.progress.coerceIn(1, 99)
-                            _renderState.value = ActiveRenderState.Rendering(
-                                projectId = projectId,
-                                progressPercent = pct,
-                                timeline = timeline,
-                                versionIndex = versionIndex,
-                                totalVersions = totalVersions,
-                                versionLabel = versionLabel,
-                                thermalWarning = isThermalElevated,
-                                thermalDowngradedTo1080p = isPassDowngradedTo1080p,
-                                heavyEffectsFilteredForThermal = isPassHeavyEffectsFiltered
-                            )
                             onProgressPct(pct)
                         }
                         delay(200L)

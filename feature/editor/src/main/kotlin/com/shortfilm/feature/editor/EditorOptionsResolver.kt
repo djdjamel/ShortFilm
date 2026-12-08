@@ -7,6 +7,7 @@ import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
 import com.shortfilm.domain.model.VisualEffectType
+import com.shortfilm.engine.renderer.RenderRequestOptions
 
 data class ResolvedEditorTimelineParams(
     val colorGradingOverride: ColorGradingProfile? = null,
@@ -65,7 +66,37 @@ object EditorOptionsResolver {
             transitionDurationOverridesMsByShotId = resolved.transitionDurationOverridesMsByShotId,
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
+            openingTitleOverride = controls.customOpeningTitle?.trim()?.takeIf { it.isNotEmpty() },
+            openingSubtitleOverride = controls.customOpeningSubtitle?.trim()?.takeIf { it.isNotEmpty() },
+            showClosingTitle = controls.showClosingTitle,
+            closingTitleOverride = controls.customClosingTitle?.trim()?.takeIf { it.isNotEmpty() },
+            closingSubtitleOverride = controls.customClosingSubtitle?.trim()?.takeIf { it.isNotEmpty() },
             shortEdgePx = selectedShortEdgePx,
+            multiVersion = controls.multiVersionExport
+        )
+    }
+
+    fun buildRenderOptions(
+        project: FilmProject,
+        controls: EditorControlsState,
+        shortEdgePx: Int
+    ): RenderRequestOptions {
+        val resolved = resolveForTimeline(project, controls)
+        return RenderRequestOptions(
+            colorGradingOverride = resolved.colorGradingOverride,
+            lutIntensityOverride = resolved.lutIntensityOverride,
+            visualEffectsOverride = resolved.visualEffectsOverride,
+            speedOverridesByShotId = resolved.speedOverridesByShotId,
+            transitionOverridesByShotId = resolved.transitionOverridesByShotId,
+            transitionDurationOverridesMsByShotId = resolved.transitionDurationOverridesMsByShotId,
+            keepOriginalAudio = controls.keepOriginalAudio,
+            showOpeningTitle = controls.showOpeningTitle,
+            openingTitleOverride = controls.customOpeningTitle?.trim()?.takeIf { it.isNotEmpty() },
+            openingSubtitleOverride = controls.customOpeningSubtitle?.trim()?.takeIf { it.isNotEmpty() },
+            showClosingTitle = controls.showClosingTitle,
+            closingTitleOverride = controls.customClosingTitle?.trim()?.takeIf { it.isNotEmpty() },
+            closingSubtitleOverride = controls.customClosingSubtitle?.trim()?.takeIf { it.isNotEmpty() },
+            shortEdgePx = shortEdgePx,
             multiVersion = controls.multiVersionExport
         )
     }

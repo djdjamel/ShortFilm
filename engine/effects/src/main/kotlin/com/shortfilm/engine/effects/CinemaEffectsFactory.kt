@@ -270,6 +270,103 @@ object CinemaEffectsFactory {
         visibleEndMs: Long,
         titleTypography: String = ""
     ): Effect {
+        val spannable = buildTitleSpannable(titleText, subtitleText, titleTypography)
+        val endUs = (visibleEndMs * 1000L).coerceAtLeast(600_000L)
+
+        val hiddenSettings = StaticOverlaySettings.Builder()
+            .setAlphaScale(0f)
+            .setScale(0.75f, 0.75f)
+            .setBackgroundFrameAnchor(0f, 0.58f)
+            .build()
+
+        var firstPtsUs = Long.MIN_VALUE
+
+        val overlay = object : TextOverlay() {
+            override fun getText(presentationTimeUs: Long): SpannableString = spannable
+
+            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+                if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
+                    firstPtsUs = presentationTimeUs
+                }
+                val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
+
+                if (localUs < 100_000L || localUs > endUs) {
+                    return hiddenSettings
+                }
+
+                val alpha = when {
+                    localUs < 450_000L -> (localUs - 100_000L) / 350_000f
+                    localUs > endUs - 400_000L -> (endUs - localUs) / 400_000f
+                    else -> 1f
+                }.coerceIn(0f, 1f)
+
+                return StaticOverlaySettings.Builder()
+                    .setAlphaScale(alpha)
+                    .setScale(0.75f, 0.75f)
+                    .setBackgroundFrameAnchor(0f, 0.58f)
+                    .build()
+            }
+        }
+
+        return OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
+    }
+
+    /**
+     * Crée un carton de fin discret centré dans les dernières secondes du dernier plan.
+     */
+    fun createClosingTitleOverlayEffect(
+        titleText: String,
+        subtitleText: String,
+        clipDurationMs: Long,
+        titleTypography: String = ""
+    ): Effect {
+        val spannable = buildTitleSpannable(titleText, subtitleText, titleTypography)
+        val clipUs = (clipDurationMs * 1_000L).coerceAtLeast(800_000L)
+        val startUs = (clipUs - 1_800_000L).coerceAtLeast(150_000L)
+        val endUs = (clipUs - 100_000L).coerceAtLeast(startUs + 400_000L)
+
+        val hiddenSettings = StaticOverlaySettings.Builder()
+            .setAlphaScale(0f)
+            .setScale(0.74f, 0.74f)
+            .setBackgroundFrameAnchor(0f, 0f)
+            .build()
+
+        var firstPtsUs = Long.MIN_VALUE
+
+        val overlay = object : TextOverlay() {
+            override fun getText(presentationTimeUs: Long): SpannableString = spannable
+
+            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+                if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
+                    firstPtsUs = presentationTimeUs
+                }
+                val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
+                if (localUs < startUs || localUs > endUs) {
+                    return hiddenSettings
+                }
+
+                val alpha = when {
+                    localUs < startUs + 350_000L -> (localUs - startUs) / 350_000f
+                    localUs > endUs - 250_000L -> (endUs - localUs) / 250_000f
+                    else -> 1f
+                }.coerceIn(0f, 1f)
+
+                return StaticOverlaySettings.Builder()
+                    .setAlphaScale(alpha)
+                    .setScale(0.74f, 0.74f)
+                    .setBackgroundFrameAnchor(0f, 0f)
+                    .build()
+            }
+        }
+
+        return OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
+    }
+
+    private fun buildTitleSpannable(
+        titleText: String,
+        subtitleText: String,
+        titleTypography: String
+    ): SpannableString {
         val preset = TitleTypographyPreset.fromName(titleTypography)
         val rawTitle = titleText.trim().ifEmpty { "SHORT FILM" }
         val formattedTitle = when (preset) {
@@ -280,7 +377,6 @@ object CinemaEffectsFactory {
         }
         val safeSub = subtitleText.trim()
         val fullText = if (safeSub.isNotEmpty()) "$formattedTitle\n$safeSub" else formattedTitle
-        val endUs = (visibleEndMs * 1000L).coerceAtLeast(600_000L)
 
         val (typefaceFamily, titleStyle, titleRelSize, subtitleColor) = when (preset) {
             TitleTypographyPreset.CINEMA_SERIF -> QuadStyle(
@@ -303,7 +399,7 @@ object CinemaEffectsFactory {
             )
         }
 
-        val spannable = SpannableString(fullText).apply {
+        return SpannableString(fullText).apply {
             setSpan(
                 TypefaceSpan(typefaceFamily),
                 0,
@@ -344,43 +440,6 @@ object CinemaEffectsFactory {
                 )
             }
         }
-
-        val hiddenSettings = StaticOverlaySettings.Builder()
-            .setAlphaScale(0f)
-            .setScale(0.75f, 0.75f)
-            .setBackgroundFrameAnchor(0f, 0.58f)
-            .build()
-
-        var firstPtsUs = Long.MIN_VALUE
-
-        val overlay = object : TextOverlay() {
-            override fun getText(presentationTimeUs: Long): SpannableString = spannable
-
-            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
-                if (firstPtsUs == Long.MIN_VALUE || presentationTimeUs < firstPtsUs) {
-                    firstPtsUs = presentationTimeUs
-                }
-                val localUs = (presentationTimeUs - firstPtsUs).coerceAtLeast(0L)
-
-                if (localUs < 100_000L || localUs > endUs) {
-                    return hiddenSettings
-                }
-
-                val alpha = when {
-                    localUs < 450_000L -> (localUs - 100_000L) / 350_000f
-                    localUs > endUs - 400_000L -> (endUs - localUs) / 400_000f
-                    else -> 1f
-                }.coerceIn(0f, 1f)
-
-                return StaticOverlaySettings.Builder()
-                    .setAlphaScale(alpha)
-                    .setScale(0.75f, 0.75f)
-                    .setBackgroundFrameAnchor(0f, 0.58f)
-                    .build()
-            }
-        }
-
-        return OverlayEffect(ImmutableList.of<TextureOverlay>(overlay))
     }
 
     private data class QuadStyle(

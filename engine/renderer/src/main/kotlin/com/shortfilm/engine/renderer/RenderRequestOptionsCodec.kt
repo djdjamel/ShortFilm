@@ -25,6 +25,11 @@ private data class RenderRequestOptionsDto(
     val transitionDurationOverridesMs: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
+    val openingTitleOverride: String? = null,
+    val openingSubtitleOverride: String? = null,
+    val showClosingTitle: Boolean = false,
+    val closingTitleOverride: String? = null,
+    val closingSubtitleOverride: String? = null,
     val shortEdgePx: Int = 1080,
     val multiVersion: Boolean = false
 )
@@ -52,6 +57,11 @@ object RenderRequestOptionsCodec {
             transitionDurationOverridesMs = options.transitionDurationOverridesMsByShotId,
             keepOriginalAudio = options.keepOriginalAudio,
             showOpeningTitle = options.showOpeningTitle,
+            openingTitleOverride = options.openingTitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            openingSubtitleOverride = options.openingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            showClosingTitle = options.showClosingTitle,
+            closingTitleOverride = options.closingTitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            closingSubtitleOverride = options.closingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() },
             shortEdgePx = options.shortEdgePx,
             multiVersion = options.multiVersion
         )
@@ -83,6 +93,11 @@ object RenderRequestOptionsCodec {
                 .filterKeys { it.isNotBlank() },
             keepOriginalAudio = dto.keepOriginalAudio,
             showOpeningTitle = dto.showOpeningTitle,
+            openingTitleOverride = dto.openingTitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            openingSubtitleOverride = dto.openingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            showClosingTitle = dto.showClosingTitle,
+            closingTitleOverride = dto.closingTitleOverride?.trim()?.takeIf { it.isNotEmpty() },
+            closingSubtitleOverride = dto.closingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() },
             shortEdgePx = dto.shortEdgePx,
             multiVersion = dto.multiVersion
         )

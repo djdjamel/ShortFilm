@@ -34,6 +34,7 @@ dependencies {
     implementation(project(":engine:analyzer"))
     implementation(project(":engine:timeline"))
     implementation(project(":engine:effects"))
+    implementation(project(":engine:renderer"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

@@ -248,6 +248,15 @@ object Media3CompositionFactory {
                     titleTypography = timeline.titleTypography
                 )
             }
+            if (idx == timeline.clips.lastIndex && timeline.showClosingTitle && timeline.closingTitle != null) {
+                val endSpec = timeline.closingTitle!!
+                videoEffects += CinemaEffectsFactory.createClosingTitleOverlayEffect(
+                    titleText = endSpec.title,
+                    subtitleText = endSpec.subtitle,
+                    clipDurationMs = effectiveClipOutputMs,
+                    titleTypography = timeline.titleTypography
+                )
+            }
 
             // Video track carries visuals only; original source audio runs on continuous overlapping audio lanes below.
             editedVideoItems += EditedMediaItem.Builder(mediaItem)

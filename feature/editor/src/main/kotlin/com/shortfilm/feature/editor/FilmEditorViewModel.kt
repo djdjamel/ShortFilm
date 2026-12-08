@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shortfilm.core.camera.DeviceCapabilityManager
+import com.shortfilm.core.common.AppResult
 import com.shortfilm.domain.model.AnalysisConfidence
 import com.shortfilm.domain.model.ColorGradingProfile
 import com.shortfilm.domain.model.DeviceCapabilities
@@ -18,10 +19,13 @@ import com.shortfilm.domain.model.VisualEffectType
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.TemplateRepository
 import com.shortfilm.engine.analyzer.SourceAnalyzer
+import com.shortfilm.engine.renderer.FilmRenderEngine
 import com.shortfilm.engine.timeline.BeatGridGenerator
 import com.shortfilm.engine.timeline.FilmTimeline
 import com.shortfilm.engine.timeline.TimelineGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +33,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+sealed interface DraftPreviewState {
+    data object Idle : DraftPreviewState
+    data class Rendering(val progressPercent: Int) : DraftPreviewState
+    data class Ready(val mp4Path: String) : DraftPreviewState
+    data class Error(val message: String) : DraftPreviewState
+}
 
 data class EditorControlsState(
     val colorGradingOverride: ColorGradingProfile? = null,
@@ -39,6 +50,11 @@ data class EditorControlsState(
     val transitionDurationOverridesMsByShotId: Map<String, Long> = emptyMap(),
     val keepOriginalAudio: Boolean = false,
     val showOpeningTitle: Boolean = true,
+    val customOpeningTitle: String? = null,
+    val customOpeningSubtitle: String? = null,
+    val showClosingTitle: Boolean = false,
+    val customClosingTitle: String? = null,
+    val customClosingSubtitle: String? = null,
     val selectedResolution: ExportResolution = ExportResolution.FULL_HD_1080P,
     val multiVersionExport: Boolean = false,
     val selectedClipIndex: Int = 0
@@ -49,7 +65,8 @@ data class FilmEditorUiState(
     val project: FilmProject? = null,
     val timeline: FilmTimeline? = null,
     val capabilities: DeviceCapabilities? = null,
-    val controls: EditorControlsState = EditorControlsState()
+    val controls: EditorControlsState = EditorControlsState(),
+    val draftPreviewState: DraftPreviewState = DraftPreviewState.Idle
 )
 
 @HiltViewModel
@@ -59,7 +76,8 @@ class FilmEditorViewModel @Inject constructor(
     templateRepository: TemplateRepository,
     private val sourceAnalyzer: SourceAnalyzer,
     private val timelineGenerator: TimelineGenerator,
-    private val capabilityManager: DeviceCapabilityManager
+    private val capabilityManager: DeviceCapabilityManager,
+    private val filmRenderEngine: FilmRenderEngine
 ) : ViewModel() {
 
     val projectId: String = checkNotNull(savedStateHandle["projectId"])
@@ -69,26 +87,39 @@ class FilmEditorViewModel @Inject constructor(
     private val analyzedConfidenceFlow = MutableStateFlow<Map<String, AnalysisConfidence>>(emptyMap())
     private val capabilitiesFlow = MutableStateFlow<DeviceCapabilities?>(null)
     private val isAnalyzingFlow = MutableStateFlow(true)
+    private val draftPreviewFlow = MutableStateFlow<DraftPreviewState>(DraftPreviewState.Idle)
+    private var draftPreviewJob: Job? = null
 
     private val capabilitiesAnalyzingAndTracksFlow = combine(
         capabilitiesFlow,
         isAnalyzingFlow,
-        templateRepository.observeMusicTracks()
-    ) { c, a, tracks -> Triple(c, a, tracks) }
+        templateRepository.observeMusicTracks(),
+        draftPreviewFlow
+    ) { c, a, tracks, draftState -> DraftAndCapsBundle(c, a, tracks, draftState) }
+
+    private data class DraftAndCapsBundle(
+        val capabilities: DeviceCapabilities?,
+        val isAnalyzing: Boolean,
+        val musicTracks: List<com.shortfilm.domain.model.MusicTrack>,
+        val draftPreviewState: DraftPreviewState
+    )
 
     val uiState: StateFlow<FilmEditorUiState> = combine(
         projectRepository.observeProjectById(projectId),
         controlsFlow,
         combine(analyzedWindowsFlow, analyzedConfidenceFlow) { w, c -> w to c },
         capabilitiesAnalyzingAndTracksFlow
-    ) { project, controls, windowsAndConfidence, capsTracks ->
+    ) { project, controls, windowsAndConfidence, bundle ->
         val (autoWindows, autoConfidence) = windowsAndConfidence
-        val (caps, analyzing, musicTracks) = capsTracks
+        val caps = bundle.capabilities
+        val analyzing = bundle.isAnalyzing
+        val musicTracks = bundle.musicTracks
         if (project == null) {
             return@combine FilmEditorUiState(
                 isAnalyzing = false,
                 project = null,
-                capabilities = caps
+                capabilities = caps,
+                draftPreviewState = bundle.draftPreviewState
             )
         }
         val effectiveRes = if (
@@ -121,6 +152,11 @@ class FilmEditorViewModel @Inject constructor(
             transitionDurationOverridesMsByShotId = resolvedParams.transitionDurationOverridesMsByShotId,
             keepOriginalAudio = controls.keepOriginalAudio,
             showOpeningTitle = controls.showOpeningTitle,
+            openingTitleOverride = controls.customOpeningTitle,
+            openingSubtitleOverride = controls.customOpeningSubtitle,
+            showClosingTitle = controls.showClosingTitle,
+            closingTitleOverride = controls.customClosingTitle,
+            closingSubtitleOverride = controls.customClosingSubtitle,
             shortEdgePx = effectiveRes.shortEdgePx,
             beatGrid = previewBeatGrid,
             analysisConfidenceByTakeId = autoConfidence
@@ -136,7 +172,8 @@ class FilmEditorViewModel @Inject constructor(
             controls = controls.copy(
                 selectedResolution = effectiveRes,
                 selectedClipIndex = safeClipIdx
-            )
+            ),
+            draftPreviewState = bundle.draftPreviewState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -183,8 +220,16 @@ class FilmEditorViewModel @Inject constructor(
         isAnalyzingFlow.value = false
     }
 
+    private fun updateControls(invalidateDraft: Boolean = true, transform: (EditorControlsState) -> EditorControlsState) {
+        controlsFlow.value = transform(controlsFlow.value)
+        if (invalidateDraft) {
+            dismissDraftPreview()
+        }
+    }
+
     fun switchExperienceMode(mode: ExperienceMode) {
         val current = uiState.value.project ?: return
+        dismissDraftPreview()
         viewModelScope.launch {
             projectRepository.updateProjectConfig(
                 projectId = current.id,
@@ -199,7 +244,7 @@ class FilmEditorViewModel @Inject constructor(
         val current = uiState.value.project ?: return
         // Conserve les surcharges explicites d'intensité/effets si l'utilisateur les a posées ;
         // sinon (null), le changement de profil réapplique automatiquement les valeurs du JSON.
-        controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = null)
+        updateControls { it.copy(colorGradingOverride = null) }
         viewModelScope.launch {
             projectRepository.updateProjectConfig(
                 projectId = current.id,
@@ -211,26 +256,28 @@ class FilmEditorViewModel @Inject constructor(
     }
 
     fun selectColorGrading(profile: ColorGradingProfile?) {
-        controlsFlow.value = controlsFlow.value.copy(colorGradingOverride = profile)
+        updateControls { it.copy(colorGradingOverride = profile) }
     }
 
     fun resetColorAndIntensityToAuto() {
-        controlsFlow.value = controlsFlow.value.copy(
-            colorGradingOverride = null,
-            lutIntensityOverride = null
-        )
+        updateControls {
+            it.copy(
+                colorGradingOverride = null,
+                lutIntensityOverride = null
+            )
+        }
     }
 
     fun setLutIntensity(intensity: Float) {
-        controlsFlow.value = controlsFlow.value.copy(lutIntensityOverride = intensity.coerceIn(0f, 1f))
+        updateControls { it.copy(lutIntensityOverride = intensity.coerceIn(0f, 1f)) }
     }
 
     fun resetLutIntensityToAuto() {
-        controlsFlow.value = controlsFlow.value.copy(lutIntensityOverride = null)
+        updateControls { it.copy(lutIntensityOverride = null) }
     }
 
     fun resetVisualEffectsToAuto() {
-        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = null)
+        updateControls { it.copy(visualEffectsOverride = null) }
     }
 
     fun toggleVisualEffect(type: VisualEffectType, enabled: Boolean) {
@@ -244,7 +291,7 @@ class FilmEditorViewModel @Inject constructor(
         } else {
             updated.remove(type)
         }
-        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = updated)
+        updateControls { it.copy(visualEffectsOverride = updated) }
     }
 
     fun setVisualEffectIntensity(type: VisualEffectType, intensity: Float) {
@@ -259,7 +306,7 @@ class FilmEditorViewModel @Inject constructor(
         } else {
             updated[type] = clamped
         }
-        controlsFlow.value = controlsFlow.value.copy(visualEffectsOverride = updated)
+        updateControls { it.copy(visualEffectsOverride = updated) }
     }
 
     fun selectTransitionForShot(projectShotId: String, transitionType: TransitionType?) {
@@ -269,7 +316,7 @@ class FilmEditorViewModel @Inject constructor(
         } else {
             updated[projectShotId] = transitionType
         }
-        controlsFlow.value = controlsFlow.value.copy(transitionOverridesByShotId = updated)
+        updateControls { it.copy(transitionOverridesByShotId = updated) }
     }
 
     fun setTransitionDurationForShot(projectShotId: String, durationMs: Long?) {
@@ -279,50 +326,117 @@ class FilmEditorViewModel @Inject constructor(
         } else {
             updated[projectShotId] = durationMs.coerceIn(200L, 700L)
         }
-        controlsFlow.value = controlsFlow.value.copy(transitionDurationOverridesMsByShotId = updated)
+        updateControls { it.copy(transitionDurationOverridesMsByShotId = updated) }
     }
 
     fun selectSpeedForShot(projectShotId: String, speedProfile: SpeedProfile) {
         val updated = controlsFlow.value.speedOverridesByShotId.toMutableMap()
         updated[projectShotId] = speedProfile
-        controlsFlow.value = controlsFlow.value.copy(speedOverridesByShotId = updated)
+        updateControls { it.copy(speedOverridesByShotId = updated) }
     }
 
     fun selectExportResolution(resolution: ExportResolution) {
-        controlsFlow.value = controlsFlow.value.copy(selectedResolution = resolution)
+        updateControls(invalidateDraft = false) { it.copy(selectedResolution = resolution) }
     }
 
     fun setMultiVersionExport(enabled: Boolean) {
-        controlsFlow.value = controlsFlow.value.copy(multiVersionExport = enabled)
+        updateControls(invalidateDraft = false) { it.copy(multiVersionExport = enabled) }
     }
 
     fun setKeepOriginalAudio(keep: Boolean) {
-        controlsFlow.value = controlsFlow.value.copy(keepOriginalAudio = keep)
+        updateControls { it.copy(keepOriginalAudio = keep) }
     }
 
     fun setShowOpeningTitle(show: Boolean) {
-        controlsFlow.value = controlsFlow.value.copy(showOpeningTitle = show)
+        updateControls { it.copy(showOpeningTitle = show) }
+    }
+
+    fun setCustomOpeningTitle(value: String) {
+        updateControls { it.copy(customOpeningTitle = value) }
+    }
+
+    fun setCustomOpeningSubtitle(value: String) {
+        updateControls { it.copy(customOpeningSubtitle = value) }
+    }
+
+    fun setShowClosingTitle(show: Boolean) {
+        updateControls { it.copy(showClosingTitle = show) }
+    }
+
+    fun setCustomClosingTitle(value: String) {
+        updateControls { it.copy(customClosingTitle = value) }
+    }
+
+    fun setCustomClosingSubtitle(value: String) {
+        updateControls { it.copy(customClosingSubtitle = value) }
     }
 
     fun selectClipIndex(index: Int) {
-        controlsFlow.value = controlsFlow.value.copy(selectedClipIndex = index)
+        updateControls(invalidateDraft = false) { it.copy(selectedClipIndex = index) }
+    }
+
+    fun generateDraftPreview() {
+        val project = uiState.value.project ?: return
+        if (draftPreviewJob?.isActive == true) return
+        val options = EditorOptionsResolver.buildRenderOptions(
+            project = project,
+            controls = controlsFlow.value,
+            shortEdgePx = 540
+        )
+        draftPreviewJob = viewModelScope.launch {
+            draftPreviewFlow.value = DraftPreviewState.Rendering(progressPercent = 0)
+            try {
+                when (
+                    val res = filmRenderEngine.renderDraftPreviewMp4(
+                        projectId = project.id,
+                        options = options,
+                        onProgressPct = { pct ->
+                            draftPreviewFlow.value = DraftPreviewState.Rendering(pct)
+                        }
+                    )
+                ) {
+                    is AppResult.Success -> {
+                        draftPreviewFlow.value = DraftPreviewState.Ready(res.data.absolutePath)
+                    }
+                    is AppResult.Error -> {
+                        draftPreviewFlow.value = DraftPreviewState.Error(res.message)
+                    }
+                }
+            } catch (_: CancellationException) {
+                draftPreviewFlow.value = DraftPreviewState.Idle
+            }
+        }
+    }
+
+    fun dismissDraftPreview() {
+        draftPreviewJob?.cancel()
+        draftPreviewJob = null
+        draftPreviewFlow.value = DraftPreviewState.Idle
     }
 
     fun updateCustomTrim(projectShotId: String, startMs: Long, endMs: Long) {
+        dismissDraftPreview()
         viewModelScope.launch {
             projectRepository.updateShotCustomTrim(projectId, projectShotId, startMs, endMs)
         }
     }
 
     fun resetCustomTrimToAuto(projectShotId: String) {
+        dismissDraftPreview()
         viewModelScope.launch {
             projectRepository.updateShotCustomTrim(projectId, projectShotId, null, null)
         }
     }
 
     fun selectTakeForShot(projectShotId: String, takeId: String) {
+        dismissDraftPreview()
         viewModelScope.launch {
             projectRepository.selectPreferredTake(projectId, projectShotId, takeId)
         }
+    }
+
+    override fun onCleared() {
+        draftPreviewJob?.cancel()
+        super.onCleared()
     }
 }

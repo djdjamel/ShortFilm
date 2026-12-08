@@ -226,6 +226,11 @@ fun ShortFilmAppShell(
                             transitionDurationOverridesMsByShotId = request.transitionDurationOverridesMsByShotId,
                             keepOriginalAudio = request.keepOriginalAudio,
                             showOpeningTitle = request.showOpeningTitle,
+                            openingTitleOverride = request.openingTitleOverride,
+                            openingSubtitleOverride = request.openingSubtitleOverride,
+                            showClosingTitle = request.showClosingTitle,
+                            closingTitleOverride = request.closingTitleOverride,
+                            closingSubtitleOverride = request.closingSubtitleOverride,
                             shortEdgePx = request.shortEdgePx,
                             multiVersion = request.multiVersion
                         )

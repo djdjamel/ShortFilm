@@ -44,6 +44,11 @@ class TimelineGenerator @Inject constructor() {
         aspectRatioOverride: AspectRatio? = null,
         keepOriginalAudio: Boolean = false,
         showOpeningTitle: Boolean = true,
+        openingTitleOverride: String? = null,
+        openingSubtitleOverride: String? = null,
+        showClosingTitle: Boolean = false,
+        closingTitleOverride: String? = null,
+        closingSubtitleOverride: String? = null,
         shortEdgePx: Int = 1080,
         beatGrid: BeatGrid? = null,
         boundaryProfilesByShotId: Map<String, Pair<ShotBoundaryVisualProfile, ShotBoundaryVisualProfile>> = emptyMap(),
@@ -346,11 +351,29 @@ class TimelineGenerator @Inject constructor() {
 
         val totalDurationMs = builtClips.lastOrNull()?.timelineEndMs ?: 0L
         val titleCard = if (showOpeningTitle && totalDurationMs >= 1500L) {
+            val resolvedTitle = openingTitleOverride?.trim()?.takeIf { it.isNotEmpty() } ?: project.title
+            val resolvedSubtitle = openingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "${project.template.category.labelFr} · ${effectiveRenderProfile.labelFr}"
             TimelineTitleOverlay(
-                title = project.title.uppercase(),
-                subtitle = "${project.template.category.labelFr} · ${effectiveRenderProfile.labelFr}",
+                title = resolvedTitle.uppercase(),
+                subtitle = resolvedSubtitle,
                 startMs = 150L,
                 endMs = 2350L.coerceAtMost(totalDurationMs - 100L)
+            )
+        } else {
+            null
+        }
+        val closingCard = if (showClosingTitle && builtClips.isNotEmpty() && totalDurationMs >= 1500L) {
+            val lastClip = builtClips.last()
+            val cardDurMs = 1_800L.coerceAtMost((lastClip.outputDurationMs - 200L).coerceAtLeast(600L))
+            val resolvedClosingTitle = closingTitleOverride?.trim()?.takeIf { it.isNotEmpty() } ?: project.title
+            val resolvedClosingSubtitle = closingSubtitleOverride?.trim()?.takeIf { it.isNotEmpty() }
+                ?: "Réalisé avec Short Film Maker"
+            TimelineTitleOverlay(
+                title = resolvedClosingTitle.uppercase(),
+                subtitle = resolvedClosingSubtitle,
+                startMs = (totalDurationMs - cardDurMs).coerceAtLeast(0L),
+                endMs = totalDurationMs
             )
         } else {
             null
@@ -379,7 +402,9 @@ class TimelineGenerator @Inject constructor() {
             beatSyncApplied = beatSyncApplied,
             rhythmStyle = spec.rhythmStyle,
             transitionSfxAssetPath = spec.transitionSfxAssetPath,
-            sfxVolume = spec.sfxVolume.coerceIn(0f, 1f)
+            sfxVolume = spec.sfxVolume.coerceIn(0f, 1f),
+            showClosingTitle = showClosingTitle && closingCard != null,
+            closingTitle = closingCard
         )
     }
 

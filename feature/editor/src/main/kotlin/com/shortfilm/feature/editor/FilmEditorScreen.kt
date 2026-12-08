@@ -39,19 +39,23 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +65,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,11 +75,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.shortfilm.core.common.DurationFormatters
 import com.shortfilm.core.designsystem.component.CinemaBadge
 import com.shortfilm.core.designsystem.component.RenderProfileSelector
+import com.shortfilm.core.designsystem.theme.CinemaCrimson
 import com.shortfilm.core.designsystem.theme.CinemaGold
 import com.shortfilm.core.designsystem.theme.CinemaOutline
 import com.shortfilm.core.designsystem.theme.CinemaSurface
@@ -88,6 +95,7 @@ import com.shortfilm.domain.model.SpeedProfile
 import com.shortfilm.domain.model.TransitionType
 import com.shortfilm.domain.model.VisualEffectSpec
 import com.shortfilm.domain.model.VisualEffectType
+import com.shortfilm.engine.effects.CinemaEffectsFactory
 import com.shortfilm.engine.effects.CinemaLut3DGenerator
 import com.shortfilm.engine.timeline.FilmTimeline
 import com.shortfilm.engine.timeline.TimelineClip
@@ -105,6 +113,11 @@ data class EditorExportRequest(
     val transitionDurationOverridesMsByShotId: Map<String, Long>,
     val keepOriginalAudio: Boolean,
     val showOpeningTitle: Boolean,
+    val openingTitleOverride: String? = null,
+    val openingSubtitleOverride: String? = null,
+    val showClosingTitle: Boolean = false,
+    val closingTitleOverride: String? = null,
+    val closingSubtitleOverride: String? = null,
     val shortEdgePx: Int,
     val multiVersion: Boolean
 )
@@ -135,6 +148,13 @@ fun FilmEditorRoute(
         onToggleMultiVersion = viewModel::setMultiVersionExport,
         onToggleKeepAudio = viewModel::setKeepOriginalAudio,
         onToggleOpeningTitle = viewModel::setShowOpeningTitle,
+        onSetOpeningTitle = viewModel::setCustomOpeningTitle,
+        onSetOpeningSubtitle = viewModel::setCustomOpeningSubtitle,
+        onToggleClosingTitle = viewModel::setShowClosingTitle,
+        onSetClosingTitle = viewModel::setCustomClosingTitle,
+        onSetClosingSubtitle = viewModel::setCustomClosingSubtitle,
+        onGenerateDraftPreview = viewModel::generateDraftPreview,
+        onDismissDraftPreview = viewModel::dismissDraftPreview,
         onSelectClipIndex = viewModel::selectClipIndex,
         onUpdateCustomTrim = viewModel::updateCustomTrim,
         onResetTrimToAuto = viewModel::resetCustomTrimToAuto,
@@ -174,6 +194,13 @@ fun FilmEditorScreen(
     onToggleMultiVersion: (Boolean) -> Unit,
     onToggleKeepAudio: (Boolean) -> Unit,
     onToggleOpeningTitle: (Boolean) -> Unit,
+    onSetOpeningTitle: (String) -> Unit = {},
+    onSetOpeningSubtitle: (String) -> Unit = {},
+    onToggleClosingTitle: (Boolean) -> Unit = {},
+    onSetClosingTitle: (String) -> Unit = {},
+    onSetClosingSubtitle: (String) -> Unit = {},
+    onGenerateDraftPreview: () -> Unit = {},
+    onDismissDraftPreview: () -> Unit = {},
     onSelectClipIndex: (Int) -> Unit,
     onUpdateCustomTrim: (projectShotId: String, startMs: Long, endMs: Long) -> Unit,
     onResetTrimToAuto: (projectShotId: String) -> Unit,
@@ -293,7 +320,20 @@ fun FilmEditorScreen(
             }
 
             item {
-                TimelinePreviewPlayerCard(timeline = timeline)
+                val draftPath = (state.draftPreviewState as? DraftPreviewState.Ready)?.mp4Path
+                TimelinePreviewPlayerCard(
+                    timeline = timeline,
+                    draftPreviewMp4Path = draftPath
+                )
+            }
+
+            item {
+                DraftPreviewActionBar(
+                    draftState = state.draftPreviewState,
+                    hasClips = timeline.clips.isNotEmpty(),
+                    onGenerateDraft = onGenerateDraftPreview,
+                    onCancelOrDismissDraft = onDismissDraftPreview
+                )
             }
 
             // Profil de montage + Export 4K + Multi-Version Film
@@ -391,6 +431,8 @@ fun FilmEditorScreen(
                     val activeEffectsMap = state.controls.visualEffectsOverride
                         ?: timeline.visualEffects.associate { it.type to it.clampedIntensity }
                     CreatorGradingAndAudioPanel(
+                        projectTitle = project.title,
+                        defaultSubtitle = "${project.template.category.labelFr} · ${timeline.renderProfile.labelFr}",
                         selectedGrading = state.controls.colorGradingOverride,
                         activeGrading = timeline.colorGrading,
                         lutIntensity = timeline.lutIntensity,
@@ -400,6 +442,11 @@ fun FilmEditorScreen(
                         isVisualEffectsManual = state.controls.visualEffectsOverride != null,
                         keepOriginalAudio = timeline.keepOriginalAudio,
                         showOpeningTitle = timeline.showOpeningTitle,
+                        customOpeningTitle = state.controls.customOpeningTitle.orEmpty(),
+                        customOpeningSubtitle = state.controls.customOpeningSubtitle.orEmpty(),
+                        showClosingTitle = state.controls.showClosingTitle,
+                        customClosingTitle = state.controls.customClosingTitle.orEmpty(),
+                        customClosingSubtitle = state.controls.customClosingSubtitle.orEmpty(),
                         onSelectGrading = onSelectColorGrading,
                         onResetColorAndIntensityToAuto = onResetColorAndIntensityToAuto,
                         onSetLutIntensity = onSetLutIntensity,
@@ -408,7 +455,12 @@ fun FilmEditorScreen(
                         onSetVisualEffectIntensity = onSetVisualEffectIntensity,
                         onResetVisualEffectsToAuto = onResetVisualEffectsToAuto,
                         onToggleKeepAudio = onToggleKeepAudio,
-                        onToggleTitle = onToggleOpeningTitle
+                        onToggleTitle = onToggleOpeningTitle,
+                        onSetOpeningTitle = onSetOpeningTitle,
+                        onSetOpeningSubtitle = onSetOpeningSubtitle,
+                        onToggleClosingTitle = onToggleClosingTitle,
+                        onSetClosingTitle = onSetClosingTitle,
+                        onSetClosingSubtitle = onSetClosingSubtitle
                     )
                 }
             }
@@ -478,12 +530,30 @@ private data class ClipSignature(
     val endMs: Long
 )
 
+private data class GpuPreviewEffectsSignature(
+    val grading: ColorGradingProfile,
+    val lutIntensityPct: Int,
+    val visualEffects: List<VisualEffectSpec>
+)
+
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun TimelinePreviewPlayerCard(
-    timeline: FilmTimeline
+    timeline: FilmTimeline,
+    draftPreviewMp4Path: String? = null
 ) {
     val context = LocalContext.current
+    val validDraftFile = remember(draftPreviewMp4Path) {
+        draftPreviewMp4Path?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+    }
+    val isDraftMode = validDraftFile != null
+    val isDraftModeState by rememberUpdatedState(isDraftMode)
+    val timelineState by rememberUpdatedState(timeline)
+
     var isOnFirstClip by remember { mutableStateOf(true) }
+    var isOnLastClip by remember { mutableStateOf(false) }
+    var isGpuEffectsActive by remember { mutableStateOf(false) }
+    var lastAppliedClipsSignature by remember { mutableStateOf<List<ClipSignature>?>(null) }
 
     val exoPlayer = remember(context) {
         ExoPlayer.Builder(context).build().apply {
@@ -509,25 +579,37 @@ private fun TimelinePreviewPlayerCard(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 runCatching {
-                    if (isPlaying) musicPlayer?.start() else musicPlayer?.pause()
+                    if (isPlaying && !isDraftModeState) musicPlayer?.start() else musicPlayer?.pause()
                 }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (isDraftModeState) {
+                    isOnFirstClip = false
+                    isOnLastClip = false
+                    exoPlayer.setPlaybackSpeed(1.0f)
+                    return
+                }
+                val currentTimeline = timelineState
                 val idx = exoPlayer.currentMediaItemIndex
                 isOnFirstClip = idx == 0
-                val clipSpeed = timeline.clips.getOrNull(idx)?.speedProfile
+                isOnLastClip = idx == currentTimeline.clips.lastIndex
+                val clipSpeed = currentTimeline.clips.getOrNull(idx)?.speedProfile
                 val previewSpeed = when (clipSpeed) {
                     SpeedProfile.SLOW_MO -> 0.5f
-                    SpeedProfile.SPEED_RAMP -> 0.75f
+                    SpeedProfile.SPEED_RAMP,
+                    SpeedProfile.RAMP_SLOW_IN,
+                    SpeedProfile.RAMP_FAST_OUT -> 0.80f
                     else -> 1.0f
                 }
                 exoPlayer.setPlaybackSpeed(previewSpeed)
             }
         }
         exoPlayer.addListener(listener)
-        if (exoPlayer.isPlaying) {
+        if (exoPlayer.isPlaying && !isDraftModeState) {
             runCatching { musicPlayer?.start() }
+        } else if (isDraftModeState) {
+            runCatching { musicPlayer?.pause() }
         }
         onDispose {
             exoPlayer.removeListener(listener)
@@ -543,8 +625,31 @@ private fun TimelinePreviewPlayerCard(
     val clipsSignature = remember(timeline.clips) {
         timeline.clips.map { ClipSignature(it.localVideoPath, it.trimStartMs, it.trimEndMs) }
     }
+    val gpuEffectsSignature = remember(timeline.colorGrading, timeline.lutIntensity, timeline.visualEffects) {
+        GpuPreviewEffectsSignature(
+            grading = timeline.colorGrading,
+            lutIntensityPct = (timeline.lutIntensity * 100f).roundToInt(),
+            visualEffects = timeline.visualEffects
+        )
+    }
 
-    LaunchedEffect(clipsSignature) {
+    LaunchedEffect(clipsSignature, gpuEffectsSignature, validDraftFile?.absolutePath) {
+        if (validDraftFile != null) {
+            runCatching { musicPlayer?.pause() }
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            runCatching { exoPlayer.setVideoEffects(emptyList()) }
+            isGpuEffectsActive = true
+            exoPlayer.setPlaybackSpeed(1.0f)
+            exoPlayer.volume = 1.0f
+            exoPlayer.setMediaItem(MediaItem.fromUri(Uri.fromFile(validDraftFile)), true)
+            exoPlayer.prepare()
+            isOnFirstClip = false
+            isOnLastClip = false
+            lastAppliedClipsSignature = null
+            return@LaunchedEffect
+        }
+
         val mediaItems = timeline.clips.map { clip ->
             MediaItem.Builder()
                 .setUri(Uri.fromFile(File(clip.localVideoPath)))
@@ -556,13 +661,47 @@ private fun TimelinePreviewPlayerCard(
                 )
                 .build()
         }
-        exoPlayer.setMediaItems(mediaItems, true)
+        val gpuEffects = buildList {
+            CinemaEffectsFactory.createLut3DEffect(
+                profile = timeline.colorGrading,
+                intensity = timeline.lutIntensity
+            )?.let { add(it) }
+            CinemaEffectsFactory.createPostProcessEffect(timeline.visualEffects)?.let { add(it) }
+        }
+
+        val preservePosition = lastAppliedClipsSignature == clipsSignature && mediaItems.isNotEmpty()
+        val resumeIndex = if (preservePosition) {
+            exoPlayer.currentMediaItemIndex.coerceIn(0, mediaItems.lastIndex)
+        } else 0
+        val resumePosMs = if (preservePosition) exoPlayer.currentPosition.coerceAtLeast(0L) else 0L
+
+        exoPlayer.stop()
+        exoPlayer.clearMediaItems()
+        val appliedGpu = runCatching {
+            exoPlayer.setVideoEffects(gpuEffects)
+        }.isSuccess
+        isGpuEffectsActive = appliedGpu
+
+        if (preservePosition) {
+            exoPlayer.setMediaItems(mediaItems, resumeIndex, resumePosMs)
+            isOnFirstClip = resumeIndex == 0
+            isOnLastClip = resumeIndex == mediaItems.lastIndex
+        } else {
+            exoPlayer.setMediaItems(mediaItems, true)
+            isOnFirstClip = true
+            isOnLastClip = mediaItems.size == 1
+        }
+        exoPlayer.volume = if (timeline.keepOriginalAudio) 0.65f else 0f
         exoPlayer.prepare()
-        isOnFirstClip = true
+        lastAppliedClipsSignature = clipsSignature
     }
 
-    LaunchedEffect(timeline.keepOriginalAudio) {
-        exoPlayer.volume = if (timeline.keepOriginalAudio) 0.65f else 0f
+    LaunchedEffect(timeline.keepOriginalAudio, validDraftFile?.absolutePath) {
+        exoPlayer.volume = when {
+            validDraftFile != null -> 1.0f
+            timeline.keepOriginalAudio -> 0.65f
+            else -> 0f
+        }
     }
 
     Box(
@@ -594,12 +733,14 @@ private fun TimelinePreviewPlayerCard(
                 modifier = Modifier.fillMaxSize()
             )
 
-            LiveColorGradingPreviewOverlay(
-                profile = timeline.colorGrading,
-                lutIntensity = timeline.lutIntensity,
-                visualEffects = timeline.visualEffects,
-                modifier = Modifier.fillMaxSize()
-            )
+            if (!isDraftMode && !isGpuEffectsActive) {
+                LiveColorGradingPreviewOverlay(
+                    profile = timeline.colorGrading,
+                    lutIntensity = timeline.lutIntensity,
+                    visualEffects = timeline.visualEffects,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -610,17 +751,21 @@ private fun TimelinePreviewPlayerCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Aperçu indicatif · rendu GPU exact à l'export MP4",
+                    text = when {
+                        isDraftMode -> "Aperçu complet 540p · transitions, speed ramp et mix audio réels"
+                        isGpuEffectsActive -> "Aperçu GPU réel (LUT 3D + effets) · Aperçu 540p pour transitions & speed ramp"
+                        else -> "Aperçu indicatif (repli) · rendu GPU exact à l'export MP4"
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = if (isDraftMode) CinemaGold else Color.White.copy(alpha = 0.88f)
                 )
             }
 
-            if (timeline.showOpeningTitle && isOnFirstClip && timeline.openingTitle != null) {
+            if (!isDraftMode && timeline.showOpeningTitle && isOnFirstClip && timeline.openingTitle != null) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 24.dp)
+                        .padding(top = 36.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0x99000000))
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -632,11 +777,140 @@ private fun TimelinePreviewPlayerCard(
                         color = Color.White,
                         textAlign = TextAlign.Center
                     )
+                    val openSub = timeline.openingTitle!!.subtitle
+                    if (openSub.isNotBlank()) {
+                        Text(
+                            text = openSub,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CinemaGold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            if (!isDraftMode && timeline.showClosingTitle && isOnLastClip && timeline.closingTitle != null) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xA6000000))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = timeline.openingTitle!!.subtitle,
+                        text = timeline.closingTitle!!.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+                    val endSub = timeline.closingTitle!!.subtitle
+                    if (endSub.isNotBlank()) {
+                        Text(
+                            text = endSub,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CinemaGold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftPreviewActionBar(
+    draftState: DraftPreviewState,
+    hasClips: Boolean,
+    onGenerateDraft: () -> Unit,
+    onCancelOrDismissDraft: () -> Unit
+) {
+    if (!hasClips) return
+    when (draftState) {
+        DraftPreviewState.Idle -> {
+            OutlinedButton(
+                onClick = onGenerateDraft,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("editor_draft_preview_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MovieCreation,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Aperçu complet rapide (540p)")
+            }
+        }
+        is DraftPreviewState.Rendering -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(CinemaSurfaceElevated)
+                    .border(1.dp, CinemaOutline, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Rendu aperçu 540p… ${draftState.progressPercent}%",
                         style = MaterialTheme.typography.labelMedium,
                         color = CinemaGold
                     )
+                    TextButton(onClick = onCancelOrDismissDraft) {
+                        Text("Annuler", color = CinemaCrimson)
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { (draftState.progressPercent / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = CinemaGold
+                )
+            }
+        }
+        is DraftPreviewState.Ready -> {
+            OutlinedButton(
+                onClick = onCancelOrDismissDraft,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("editor_draft_preview_dismiss_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Revenir à l'aperçu direct")
+            }
+        }
+        is DraftPreviewState.Error -> {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = draftState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CinemaCrimson
+                )
+                OutlinedButton(
+                    onClick = onGenerateDraft,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("editor_draft_preview_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MovieCreation,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Réessayer l'aperçu complet (540p)")
                 }
             }
         }
@@ -820,6 +1094,8 @@ private fun LutSwatchThumbnail(
 
 @Composable
 private fun CreatorGradingAndAudioPanel(
+    projectTitle: String,
+    defaultSubtitle: String,
     selectedGrading: ColorGradingProfile?,
     activeGrading: ColorGradingProfile,
     lutIntensity: Float,
@@ -829,6 +1105,11 @@ private fun CreatorGradingAndAudioPanel(
     isVisualEffectsManual: Boolean,
     keepOriginalAudio: Boolean,
     showOpeningTitle: Boolean,
+    customOpeningTitle: String,
+    customOpeningSubtitle: String,
+    showClosingTitle: Boolean,
+    customClosingTitle: String,
+    customClosingSubtitle: String,
     onSelectGrading: (ColorGradingProfile?) -> Unit,
     onResetColorAndIntensityToAuto: () -> Unit,
     onSetLutIntensity: (Float) -> Unit,
@@ -837,7 +1118,12 @@ private fun CreatorGradingAndAudioPanel(
     onSetVisualEffectIntensity: (VisualEffectType, Float) -> Unit,
     onResetVisualEffectsToAuto: () -> Unit,
     onToggleKeepAudio: (Boolean) -> Unit,
-    onToggleTitle: (Boolean) -> Unit
+    onToggleTitle: (Boolean) -> Unit,
+    onSetOpeningTitle: (String) -> Unit,
+    onSetOpeningSubtitle: (String) -> Unit,
+    onToggleClosingTitle: (Boolean) -> Unit,
+    onSetClosingTitle: (String) -> Unit,
+    onSetClosingSubtitle: (String) -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = CinemaSurface),
@@ -984,6 +1270,53 @@ private fun CreatorGradingAndAudioPanel(
             ) {
                 Text("Titre cinématographique d'ouverture", style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = showOpeningTitle, onCheckedChange = onToggleTitle)
+            }
+
+            if (showOpeningTitle) {
+                OutlinedTextField(
+                    value = customOpeningTitle,
+                    onValueChange = onSetOpeningTitle,
+                    label = { Text("Titre d'ouverture") },
+                    placeholder = { Text(projectTitle) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = customOpeningSubtitle,
+                    onValueChange = onSetOpeningSubtitle,
+                    label = { Text("Sous-titre d'ouverture") },
+                    placeholder = { Text(defaultSubtitle) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Carton de fin discret", style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = showClosingTitle, onCheckedChange = onToggleClosingTitle)
+            }
+
+            if (showClosingTitle) {
+                OutlinedTextField(
+                    value = customClosingTitle,
+                    onValueChange = onSetClosingTitle,
+                    label = { Text("Titre de fin") },
+                    placeholder = { Text(projectTitle) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = customClosingSubtitle,
+                    onValueChange = onSetClosingSubtitle,
+                    label = { Text("Signature / Sous-titre de fin") },
+                    placeholder = { Text("Réalisé avec Short Film Maker") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Row(

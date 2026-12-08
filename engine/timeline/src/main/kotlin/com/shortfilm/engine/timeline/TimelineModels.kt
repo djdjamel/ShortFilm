@@ -78,5 +78,7 @@ data class FilmTimeline(
     val beatSyncApplied: Boolean = false,
     val rhythmStyle: RhythmStyle = RhythmStyle.STEADY,
     val transitionSfxAssetPath: String? = null,
-    val sfxVolume: Float = 0.35f
+    val sfxVolume: Float = 0.35f,
+    val showClosingTitle: Boolean = false,
+    val closingTitle: TimelineTitleOverlay? = null
 )
