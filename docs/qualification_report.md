@@ -325,3 +325,12 @@ Exécutée après toutes les modifications de code/XML de la Phase 6 avec `app-d
 
 ### 10.3. Périmètre non ré-exécuté dans cette passe headless Phase 6
 - Les tests nécessitant une session UI écran déverrouillé/caméra active (`Camera60FpsHardwareQualificationAndroidTest`, `GuidedCameraHudStabilityAndroidTest`) ainsi que les suites unitaires/render complémentaires (`MovementVideoGuideAndAssetValidatorAndroidTest`, `RealRenderPipelineQualificationAndroidTest`, `VideoFrameSamplerRealMp4AndroidTest`, `VisualTransitionQualificationAndroidTest`) qualifiées lors des lots précédents n'ont pas été relancés lors de cette passe headless Phase 6.
+
+### 10.4. Différenciation des 18 aperçus modèles (CRF 26)
+- **Chorégraphies par modèle** : refonte de [render_photoreal_assets.py](file:///c:/Users/acer/claude/ShortFilm/tools/render_photoreal_assets.py) avec `TEMPLATE_PREVIEW_RECIPES` pour générer `18` aperçus distincts (`2` à `5` plans par aperçu sur `6,5 s`, mouvements variés dont `pan_right`, `pan_left`, `tilt_up`, `tilt_down`, `push_in`, `macro_push_in`, `pull_out`, `orbit`, `dutch_orbit`, `handheld_static`, `speed_push_in`, `speed_pull_out`, `speed_pan_right`, `diagonal_pull_out`, `tilt_pull_out`, `cradle_orbit`, `slow_push_in`), transitions réelles (`cross_dissolve`, `whip_pan`, `zoom_blur`, `glitch`, `flash_cut`, `fade_black`, `wipe_right`, `wipe_left`, `light_leak_burn`, `cut`) et finitions adaptées (dont letterbox `2.35:1` sur `cinematic_trailer_001` et `film_noir_001`).
+- **Vérification médias (`tools/ingest_media_assets.py verify --require-all-videos --max-video-mb 25`)** : `exit 0`, total vidéo **`19,39 MiB <= 25,00 MiB`** (`14,87 MiB` pour les `18` aperçus `960×540` `24 fps` `6500 ms` + `4,52 MiB` pour les `10` guides mouvement ; `18` vignettes PNG = `7,78 MiB`).
+- **Rebuilds Release R8 (`:app:assembleDebug :app:assembleRelease :app:bundleRelease --no-parallel`)** :
+  - `app/build/outputs/apk/release/app-release-unsigned.apk` : **`65 816 315` octets (`62,77 MiB <= 65 MiB`)**.
+  - `app/build/outputs/bundle/release/app-release.aab` : **`55 512 306` octets (`52,94 MiB <= 55 MiB`)**, `face_detector_libs=[]`.
+- **Tests JVM `:app:testDebugUnitTest --no-parallel`** : **`BUILD SUCCESSFUL`** (`2` XMLs, `4` tests, `0` échec, `0` erreur, `0` ignoré).
+- **Matériel Xiaomi 13 Ultra** : `BundledVideoAssetsValidationAndroidTest` n'a pas été relancé après cette regénération des `18` aperçus car aucun appareil ADB n'était connecté (`adb devices -l` vide).
