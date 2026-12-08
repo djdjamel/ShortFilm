@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +42,7 @@ import com.shortfilm.domain.model.UserSettings
 
 @Composable
 fun SettingsRoute(
+    onReplayOnboarding: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -57,7 +59,8 @@ fun SettingsRoute(
         onSelectRatio = viewModel::setAspectRatio,
         onToggleKeepTakes = viewModel::setKeepUnusedTakes,
         onClearCache = viewModel::clearTemporaryCache,
-        onDownloadPack = viewModel::downloadPack
+        onDownloadPack = viewModel::downloadPack,
+        onReplayOnboarding = onReplayOnboarding
     )
 }
 
@@ -73,7 +76,8 @@ fun SettingsScreen(
     onSelectRatio: (AspectRatio) -> Unit,
     onToggleKeepTakes: (Boolean) -> Unit,
     onClearCache: () -> Unit,
-    onDownloadPack: (String) -> Unit
+    onDownloadPack: (String) -> Unit,
+    onReplayOnboarding: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -247,6 +251,24 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            SettingsCard(title = "Guide de démarrage & Confidentialité") {
+                Text(
+                    text = "Traitement 100 % local : vos prises vidéo, montages et exports restent sur votre appareil et ne sont envoyés vers aucun serveur.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedButton(
+                    onClick = onReplayOnboarding,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_replay_onboarding_button")
+                ) {
+                    Text("Revoir le guide de démarrage")
                 }
             }
         }

@@ -93,5 +93,6 @@ data class UserSettings(
     val defaultExperienceMode: ExperienceMode = ExperienceMode.QUICK_CINEMA,
     val preferredRenderProfile: RenderProfile = RenderProfile.CINEMATIC,
     val preferredAspectRatio: AspectRatio = AspectRatio.VERTICAL_9_16,
-    val keepUnusedTakes: Boolean = true
+    val keepUnusedTakes: Boolean = true,
+    val hasCompletedOnboarding: Boolean = false
 )

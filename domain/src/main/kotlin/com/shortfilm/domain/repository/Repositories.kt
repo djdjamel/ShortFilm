@@ -80,6 +80,7 @@ interface SettingsRepository {
     suspend fun setPreferredRenderProfile(profile: RenderProfile)
     suspend fun setPreferredAspectRatio(ratio: AspectRatio)
     suspend fun setKeepUnusedTakes(keep: Boolean)
+    suspend fun setHasCompletedOnboarding(completed: Boolean)
     suspend fun clearTemporaryCache(): AppResult<Long>
 }
 

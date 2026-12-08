@@ -1,5 +1,8 @@
 package com.shortfilm.app.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesomeMotion
@@ -7,6 +10,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -17,6 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -35,6 +41,7 @@ import com.shortfilm.feature.editor.FilmEditorRoute
 import com.shortfilm.feature.export.FilmExportRoute
 import com.shortfilm.feature.guidedcamera.GuidedCameraRoute
 import com.shortfilm.feature.home.HomeRoute
+import com.shortfilm.feature.home.OnboardingScreen
 import com.shortfilm.feature.project.MyFilmsRoute
 import com.shortfilm.feature.project.ProjectPreparationRoute
 import com.shortfilm.feature.settings.SettingsRoute
@@ -56,11 +63,27 @@ private enum class TopLevelDestination(
 @Composable
 fun ShortFilmAppShell(
     externalRouteRequest: String? = null,
-    onExternalRouteConsumed: () -> Unit = {}
+    onExternalRouteConsumed: () -> Unit = {},
+    appShellViewModel: AppShellViewModel = hiltViewModel()
 ) {
+    val onboardingCompleted by appShellViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+    if (onboardingCompleted == null && externalRouteRequest.isNullOrBlank()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val startDestination = if (onboardingCompleted == false && externalRouteRequest.isNullOrBlank()) {
+        "onboarding"
+    } else {
+        TopLevelDestination.HOME.routePattern
+    }
 
     LaunchedEffect(externalRouteRequest) {
         if (!externalRouteRequest.isNullOrBlank()) {
@@ -108,9 +131,20 @@ fun ShortFilmAppShell(
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.HOME.routePattern,
+            startDestination = startDestination,
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable("onboarding") {
+                OnboardingScreen(
+                    onComplete = {
+                        appShellViewModel.completeOnboarding()
+                        navController.navigate(TopLevelDestination.HOME.routePattern) {
+                            popUpTo("onboarding") { inclusive = true }
+                        }
+                    }
+                )
+            }
+
             composable(TopLevelDestination.HOME.routePattern) {
                 HomeRoute(
                     onExploreTemplates = { category ->
@@ -158,7 +192,14 @@ fun ShortFilmAppShell(
             }
 
             composable(TopLevelDestination.PROFILE.routePattern) {
-                SettingsRoute()
+                SettingsRoute(
+                    onReplayOnboarding = {
+                        appShellViewModel.resetOnboarding()
+                        navController.navigate("onboarding") {
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
 
             composable(

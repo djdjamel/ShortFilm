@@ -43,6 +43,10 @@ class DataStoreSettingsRepository @Inject constructor(
         preferencesDataSource.setKeepUnusedTakes(keep)
     }
 
+    override suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        preferencesDataSource.setHasCompletedOnboarding(completed)
+    }
+
     override suspend fun clearTemporaryCache(): AppResult<Long> = withContext(ioDispatcher) {
         try {
             val freed = clearTemporaryCacheFiles(context.cacheDir)

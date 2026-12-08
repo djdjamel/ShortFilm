@@ -24,6 +24,7 @@ class UserPreferencesDataSource @Inject constructor(
         val PREFERRED_RENDER_PROFILE = stringPreferencesKey("preferred_render_profile")
         val PREFERRED_ASPECT_RATIO = stringPreferencesKey("preferred_aspect_ratio")
         val KEEP_UNUSED_TAKES = booleanPreferencesKey("keep_unused_takes")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val INSTALLED_PACK_IDS = stringSetPreferencesKey("installed_pack_ids")
     }
 
@@ -38,7 +39,8 @@ class UserPreferencesDataSource @Inject constructor(
             preferredAspectRatio = prefs[Keys.PREFERRED_ASPECT_RATIO]
                 ?.let(AspectRatio::fromCode)
                 ?: AspectRatio.VERTICAL_9_16,
-            keepUnusedTakes = prefs[Keys.KEEP_UNUSED_TAKES] ?: true
+            keepUnusedTakes = prefs[Keys.KEEP_UNUSED_TAKES] ?: true,
+            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
         )
     }
 
@@ -60,6 +62,10 @@ class UserPreferencesDataSource @Inject constructor(
 
     suspend fun setKeepUnusedTakes(keep: Boolean) {
         dataStore.edit { it[Keys.KEEP_UNUSED_TAKES] = keep }
+    }
+
+    suspend fun setHasCompletedOnboarding(completed: Boolean) {
+        dataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
     }
 
     suspend fun markPackInstalled(packId: String) {

@@ -1,8 +1,11 @@
 package com.shortfilm.feature.guidedcamera
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -125,6 +129,7 @@ fun GuidedCameraRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -138,14 +143,33 @@ fun GuidedCameraRoute(
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasRequestedPermissions by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
+        hasRequestedPermissions = true
         hasCameraPermission = grants[Manifest.permission.CAMERA] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         hasAudioPermission = grants[Manifest.permission.RECORD_AUDIO] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                hasAudioPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val galleryPickerLauncher = rememberLauncherForActivityResult(
@@ -177,11 +201,19 @@ fun GuidedCameraRoute(
 
     if (!hasCameraPermission) {
         CameraPermissionGate(
+            showOpenSettingsShortcut = hasRequestedPermissions,
             onBack = onBackToPreparation,
             onRequestPermissions = {
                 permissionLauncher.launch(
                     arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
                 )
+            },
+            onOpenAppSettings = {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
             }
         )
     } else {
@@ -208,8 +240,10 @@ fun GuidedCameraRoute(
 
 @Composable
 private fun CameraPermissionGate(
+    showOpenSettingsShortcut: Boolean = false,
     onBack: () -> Unit,
-    onRequestPermissions: () -> Unit
+    onRequestPermissions: () -> Unit,
+    onOpenAppSettings: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -230,14 +264,25 @@ private fun CameraPermissionGate(
         Spacer(Modifier.height(16.dp))
         Text(
             text = "Autorisation Caméra & Micro requise",
-            style = MaterialTheme.typography.headlineMedium
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = "Short Film Maker utilise CameraX localement pour vous guider pendant le cadrage et enregistrer chaque prise sur votre téléphone.",
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
+        if (showOpenSettingsShortcut) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Si l'autorisation a été refusée précédemment, ouvrez les paramètres Android de l'application pour activer la caméra.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = CinemaGold,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = CinemaSurfaceElevated)) {
@@ -245,6 +290,12 @@ private fun CameraPermissionGate(
             }
             Button(onClick = onRequestPermissions, colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)) {
                 Text("Autoriser la caméra", fontWeight = FontWeight.Bold)
+            }
+        }
+        if (showOpenSettingsShortcut) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onOpenAppSettings) {
+                Text("Ouvrir les paramètres")
             }
         }
     }

@@ -5,6 +5,7 @@ import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.RenderJobRepository
+import com.shortfilm.domain.repository.SettingsRepository
 import com.shortfilm.domain.repository.TemplateRepository
 import com.shortfilm.engine.renderer.FilmRenderEngine
 import dagger.hilt.EntryPoint
@@ -24,6 +25,7 @@ interface AppQualificationEntryPoint {
     fun projectRepository(): ProjectRepository
     fun templateRepository(): TemplateRepository
     fun renderJobRepository(): RenderJobRepository
+    fun settingsRepository(): SettingsRepository
 }
 
 @HiltAndroidApp
