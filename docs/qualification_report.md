@@ -333,4 +333,4 @@ Exécutée après toutes les modifications de code/XML de la Phase 6 avec `app-d
   - `app/build/outputs/apk/release/app-release-unsigned.apk` : **`65 816 315` octets (`62,77 MiB <= 65 MiB`)**.
   - `app/build/outputs/bundle/release/app-release.aab` : **`55 512 306` octets (`52,94 MiB <= 55 MiB`)**, `face_detector_libs=[]`.
 - **Tests JVM `:app:testDebugUnitTest --no-parallel`** : **`BUILD SUCCESSFUL`** (`2` XMLs, `4` tests, `0` échec, `0` erreur, `0` ignoré).
-- **Matériel Xiaomi 13 Ultra** : `BundledVideoAssetsValidationAndroidTest` n'a pas été relancé après cette regénération des `18` aperçus car aucun appareil ADB n'était connecté (`adb devices -l` vide).
+- **Matériel Xiaomi 13 Ultra (`192.168.1.4:37959`, ADB Wi-Fi)** : `app-debug.apk` et `app-debug-androidTest.apk` fraîchement installés (`Success`) puis validation complète de tous les actifs vidéo embarqués par `BundledVideoAssetsValidationAndroidTest` : **`OK (1 test)`** en **`7.291s`**.
