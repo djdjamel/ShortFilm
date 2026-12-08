@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -146,6 +148,14 @@ fun GuidedCameraRoute(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
 
+    val galleryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importVideoForCurrentShot(uri.toString())
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (!hasCameraPermission || !hasAudioPermission) {
             permissionLauncher.launch(
@@ -186,7 +196,12 @@ fun GuidedCameraRoute(
             onRecordingError = viewModel::onRecordingError,
             onOpenTakePreview = viewModel::openTakePreview,
             onConsumeStatusMessage = viewModel::clearStatusMessage,
-            onDismissRecommendation = viewModel::dismissRecommendation
+            onDismissRecommendation = viewModel::dismissRecommendation,
+            onImportFromGallery = {
+                galleryPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                )
+            }
         )
     }
 }
@@ -247,7 +262,8 @@ private fun GuidedCameraScreen(
     onRecordingError: (String) -> Unit,
     onOpenTakePreview: (VideoTake) -> Unit,
     onConsumeStatusMessage: () -> Unit,
-    onDismissRecommendation: () -> Unit
+    onDismissRecommendation: () -> Unit,
+    onImportFromGallery: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -464,6 +480,8 @@ private fun GuidedCameraScreen(
             onDismissRecommendation = onDismissRecommendation,
             onOpenTakePreview = onOpenTakePreview,
             onExpandMovementGuide = { showExpandedMovementGuide = true },
+            isImportingTake = state.isImportingTake,
+            onImportFromGallery = onImportFromGallery,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -505,6 +523,8 @@ fun GuidedCameraHudLayout(
     onDismissRecommendation: () -> Unit,
     onOpenTakePreview: (VideoTake) -> Unit,
     onExpandMovementGuide: () -> Unit = {},
+    isImportingTake: Boolean = false,
+    onImportFromGallery: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val minDurationMs = activeTemplateShot.minSourceDurationMs
@@ -627,7 +647,10 @@ fun GuidedCameraHudLayout(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
                         Text(
                             text = "${activeProjectShot.takes.size} prise(s)",
                             style = MaterialTheme.typography.labelMedium,
@@ -643,6 +666,33 @@ fun GuidedCameraHudLayout(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                        if (!isRecording) {
+                            Row(
+                                modifier = Modifier
+                                    .testTag("camera_import_gallery_button")
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(CinemaSurfaceElevated)
+                                    .border(1.dp, CinemaOutline, RoundedCornerShape(10.dp))
+                                    .clickable(enabled = !isSaving && !isImportingTake) { onImportFromGallery() }
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VideoLibrary,
+                                    contentDescription = null,
+                                    tint = CinemaTeal,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (isImportingTake) "Import..." else "Galerie",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
 

@@ -1,5 +1,8 @@
 package com.shortfilm.feature.project
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,12 +34,14 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +53,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -279,9 +286,32 @@ fun ProjectPreparationRoute(
 ) {
     val project by viewModel.projectState.collectAsStateWithLifecycle()
     val interruptedJob by viewModel.latestInterruptedJob.collectAsStateWithLifecycle()
+    val isImportingTake by viewModel.isImportingTake.collectAsStateWithLifecycle()
+    val importStatusMessage by viewModel.importStatusMessage.collectAsStateWithLifecycle()
+    var pendingImportShotId by remember { mutableStateOf<String?>(null) }
+
+    val videoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val targetShotId = pendingImportShotId
+        pendingImportShotId = null
+        if (uri != null && targetShotId != null) {
+            viewModel.importVideoForShot(targetShotId, uri.toString())
+        }
+    }
+
     ProjectPreparationScreen(
         project = project,
         interruptedJob = interruptedJob,
+        isImportingTake = isImportingTake,
+        importStatusMessage = importStatusMessage,
+        onClearImportStatusMessage = viewModel::clearImportStatusMessage,
+        onImportVideoForShot = { shotId ->
+            pendingImportShotId = shotId
+            videoPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+            )
+        },
         onBack = onBack,
         onDeleteProject = { viewModel.deleteCurrentProject(onDeleted = onBack) },
         onSelectShotIndex = viewModel::selectShotIndex,
@@ -296,6 +326,10 @@ fun ProjectPreparationRoute(
 fun ProjectPreparationScreen(
     project: FilmProject?,
     interruptedJob: RenderJob? = null,
+    isImportingTake: Boolean = false,
+    importStatusMessage: String? = null,
+    onClearImportStatusMessage: () -> Unit = {},
+    onImportVideoForShot: (projectShotId: String) -> Unit = {},
     onBack: () -> Unit,
     onDeleteProject: () -> Unit,
     onSelectShotIndex: (Int) -> Unit,
@@ -307,6 +341,13 @@ fun ProjectPreparationScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val audioController = rememberAssetAudioController()
     var confirmDelete by remember { mutableStateOf(false) }
+
+    LaunchedEffect(importStatusMessage) {
+        if (importStatusMessage != null) {
+            snackbarHostState.showSnackbar(importStatusMessage)
+            onClearImportStatusMessage()
+        }
+    }
 
     if (confirmDelete && project != null) {
         AlertDialog(
@@ -729,6 +770,36 @@ fun ProjectPreparationScreen(
                                 text = "Objectif montage : ${DurationFormatters.formatMillisAsSeconds(activeTemplateShot.effectiveDurationMs(spec))}",
                                 containerColor = CinemaTeal.copy(alpha = 0.18f),
                                 contentColor = CinemaTeal
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { onImportVideoForShot(activeProjectShot.id) },
+                            enabled = !isImportingTake,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("import_gallery_video_button")
+                        ) {
+                            if (isImportingTake) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.VideoLibrary,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (isImportingTake) {
+                                    "Importation et analyse en cours..."
+                                } else {
+                                    "Importer une vidéo depuis la galerie"
+                                },
+                                maxLines = 1
                             )
                         }
 

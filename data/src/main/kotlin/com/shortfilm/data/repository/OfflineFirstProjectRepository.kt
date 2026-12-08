@@ -3,6 +3,7 @@ package com.shortfilm.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import androidx.core.graphics.scale
 import com.shortfilm.core.common.AppResult
 import com.shortfilm.core.common.Dispatcher
@@ -23,6 +24,7 @@ import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.model.ShotCaptureStatus
 import com.shortfilm.domain.model.VideoTake
 import com.shortfilm.domain.repository.ProjectRepository
+import com.shortfilm.engine.analyzer.SourceAnalyzer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +47,7 @@ class OfflineFirstProjectRepository @Inject constructor(
     private val templateDao: TemplateDao,
     private val synchronizer: AssetTemplateSynchronizer,
     private val preferencesDataSource: UserPreferencesDataSource,
+    private val sourceAnalyzer: SourceAnalyzer,
     @Dispatcher(SfDispatchers.IO) private val ioDispatcher: CoroutineDispatcher
 ) : ProjectRepository {
 
@@ -298,6 +301,67 @@ class OfflineFirstProjectRepository @Inject constructor(
             )
         } catch (e: Exception) {
             AppResult.Error("Impossible d'enregistrer la prise: ${e.message}", e)
+        }
+    }
+
+    override suspend fun importTakeFromContentUri(
+        projectId: String,
+        projectShotId: String,
+        contentUri: String
+    ): AppResult<VideoTake> = withContext(ioDispatcher) {
+        val project = getProjectById(projectId)
+            ?: return@withContext AppResult.Error("Projet introuvable pour l'importation.")
+        val projectShot = project.shots.firstOrNull { it.id == projectShotId }
+            ?: return@withContext AppResult.Error("Plan introuvable pour l'importation.")
+
+        val parsedUri = runCatching { Uri.parse(contentUri) }.getOrNull()
+            ?: return@withContext AppResult.Error("URI vidéo invalide.")
+        val targetFile = File(prepareNextTakeFilePath(projectId, projectShotId))
+
+        try {
+            val inputStream = if (parsedUri.scheme.equals("file", ignoreCase = true) && !parsedUri.path.isNullOrBlank()) {
+                File(parsedUri.path!!).takeIf { it.exists() }?.inputStream()
+            } else {
+                context.contentResolver.openInputStream(parsedUri)
+            } ?: return@withContext AppResult.Error("Impossible d'ouvrir la vidéo sélectionnée.")
+
+            val copyResult = inputStream.use { stream ->
+                ImportedVideoValidator.copyStreamToTarget(stream, targetFile)
+            }
+            if (copyResult is AppResult.Error) {
+                return@withContext copyResult
+            }
+
+            val inspection = ImportedVideoValidator.inspectVideoFile(targetFile)
+            if (inspection is AppResult.Error) {
+                runCatching { targetFile.delete() }
+                return@withContext inspection
+            }
+
+            val templateShot = projectShot.templateShot
+            val analysis = sourceAnalyzer.evaluateTakeQuality(
+                videoFilePath = targetFile.absolutePath,
+                targetDurationMs = templateShot.effectiveDurationMs(project.activeProfileSpec),
+                weights = templateShot.scoringWeights,
+                expectedMovement = templateShot.cameraMovement,
+                framingGuide = templateShot.framingGuide,
+                shotType = templateShot.shotType
+            )
+            val computedScore = (analysis.windowScore * 100f).coerceIn(0f, 100f)
+
+            val registered = registerRecordedTake(
+                projectId = projectId,
+                projectShotId = projectShotId,
+                videoFilePath = targetFile.absolutePath,
+                qualityScore = computedScore
+            )
+            if (registered is AppResult.Error) {
+                runCatching { targetFile.delete() }
+            }
+            registered
+        } catch (e: Exception) {
+            runCatching { targetFile.delete() }
+            AppResult.Error("Impossible d'importer la vidéo : ${e.message}", e)
         }
     }
 

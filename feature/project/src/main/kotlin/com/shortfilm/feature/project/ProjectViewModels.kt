@@ -9,11 +9,14 @@ import com.shortfilm.domain.model.RenderProfile
 import com.shortfilm.domain.repository.ProjectRepository
 import com.shortfilm.domain.repository.RenderJobRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.shortfilm.core.common.AppResult
 import javax.inject.Inject
 
 data class MyFilmsUiState(
@@ -64,6 +67,36 @@ class ProjectPreparationViewModel @Inject constructor(
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue = null
             )
+
+    private val _isImportingTake = MutableStateFlow(false)
+    val isImportingTake: StateFlow<Boolean> = _isImportingTake.asStateFlow()
+
+    private val _importStatusMessage = MutableStateFlow<String?>(null)
+    val importStatusMessage: StateFlow<String?> = _importStatusMessage.asStateFlow()
+
+    fun clearImportStatusMessage() {
+        _importStatusMessage.value = null
+    }
+
+    fun importVideoForShot(projectShotId: String, contentUri: String) {
+        if (_isImportingTake.value) return
+        viewModelScope.launch {
+            _isImportingTake.value = true
+            try {
+                when (val result = projectRepository.importTakeFromContentUri(projectId, projectShotId, contentUri)) {
+                    is AppResult.Success -> {
+                        val scoreInt = result.data.qualityScore?.toInt() ?: 0
+                        _importStatusMessage.value = "Vidéo importée : Take ${result.data.takeNumber} (${scoreInt}%)"
+                    }
+                    is AppResult.Error -> {
+                        _importStatusMessage.value = result.message
+                    }
+                }
+            } finally {
+                _isImportingTake.value = false
+            }
+        }
+    }
 
     fun selectShotIndex(index: Int) {
         viewModelScope.launch {

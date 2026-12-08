@@ -95,32 +95,13 @@ class SourceAnalyzer @Inject constructor(
                 ?: sourceDurationMsHint
 
             if (actualDurationMs > targetDurationMs) {
-                val distinctFrames = VideoFrameSampler.sampleDistinctFrames(
+                samples += extractSamples(
                     file = file,
                     retriever = retriever,
-                    actualDurationMs = actualDurationMs
+                    actualDurationMs = actualDurationMs,
+                    framingGuide = framingGuide,
+                    shotType = shotType
                 )
-                var prevLumaGrid: IntArray? = null
-                distinctFrames.forEach { sampled ->
-                    val subjectBox = sampled.bitmap?.let { bmp ->
-                        try {
-                            MlKitSubjectFramingDetector.detectPrimaryBox(bmp)
-                        } finally {
-                            bmp.recycle()
-                        }
-                    }
-                    samples += buildFrameMetrics(
-                        luma = sampled.lumaGrid64,
-                        meanLuma = sampled.meanLuma,
-                        timestampMs = sampled.actualTimestampMs,
-                        deltaTimeMs = sampled.deltaTimeMs,
-                        prevLuma = prevLumaGrid,
-                        framingGuide = framingGuide,
-                        shotType = shotType,
-                        detectedSubjectBox = subjectBox
-                    )
-                    prevLumaGrid = sampled.lumaGrid64
-                }
             }
         } catch (_: Exception) {
             // Fallback géré explicitement par OptimalWindowSelector (INSUFFICIENT_DATA si < 3 échantillons)
@@ -137,6 +118,101 @@ class SourceAnalyzer @Inject constructor(
         )
         cache[key] = selected
         selected
+    }
+
+    /**
+     * Evaluates overall framing, exposure, sharpness and motion quality across the whole take,
+     * even when the source duration is shorter than or equal to [targetDurationMs].
+     */
+    suspend fun evaluateTakeQuality(
+        videoFilePath: String,
+        targetDurationMs: Long,
+        weights: ScoringWeights,
+        expectedMovement: CameraMovement,
+        framingGuide: FramingGuide,
+        shotType: ShotType = ShotType.MEDIUM
+    ): SelectedWindowResult = withContext(defaultDispatcher) {
+        val file = File(videoFilePath)
+        if (!file.exists()) {
+            return@withContext OptimalWindowSelector.selectBestWindow(
+                sourceDurationMs = 500L,
+                targetDurationMs = targetDurationMs,
+                weights = weights,
+                expectedMovement = expectedMovement,
+                samples = emptyList()
+            )
+        }
+
+        val retriever = MediaMetadataRetriever()
+        val samples = mutableListOf<FrameSampleMetrics>()
+        var actualDurationMs = 0L
+
+        try {
+            retriever.setDataSource(file.absolutePath)
+            actualDurationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()
+                ?.takeIf { it > 0L }
+                ?: 0L
+
+            if (actualDurationMs >= 500L) {
+                samples += extractSamples(
+                    file = file,
+                    retriever = retriever,
+                    actualDurationMs = actualDurationMs,
+                    framingGuide = framingGuide,
+                    shotType = shotType
+                )
+            }
+        } catch (_: Exception) {
+            // Fallback géré explicitement par OptimalWindowSelector (INSUFFICIENT_DATA si < 3 échantillons)
+        } finally {
+            runCatching { retriever.release() }
+        }
+
+        OptimalWindowSelector.selectBestWindow(
+            sourceDurationMs = actualDurationMs.coerceAtLeast(500L),
+            targetDurationMs = targetDurationMs,
+            weights = weights,
+            expectedMovement = expectedMovement,
+            samples = samples
+        )
+    }
+
+    private fun extractSamples(
+        file: File,
+        retriever: MediaMetadataRetriever,
+        actualDurationMs: Long,
+        framingGuide: FramingGuide,
+        shotType: ShotType
+    ): List<FrameSampleMetrics> {
+        val distinctFrames = VideoFrameSampler.sampleDistinctFrames(
+            file = file,
+            retriever = retriever,
+            actualDurationMs = actualDurationMs
+        )
+        val collected = ArrayList<FrameSampleMetrics>(distinctFrames.size)
+        var prevLumaGrid: IntArray? = null
+        distinctFrames.forEach { sampled ->
+            val subjectBox = sampled.bitmap?.let { bmp ->
+                try {
+                    MlKitSubjectFramingDetector.detectPrimaryBox(bmp)
+                } finally {
+                    bmp.recycle()
+                }
+            }
+            collected += buildFrameMetrics(
+                luma = sampled.lumaGrid64,
+                meanLuma = sampled.meanLuma,
+                timestampMs = sampled.actualTimestampMs,
+                deltaTimeMs = sampled.deltaTimeMs,
+                prevLuma = prevLumaGrid,
+                framingGuide = framingGuide,
+                shotType = shotType,
+                detectedSubjectBox = subjectBox
+            )
+            prevLumaGrid = sampled.lumaGrid64
+        }
+        return collected
     }
 
     private fun buildFrameMetrics(

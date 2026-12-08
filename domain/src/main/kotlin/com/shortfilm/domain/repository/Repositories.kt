@@ -49,6 +49,11 @@ interface ProjectRepository {
         videoFilePath: String,
         qualityScore: Float?
     ): AppResult<VideoTake>
+    suspend fun importTakeFromContentUri(
+        projectId: String,
+        projectShotId: String,
+        contentUri: String
+    ): AppResult<VideoTake>
     suspend fun selectPreferredTake(
         projectId: String,
         projectShotId: String,

@@ -27,7 +27,8 @@ data class GuidedCameraUiState(
     val capabilities: DeviceCapabilities? = null,
     val previewingTake: VideoTake? = null,
     val statusMessage: String? = null,
-    val lastTakeRecommendation: ShotRecommendation? = null
+    val lastTakeRecommendation: ShotRecommendation? = null,
+    val isImportingTake: Boolean = false
 ) {
     val activeProjectShot: ProjectShot?
         get() = project?.shots?.getOrNull(
@@ -49,6 +50,7 @@ class GuidedCameraViewModel @Inject constructor(
     private val previewingTakeFlow = MutableStateFlow<VideoTake?>(null)
     private val statusMessageFlow = MutableStateFlow<String?>(null)
     private val recommendationFlow = MutableStateFlow<ShotRecommendation?>(null)
+    private val isImportingFlow = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
@@ -61,12 +63,15 @@ class GuidedCameraViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<GuidedCameraUiState> = combine(
-        projectRepository.observeProjectById(projectId),
-        capabilitiesFlow,
-        previewingTakeFlow,
+        combine(
+            projectRepository.observeProjectById(projectId),
+            capabilitiesFlow,
+            previewingTakeFlow
+        ) { project, caps, previewTake -> Triple(project, caps, previewTake) },
         statusMessageFlow,
-        recommendationFlow
-    ) { project, caps, previewTake, msg, rec ->
+        recommendationFlow,
+        isImportingFlow
+    ) { (project, caps, previewTake), msg, rec, isImporting ->
         val safeIdx = if (project != null && project.shots.isNotEmpty()) {
             project.currentShotIndex.coerceIn(0, project.shots.lastIndex)
         } else {
@@ -78,7 +83,8 @@ class GuidedCameraViewModel @Inject constructor(
             capabilities = caps,
             previewingTake = previewTake,
             statusMessage = msg,
-            lastTakeRecommendation = rec
+            lastTakeRecommendation = rec,
+            isImportingTake = isImporting
         )
     }.stateIn(
         scope = viewModelScope,
@@ -122,6 +128,31 @@ class GuidedCameraViewModel @Inject constructor(
 
     fun onRecordingError(message: String) {
         statusMessageFlow.value = message
+    }
+
+    fun importVideoForCurrentShot(contentUri: String) {
+        if (isImportingFlow.value) return
+        val state = uiState.value
+        val project = state.project ?: return
+        val shot = state.activeProjectShot ?: return
+
+        viewModelScope.launch {
+            isImportingFlow.value = true
+            try {
+                when (val res = projectRepository.importTakeFromContentUri(project.id, shot.id, contentUri)) {
+                    is AppResult.Success -> {
+                        val scoreInt = res.data.qualityScore?.toInt() ?: 0
+                        recommendationFlow.value = null
+                        statusMessageFlow.value = "Vidéo importée : Take ${res.data.takeNumber} (${scoreInt}%)"
+                    }
+                    is AppResult.Error -> {
+                        statusMessageFlow.value = res.message
+                    }
+                }
+            } finally {
+                isImportingFlow.value = false
+            }
+        }
     }
 
     fun clearStatusMessage() {
