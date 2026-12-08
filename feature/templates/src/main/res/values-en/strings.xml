@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="templates_catalog_title">Templates Library</string>
+    <string name="templates_catalog_subtitle">Each template defines a full narrative, shot framing, and editing recipe.</string>
+    <string name="templates_filter_all">All</string>
+    <string name="templates_packs_title">Downloadable Packs (WorkManager)</string>
+    <string name="templates_pack_sync_downloading">Syncing (%1$s)…</string>
+    <string name="templates_pack_sync_completed">Latest pack installed (%1$d template)</string>
+    <string name="templates_pack_sync_failed">Error: %1$s</string>
+    <string name="templates_pack_sync_idle">Install additional storylines locally.</string>
+    <string name="templates_pack_count">%1$d template(s)</string>
+    <string name="templates_pack_source_offline">Offline</string>
+    <string name="templates_pack_source_https">HTTPS</string>
+    <string name="templates_pack_installed">Installed</string>
+    <string name="templates_pack_syncing">Syncing…</string>
+    <string name="templates_pack_download">Download</string>
+    <string name="templates_cd_thumbnail">%1$s thumbnail</string>
+    <string name="templates_badge_duration_profile">%1$ds · %2$s</string>
+    <string name="templates_badge_scenes_shots">%1$d scenes · %2$d shots</string>
+    <string name="templates_creating_project">Creating project…</string>
+    <string name="templates_prepare_film">Prepare this film (%1$d shots)</string>
+    <string name="templates_loading">Loading template…</string>
+    <string name="templates_cd_back">Back</string>
+    <string name="templates_detail_meta">%1$s · %2$d scenes · %3$d shots</string>
+    <string name="templates_section_render_profile">1. Style &amp; Render profile</string>
+    <string name="templates_badge_duration">Duration: %1$ds</string>
+    <string name="templates_badge_lut">LUT: %1$s</string>
+    <string name="templates_audio_stop">Stop</string>
+    <string name="templates_audio_listen">Listen</string>
+    <string name="templates_section_experience_mode">2. Guidance level</string>
+    <string name="templates_section_aspect_ratio">3. Frame aspect ratio</string>
+    <string name="templates_conditions_title">Recommended conditions</string>
+    <string name="templates_breakdown_title">Story breakdown (Film → Scenes → Shots)</string>
+    <string name="templates_shot_title_fmt">Shot %1$02d · %2$s</string>
+    <string name="templates_shot_type_movement">%1$s · %2$s</string>
+    <string name="templates_shot_edited_duration">Edited: %1$s</string>
+    <string name="templates_shot_min_record">Record ≥ %1$s</string>
+    <string name="templates_preview_cd">Template preview</string>
+    <string name="templates_preview_offline_placeholder">Offline video preview</string>
+    <string name="templates_preview_offline_badge">OFFLINE DEMO</string>
+    <string name="templates_preview_play">Play</string>
+    <string name="templates_preview_pause">Pause</string>
+    <string name="templates_preview_unmute">Unmute</string>
+    <string name="templates_preview_mute">Mute</string>
+</resources>

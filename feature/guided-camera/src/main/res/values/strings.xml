@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="camera_permission_title">Autorisation Caméra &amp; Micro requise</string>
+    <string name="camera_permission_rationale">Short Film Maker utilise CameraX localement pour vous guider pendant le cadrage et enregistrer chaque prise sur votre téléphone.</string>
+    <string name="camera_permission_settings_hint">Si l\'autorisation a été refusée précédemment, ouvrez les paramètres Android de l\'application pour activer la caméra.</string>
+    <string name="camera_action_back">Retour</string>
+    <string name="camera_action_allow">Autoriser la caméra</string>
+    <string name="camera_action_open_settings">Ouvrir les paramètres</string>
+    <string name="camera_init_error">Initialisation caméra impossible : %1$s</string>
+    <string name="camera_preparing_viewfinder">Préparation du viseur…</string>
+    <string name="camera_shot_heading_short">%1$02d · %2$s (%3$s)</string>
+    <string name="camera_takes_count">%1$d prise(s)</string>
+    <string name="camera_importing_short">Import…</string>
+    <string name="camera_import_gallery_chip">Galerie</string>
+    <string name="camera_action_next">Suivant</string>
+    <string name="camera_action_finish">Terminer</string>
+    <string name="camera_cd_back_to_studio">Retour au plateau</string>
+    <string name="camera_cd_previous_shot">Plan précédent</string>
+    <string name="camera_shot_counter">PLAN %1$02d / %2$02d</string>
+    <string name="camera_cd_next_shot">Plan suivant</string>
+    <string name="camera_cd_toggle_guide">Afficher/Masquer le guide</string>
+    <string name="camera_cd_switch_lens">Changer de caméra</string>
+    <string name="camera_coaching_ready">Cadrage prêt · maintenez le mouvement</string>
+    <string name="camera_subject_default">Sujet</string>
+    <string name="camera_score_percent">%1$d%%</string>
+    <string name="camera_rec_valid_take">✓ Prise valide (%1$s)</string>
+    <string name="camera_rec_timer">REC %1$s / %2$s</string>
+    <string name="camera_rec_target_hint">Conseillé : %1$s · Montage : %2$s</string>
+    <string name="camera_take_badge_cd">Take %1$d</string>
+    <string name="camera_take_pill_label">T%1$d · %2$s</string>
+    <string name="camera_take_selected_cd">Retenue</string>
+    <string name="camera_recommendation_limited">Analyse limitée</string>
+    <string name="camera_recommendation_assistant">Smart Shot Assistant · %1$s</string>
+    <string name="camera_recommendation_ok">Compris</string>
+
+    <string name="camera_guide_replay_cd">Rejouer la démonstration</string>
+    <string name="camera_guide_expand_cd">Agrandir la démonstration</string>
+    <string name="camera_guide_dialog_subtitle">%1$s · %2$s</string>
+    <string name="camera_guide_close_cd">Fermer l\'aperçu</string>
+    <string name="camera_guide_framing_grid_chip">Grille de cadrage</string>
+    <string name="camera_guide_format_hint">Format 1:1 · Lecture unique + Rejouer</string>
+
+    <string name="camera_take_dialog_title">Take %1$d</string>
+    <string name="camera_take_dialog_quality">Qualité %1$d%%</string>
+    <string name="camera_take_dialog_close_cd">Fermer</string>
+    <string name="camera_take_dialog_delete">Supprimer</string>
+    <string name="camera_take_dialog_selected">Prise retenue</string>
+    <string name="camera_take_dialog_select">Retenir cette prise</string>
+
+    <string name="camera_status_recorded">Take %1$d enregistrée (%2$d%% · %3$s)</string>
+    <string name="camera_status_imported">Vidéo importée : Take %1$d (%2$d%%)</string>
+    <string name="camera_status_preferred">Take %1$d définie comme prise retenue</string>
+    <string name="camera_status_deleted">Take %1$d supprimée</string>
+</resources>

@@ -84,6 +84,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -263,13 +264,13 @@ private fun CameraPermissionGate(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "Autorisation Caméra & Micro requise",
+            text = stringResource(R.string.camera_permission_title),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Short Film Maker utilise CameraX localement pour vous guider pendant le cadrage et enregistrer chaque prise sur votre téléphone.",
+            text = stringResource(R.string.camera_permission_rationale),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -277,7 +278,7 @@ private fun CameraPermissionGate(
         if (showOpenSettingsShortcut) {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Si l'autorisation a été refusée précédemment, ouvrez les paramètres Android de l'application pour activer la caméra.",
+                text = stringResource(R.string.camera_permission_settings_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = CinemaGold,
                 textAlign = TextAlign.Center
@@ -286,16 +287,16 @@ private fun CameraPermissionGate(
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = CinemaSurfaceElevated)) {
-                Text("Retour", color = Color.White)
+                Text(stringResource(R.string.camera_action_back), color = Color.White)
             }
             Button(onClick = onRequestPermissions, colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)) {
-                Text("Autoriser la caméra", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.camera_action_allow), fontWeight = FontWeight.Bold)
             }
         }
         if (showOpenSettingsShortcut) {
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onOpenAppSettings) {
-                Text("Ouvrir les paramètres")
+                Text(stringResource(R.string.camera_action_open_settings))
             }
         }
     }
@@ -370,8 +371,32 @@ private fun GuidedCameraScreen(
 
     LaunchedEffect(state.statusMessage) {
         val msg = state.statusMessage
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+        if (msg != null) {
+            val resolved = when (msg) {
+                is CameraStatusMessage.Recorded -> context.getString(
+                    R.string.camera_status_recorded,
+                    msg.takeNumber,
+                    msg.scorePct,
+                    msg.recommendationLabel
+                )
+                is CameraStatusMessage.Imported -> context.getString(
+                    R.string.camera_status_imported,
+                    msg.takeNumber,
+                    msg.scorePct
+                )
+                is CameraStatusMessage.PreferredSelected -> context.getString(
+                    R.string.camera_status_preferred,
+                    msg.takeNumber
+                )
+                is CameraStatusMessage.Deleted -> context.getString(
+                    R.string.camera_status_deleted,
+                    msg.takeNumber
+                )
+                is CameraStatusMessage.RawError -> msg.message
+            }
+            if (resolved.isNotBlank()) {
+                snackbarHostState.showSnackbar(resolved)
+            }
             onConsumeStatusMessage()
         }
     }
@@ -414,7 +439,7 @@ private fun GuidedCameraScreen(
                 useFrontCamera = isFrontCamera
             )
         }.onFailure { e ->
-            onRecordingError("Initialisation caméra impossible : ${e.message}")
+            onRecordingError(context.getString(R.string.camera_init_error, e.message.orEmpty()))
         }
     }
 
@@ -425,7 +450,7 @@ private fun GuidedCameraScreen(
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            Text("Préparation du viseur...", color = Color.White)
+            Text(stringResource(R.string.camera_preparing_viewfinder), color = Color.White)
         }
         return
     }
@@ -434,7 +459,8 @@ private fun GuidedCameraScreen(
 
     if (showExpandedMovementGuide) {
         MovementVideoPreviewDialog(
-            shotTitle = "%02d · %s (%s)".format(
+            shotTitle = stringResource(
+                R.string.camera_shot_heading_short,
                 state.activeShotIndex + 1,
                 activeTemplateShot.title,
                 activeTemplateShot.shotType.labelFr
@@ -556,7 +582,6 @@ fun GuidedCameraHudLayout(
     reachedMinDuration: Boolean,
     canSwitchLens: Boolean,
     isReferenceVisible: Boolean,
-    isExpandedGuideOpen: Boolean = false,
     isFrontCamera: Boolean,
     zoomPresets: List<LensZoomPreset>,
     currentZoomRatio: Float,
@@ -573,10 +598,11 @@ fun GuidedCameraHudLayout(
     onShutterClick: () -> Unit,
     onDismissRecommendation: () -> Unit,
     onOpenTakePreview: (VideoTake) -> Unit,
+    modifier: Modifier = Modifier,
+    isExpandedGuideOpen: Boolean = false,
     onExpandMovementGuide: () -> Unit = {},
     isImportingTake: Boolean = false,
-    onImportFromGallery: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onImportFromGallery: () -> Unit = {}
 ) {
     val minDurationMs = activeTemplateShot.minSourceDurationMs
     Column(
@@ -703,7 +729,7 @@ fun GuidedCameraHudLayout(
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            text = "${activeProjectShot.takes.size} prise(s)",
+                            text = stringResource(R.string.camera_takes_count, activeProjectShot.takes.size),
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White.copy(alpha = 0.8f),
                             maxLines = 1,
@@ -737,7 +763,9 @@ fun GuidedCameraHudLayout(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = if (isImportingTake) "Import..." else "Galerie",
+                                    text = stringResource(
+                                        if (isImportingTake) R.string.camera_importing_short else R.string.camera_import_gallery_chip
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White,
                                     maxLines = 1,
@@ -767,7 +795,7 @@ fun GuidedCameraHudLayout(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Suivant",
+                                    text = stringResource(R.string.camera_action_next),
                                     color = if (activeProjectShot.isCaptured) Color.Black else Color.White,
                                     maxLines = 1,
                                     softWrap = false
@@ -785,7 +813,7 @@ fun GuidedCameraHudLayout(
                                 colors = ButtonDefaults.buttonColors(containerColor = CinemaGold),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
-                                Text("Terminer", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.camera_action_finish), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -820,7 +848,7 @@ private fun TopDirectorBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour au plateau", tint = Color.White)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.camera_cd_back_to_studio), tint = Color.White)
         }
 
         Row(
@@ -834,7 +862,7 @@ private fun TopDirectorBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
-                    contentDescription = "Plan précédent",
+                    contentDescription = stringResource(R.string.camera_cd_previous_shot),
                     tint = if (!isRecording && shotIndex > 0) Color.White else Color.White.copy(alpha = 0.3f)
                 )
             }
@@ -843,7 +871,7 @@ private fun TopDirectorBar(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "PLAN %02d / %02d".format(shotIndex + 1, totalShots),
+                    text = stringResource(R.string.camera_shot_counter, shotIndex + 1, totalShots),
                     style = MaterialTheme.typography.labelMedium,
                     color = CinemaGold,
                     fontWeight = FontWeight.Bold
@@ -862,7 +890,7 @@ private fun TopDirectorBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                    contentDescription = "Plan suivant",
+                    contentDescription = stringResource(R.string.camera_cd_next_shot),
                     tint = if (!isRecording && shotIndex < totalShots - 1) Color.White else Color.White.copy(alpha = 0.3f)
                 )
             }
@@ -872,7 +900,7 @@ private fun TopDirectorBar(
             IconButton(onClick = onToggleReference) {
                 Icon(
                     imageVector = if (isReferenceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    contentDescription = "Afficher/Masquer le guide",
+                    contentDescription = stringResource(R.string.camera_cd_toggle_guide),
                     tint = CinemaTeal
                 )
             }
@@ -883,7 +911,7 @@ private fun TopDirectorBar(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Cameraswitch,
-                        contentDescription = "Changer de caméra",
+                        contentDescription = stringResource(R.string.camera_cd_switch_lens),
                         tint = Color.White
                     )
                 }
@@ -897,7 +925,7 @@ private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
     val bannerColor = if (telemetry.isWarning) Color(0xCC5A1E1E) else Color(0xBF102825)
     val accent = if (telemetry.isWarning) Color(0xFFFF8A80) else CinemaTeal
     val coachingText = telemetry.coachingMessageFr.ifBlank {
-        "Cadrage prêt · maintenez le mouvement"
+        stringResource(R.string.camera_coaching_ready)
     }
 
     Column(
@@ -944,7 +972,7 @@ private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
                         CinemaTeal
                     }
                     CinemaBadge(
-                        text = telemetry.subjectKindFr ?: "Sujet",
+                        text = telemetry.subjectKindFr ?: stringResource(R.string.camera_subject_default),
                         containerColor = subjectColor.copy(alpha = 0.25f),
                         contentColor = subjectColor
                     )
@@ -952,7 +980,7 @@ private fun Level2TelemetryStrip(telemetry: LiveAssistanceTelemetry) {
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "${telemetry.liveQualityScore.toInt().coerceIn(0, 100)}%",
+                text = stringResource(R.string.camera_score_percent, telemetry.liveQualityScore.toInt().coerceIn(0, 100)),
                 style = MaterialTheme.typography.labelMedium,
                 color = accent,
                 fontWeight = FontWeight.Bold,
@@ -1010,7 +1038,12 @@ private fun ReferenceInstructionPipCard(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = "%02d · %s (%s)".format(shotOrderIndex + 1, title, shotTypeLabel),
+                text = stringResource(
+                    R.string.camera_shot_heading_short,
+                    shotOrderIndex + 1,
+                    title,
+                    shotTypeLabel
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
                 maxLines = 1,
@@ -1053,12 +1086,20 @@ private fun RecordingDurationGuidanceBar(
             Text(
                 text = if (isRecording) {
                     if (reachedMinDuration) {
-                        "✓ Prise valide (${DurationFormatters.formatMillisAsSeconds(elapsedMs)})"
+                        stringResource(R.string.camera_rec_valid_take, DurationFormatters.formatMillisAsSeconds(elapsedMs))
                     } else {
-                        "REC ${DurationFormatters.formatMillisAsSeconds(elapsedMs)} / ${DurationFormatters.formatMillisAsSeconds(minSourceDurationMs)}"
+                        stringResource(
+                            R.string.camera_rec_timer,
+                            DurationFormatters.formatMillisAsSeconds(elapsedMs),
+                            DurationFormatters.formatMillisAsSeconds(minSourceDurationMs)
+                        )
                     }
                 } else {
-                    "Conseillé : ${DurationFormatters.formatMillisAsSeconds(minSourceDurationMs)} · Montage : ${DurationFormatters.formatMillisAsSeconds(usableDurationMs)}"
+                    stringResource(
+                        R.string.camera_rec_target_hint,
+                        DurationFormatters.formatMillisAsSeconds(minSourceDurationMs),
+                        DurationFormatters.formatMillisAsSeconds(usableDurationMs)
+                    )
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = when {
@@ -1117,7 +1158,7 @@ private fun TakesHorizontalStrip(
                 bitmap?.let { bmp ->
                     Image(
                         bitmap = bmp,
-                        contentDescription = "Take ${take.takeNumber}",
+                        contentDescription = stringResource(R.string.camera_take_badge_cd, take.takeNumber),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1136,7 +1177,11 @@ private fun TakesHorizontalStrip(
                         .align(Alignment.Center)
                 )
                 Text(
-                    text = "T${take.takeNumber} · ${DurationFormatters.formatMillisAsSeconds(take.durationMs)}",
+                    text = stringResource(
+                        R.string.camera_take_pill_label,
+                        take.takeNumber,
+                        DurationFormatters.formatMillisAsSeconds(take.durationMs)
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -1146,7 +1191,7 @@ private fun TakesHorizontalStrip(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Retenue",
+                        contentDescription = stringResource(R.string.camera_take_selected_cd),
                         tint = CinemaGold,
                         modifier = Modifier
                             .size(16.dp)
@@ -1192,7 +1237,11 @@ private fun SmartShotRecommendationBanner(
     val isNeutralInfo = recommendation == ShotRecommendation.INSUFFICIENT_DATA
     val accentColor = if (isNeutralInfo) CinemaTeal else CinemaGold
     val bgColor = if (isNeutralInfo) Color(0xE6102A2E) else Color(0xE63D2508)
-    val prefix = if (isNeutralInfo) "Analyse limitée" else "Smart Shot Assistant · ${recommendation.labelFr}"
+    val prefix = if (isNeutralInfo) {
+        stringResource(R.string.camera_recommendation_limited)
+    } else {
+        stringResource(R.string.camera_recommendation_assistant, recommendation.labelFr)
+    }
 
     Row(
         modifier = Modifier
@@ -1222,7 +1271,7 @@ private fun SmartShotRecommendationBanner(
             colors = ButtonDefaults.buttonColors(containerColor = accentColor),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
         ) {
-            Text("Compris", color = Color.Black, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.camera_recommendation_ok), color = Color.Black, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

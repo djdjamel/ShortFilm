@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="settings_title">Profil &amp; Préférences</string>
+    <string name="settings_subtitle">Paramètres par défaut et capacités caméra détectées sur cet appareil.</string>
+    <string name="settings_hardware_title">Diagnostic Matériel · %1$s</string>
+    <string name="settings_profile_tier">Profil %1$s</string>
+    <string name="settings_free_storage_gb">%1$d Go libres</string>
+    <string name="settings_4k_yes">4K UHD : Oui</string>
+    <string name="settings_4k_no">4K UHD : Non</string>
+    <string name="settings_fps_4k60">60 fps : 1080p &amp; 4K vérifié</string>
+    <string name="settings_fps_1080p60">60 fps : 1080p vérifié</string>
+    <string name="settings_fps_yes">60 fps : Oui</string>
+    <string name="settings_fps_fallback">60 fps : Fallback 30 fps</string>
+    <string name="settings_stab_hw">Stabilisation : Active</string>
+    <string name="settings_stab_sw">Stabilisation : Logicielle</string>
+    <string name="settings_zoom_presets">Zoom : %1$s</string>
+    <string name="settings_experience_mode_title">Mode d\'expérience par défaut</string>
+    <string name="settings_render_profile_title">Profil de rendu privilégié</string>
+    <string name="settings_aspect_ratio_title">Format de cadrage par défaut</string>
+    <string name="settings_storage_title">Stockage local &amp; Prises multiples</string>
+    <string name="settings_keep_takes_title">Conserver toutes les prises (Takes)</string>
+    <string name="settings_keep_takes_subtitle">Permet de comparer et remplacer un plan après le tournage.</string>
+    <string name="settings_clear_cache_button">Nettoyer le cache et les rendus temporaires</string>
+    <string name="settings_packs_title">Packs téléchargeables (%1$d/%2$d installés)</string>
+    <string name="settings_pack_installed">Installé localement</string>
+    <string name="settings_pack_ready">Prêt au téléchargement</string>
+    <string name="settings_pack_status_ok">OK</string>
+    <string name="settings_pack_status_sync">Sync…</string>
+    <string name="settings_pack_action_install">Installer</string>
+    <string name="settings_privacy_title">Guide de démarrage &amp; Confidentialité</string>
+    <string name="settings_privacy_summary">Version %1$s · Traitement 100 %% local : vos prises vidéo, montages et exports restent sur votre appareil et ne sont envoyés vers aucun serveur.</string>
+    <string name="settings_replay_onboarding_button">Revoir le guide de démarrage</string>
+</resources>

@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,9 +91,9 @@ fun SettingsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Profil & Préférences", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = "Paramètres par défaut et capacités caméra détectées sur cet appareil.",
+                    text = stringResource(R.string.settings_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -101,15 +102,15 @@ fun SettingsScreen(
 
         capabilities?.let { caps ->
             item {
-                SettingsCard(title = "Diagnostic Matériel · ${caps.deviceModel}") {
+                SettingsCard(title = stringResource(R.string.settings_hardware_title, caps.deviceModel)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CinemaBadge(
-                            text = "Profil ${caps.tier.labelFr}",
+                            text = stringResource(R.string.settings_profile_tier, caps.tier.labelFr),
                             containerColor = CinemaGold.copy(alpha = 0.22f),
                             contentColor = CinemaGold
                         )
                         CinemaBadge(
-                            text = "${caps.availableStorageMb / 1024} Go libres",
+                            text = stringResource(R.string.settings_free_storage_gb, caps.availableStorageMb / 1024),
                             containerColor = CinemaTeal.copy(alpha = 0.18f),
                             contentColor = CinemaTeal
                         )
@@ -123,23 +124,29 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        CinemaBadge(if (caps.supports4K) "4K UHD : Oui" else "4K UHD : Non")
-                        val fpsLabel = when {
-                            caps.supports4K60Fps -> "60 fps : 1080p & 4K vérifié"
-                            caps.supports1080p60Fps -> "60 fps : 1080p vérifié"
-                            caps.supports60Fps -> "60 fps : Oui"
-                            else -> "60 fps : Fallback 30 fps"
-                        }
+                        CinemaBadge(stringResource(if (caps.supports4K) R.string.settings_4k_yes else R.string.settings_4k_no))
+                        val fpsLabel = stringResource(
+                            when {
+                                caps.supports4K60Fps -> R.string.settings_fps_4k60
+                                caps.supports1080p60Fps -> R.string.settings_fps_1080p60
+                                caps.supports60Fps -> R.string.settings_fps_yes
+                                else -> R.string.settings_fps_fallback
+                            }
+                        )
                         CinemaBadge(fpsLabel)
-                        CinemaBadge(if (caps.supportsVideoStabilization) "Stabilisation : Active" else "Stabilisation : Logicielle")
-                        CinemaBadge("Zoom : ${caps.zoomPresets.joinToString("/") { it.label }}")
+                        CinemaBadge(
+                            stringResource(if (caps.supportsVideoStabilization) R.string.settings_stab_hw else R.string.settings_stab_sw)
+                        )
+                        CinemaBadge(
+                            stringResource(R.string.settings_zoom_presets, caps.zoomPresets.joinToString("/") { it.label })
+                        )
                     }
                 }
             }
         }
 
         item {
-            SettingsCard(title = "Mode d'expérience par défaut") {
+            SettingsCard(title = stringResource(R.string.settings_experience_mode_title)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExperienceMode.entries.forEach { mode ->
                         FilterChip(
@@ -158,7 +165,7 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "Profil de rendu privilégié") {
+            SettingsCard(title = stringResource(R.string.settings_render_profile_title)) {
                 RenderProfileSelector(
                     selectedProfile = settings.preferredRenderProfile,
                     onProfileSelected = onSelectProfile
@@ -172,7 +179,7 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "Format de cadrage par défaut") {
+            SettingsCard(title = stringResource(R.string.settings_aspect_ratio_title)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -189,7 +196,7 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "Stockage local & Prises multiples") {
+            SettingsCard(title = stringResource(R.string.settings_storage_title)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -197,11 +204,11 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Conserver toutes les prises (Takes)",
+                            text = stringResource(R.string.settings_keep_takes_title),
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Permet de comparer et remplacer un plan après le tournage.",
+                            text = stringResource(R.string.settings_keep_takes_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -215,7 +222,7 @@ fun SettingsScreen(
                     onClick = onClearCache,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Nettoyer le cache et les rendus temporaires")
+                    Text(stringResource(R.string.settings_clear_cache_button))
                 }
                 if (cacheCleanupMessage != null) {
                     Text(
@@ -230,7 +237,7 @@ fun SettingsScreen(
         if (packs.isNotEmpty()) {
             item {
                 val installedCount = packs.count { it.isInstalled }
-                SettingsCard(title = "Packs téléchargeables ($installedCount/${packs.size} installés)") {
+                SettingsCard(title = stringResource(R.string.settings_packs_title, installedCount, packs.size)) {
                     packs.forEach { pack ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -240,7 +247,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(pack.title, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    text = if (pack.isInstalled) "Installé localement" else "Prêt au téléchargement",
+                                    text = stringResource(if (pack.isInstalled) R.string.settings_pack_installed else R.string.settings_pack_ready),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -249,7 +256,15 @@ fun SettingsScreen(
                                 onClick = { onDownloadPack(pack.id) },
                                 enabled = !pack.isInstalled && !pack.isDownloading
                             ) {
-                                Text(if (pack.isInstalled) "OK" else if (pack.isDownloading) "Sync..." else "Installer")
+                                Text(
+                                    stringResource(
+                                        when {
+                                            pack.isInstalled -> R.string.settings_pack_status_ok
+                                            pack.isDownloading -> R.string.settings_pack_status_sync
+                                            else -> R.string.settings_pack_action_install
+                                        }
+                                    )
+                                )
                             }
                         }
                     }
@@ -264,9 +279,9 @@ fun SettingsScreen(
                     context.packageManager.getPackageInfo(context.packageName, 0).versionName
                 }.getOrNull() ?: "1.0.0-rc1"
             }
-            SettingsCard(title = "Guide de démarrage & Confidentialité") {
+            SettingsCard(title = stringResource(R.string.settings_privacy_title)) {
                 Text(
-                    text = "Version $versionName · Traitement 100 % local : vos prises vidéo, montages et exports restent sur votre appareil et ne sont envoyés vers aucun serveur.",
+                    text = stringResource(R.string.settings_privacy_summary, versionName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -276,7 +291,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .testTag("settings_replay_onboarding_button")
                 ) {
-                    Text("Revoir le guide de démarrage")
+                    Text(stringResource(R.string.settings_replay_onboarding_button))
                 }
             }
         }

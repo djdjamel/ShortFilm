@@ -21,6 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.shortfilm.app.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -51,13 +53,13 @@ import com.shortfilm.feature.templates.TemplatesCatalogRoute
 private enum class TopLevelDestination(
     val routePattern: String,
     val baseRoute: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val icon: ImageVector
 ) {
-    HOME("home", "home", "Accueil", Icons.Default.Home),
-    TEMPLATES("templates?category={category}", "templates", "Templates", Icons.Default.AutoAwesomeMotion),
-    MY_FILMS("my_films", "my_films", "Mes Films", Icons.Default.VideoLibrary),
-    PROFILE("settings", "settings", "Profil", Icons.Default.Person)
+    HOME("home", "home", R.string.nav_home, Icons.Default.Home),
+    TEMPLATES("templates?category={category}", "templates", R.string.nav_templates, Icons.Default.AutoAwesomeMotion),
+    MY_FILMS("my_films", "my_films", R.string.nav_my_films, Icons.Default.VideoLibrary),
+    PROFILE("settings", "settings", R.string.nav_profile, Icons.Default.Person)
 }
 
 @Composable
@@ -116,8 +118,8 @@ fun ShortFilmAppShell(
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(dest.icon, contentDescription = dest.label) },
-                            label = { Text(dest.label) },
+                            icon = { Icon(dest.icon, contentDescription = stringResource(dest.labelRes)) },
+                            label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = CinemaGold,
                                 selectedTextColor = CinemaGold,

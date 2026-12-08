@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="home_delete_project_title">Delete this project?</string>
+    <string name="home_delete_project_message">The ongoing project \"%1$s\" and its local takes will be permanently deleted.</string>
+    <string name="home_action_delete">Delete</string>
+    <string name="home_action_cancel">Cancel</string>
+    <string name="home_explore_by_category">Explore by category</string>
+    <string name="home_featured_stories_title">Stories ready to film</string>
+    <string name="home_featured_stories_subtitle">Shot-by-shot guided shooting · Deterministic editing</string>
+    <string name="home_hero_eyebrow">SHORT FILM MAKER · GUIDED STUDIO</string>
+    <string name="home_hero_title">Create a real mini-film with your smartphone</string>
+    <string name="home_hero_subtitle">Pick a story: we guide every camera movement during shooting and then assemble your film locally.</string>
+    <string name="home_hero_start_film">Start a film</string>
+    <string name="home_hero_catalog">Catalog</string>
+    <string name="home_project_in_progress_badge">IN PROGRESS · %1$s</string>
+    <string name="home_shots_fraction">%1$d / %2$d shots</string>
+    <string name="home_project_mode_render">%1$s · Render %2$s (%3$s)</string>
+    <string name="home_cd_delete_project">Delete project</string>
+    <string name="home_action_resume">Resume</string>
+    <string name="home_template_duration_profile">%1$s (%2$s)</string>
+    <string name="home_template_shots_count">%1$d shots</string>
+
+    <string name="onboarding_brand_title">Short Film Maker</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_step1_label">STEP 1 · STORYLINE</string>
+    <string name="onboarding_step1_title">Pick your guided story</string>
+    <string name="onboarding_step1_desc">18 ready-to-shoot templates (Travel, Lifestyle, Memories, Commercial, Sports, Cinema) with tailored shots, camera moves, and music.</string>
+    <string name="onboarding_step2_label">STEP 2 · SHOOTING</string>
+    <string name="onboarding_step2_title">Shoot shot by shot effortlessly</string>
+    <string name="onboarding_step2_desc">Follow visual framing guides and live movement demos, or import an existing clip from your gallery.</string>
+    <string name="onboarding_step3_label">STEP 3 · AUTO EDIT</string>
+    <string name="onboarding_step3_title">Auto editing &amp; guaranteed privacy</string>
+    <string name="onboarding_step3_desc">Best-moment selection, 3D LUT color grading, GPU transitions, and beat-synced music. 100% local processing: no video ever uploaded.</string>
+    <string name="onboarding_permissions_ready">Camera &amp; mic ready</string>
+    <string name="onboarding_permissions_prepare">Prepare Camera &amp; Mic</string>
+    <string name="onboarding_finish">Get started</string>
+    <string name="onboarding_next">Next</string>
+</resources>

@@ -63,7 +63,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -113,9 +115,9 @@ fun MyFilmsScreen(
     projectPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { projectPendingDelete = null },
-            title = { Text("Supprimer ce projet ?") },
+            title = { Text(stringResource(R.string.project_delete_title)) },
             text = {
-                Text("Le brouillon « ${target.title} » et ses prises associées seront supprimés du stockage local.")
+                Text(stringResource(R.string.project_delete_draft_message, target.title))
             },
             confirmButton = {
                 TextButton(
@@ -124,12 +126,12 @@ fun MyFilmsScreen(
                         projectPendingDelete = null
                     }
                 ) {
-                    Text("Supprimer", color = CinemaCrimson)
+                    Text(stringResource(R.string.project_action_delete), color = CinemaCrimson)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { projectPendingDelete = null }) {
-                    Text("Annuler")
+                    Text(stringResource(R.string.project_action_cancel))
                 }
             }
         )
@@ -144,9 +146,9 @@ fun MyFilmsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Mes Films", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.project_my_films_title), style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = "Vos tournages sont sauvegardés automatiquement hors-ligne et peuvent être repris à tout instant.",
+                    text = stringResource(R.string.project_my_films_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,9 +177,9 @@ fun MyFilmsScreen(
                             tint = CinemaGold,
                             modifier = Modifier.size(40.dp)
                         )
-                        Text("Aucun tournage en cours", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.project_empty_title), style = MaterialTheme.typography.titleLarge)
                         Text(
-                            text = "Sélectionnez un template dans la bibliothèque pour préparer votre premier film guidé.",
+                            text = stringResource(R.string.project_empty_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -185,7 +187,7 @@ fun MyFilmsScreen(
                             onClick = onExploreTemplates,
                             colors = ButtonDefaults.buttonColors(containerColor = CinemaGold)
                         ) {
-                            Text("Parcourir les templates", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.project_browse_templates), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -238,14 +240,19 @@ private fun ProjectItemCard(
                 IconButton(onClick = onRequestDelete) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Supprimer",
+                        contentDescription = stringResource(R.string.project_action_delete),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
             Text(project.title, style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "${project.experienceMode.labelFr} · Plan actif ${project.currentShotIndex + 1} / ${project.totalShotsCount}",
+                text = stringResource(
+                    R.string.project_active_shot_progress,
+                    project.experienceMode.labelFr,
+                    project.currentShotIndex + 1,
+                    project.totalShotsCount
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -264,12 +271,16 @@ private fun ProjectItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${project.completedShotsCount} / ${project.totalShotsCount} plans capturés",
+                    text = stringResource(
+                        R.string.project_captured_shots_fraction,
+                        project.completedShotsCount,
+                        project.totalShotsCount
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(onClick = onOpen) {
-                    Text("Ouvrir le plateau")
+                    Text(stringResource(R.string.project_open_studio))
                 }
             }
         }
@@ -327,7 +338,7 @@ fun ProjectPreparationScreen(
     project: FilmProject?,
     interruptedJob: RenderJob? = null,
     isImportingTake: Boolean = false,
-    importStatusMessage: String? = null,
+    importStatusMessage: ImportStatusMessage? = null,
     onClearImportStatusMessage: () -> Unit = {},
     onImportVideoForShot: (projectShotId: String) -> Unit = {},
     onBack: () -> Unit,
@@ -338,13 +349,22 @@ fun ProjectPreparationScreen(
     onOpenFilmEditor: (projectId: String) -> Unit,
     onResumeInterruptedExport: (projectId: String, job: RenderJob) -> Unit = { _, _ -> }
 ) {
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val audioController = rememberAssetAudioController()
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(importStatusMessage) {
         if (importStatusMessage != null) {
-            snackbarHostState.showSnackbar(importStatusMessage)
+            val resolvedText = when (importStatusMessage) {
+                is ImportStatusMessage.Imported -> context.getString(
+                    R.string.project_import_success_snackbar,
+                    importStatusMessage.takeNumber,
+                    importStatusMessage.scorePct
+                )
+                is ImportStatusMessage.Error -> importStatusMessage.detail
+            }
+            snackbarHostState.showSnackbar(resolvedText)
             onClearImportStatusMessage()
         }
     }
@@ -352,9 +372,9 @@ fun ProjectPreparationScreen(
     if (confirmDelete && project != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Supprimer ce projet ?") },
+            title = { Text(stringResource(R.string.project_delete_title)) },
             text = {
-                Text("Le projet « ${project.title} » et ses prises associées seront supprimés du stockage local.")
+                Text(stringResource(R.string.project_delete_full_message, project.title))
             },
             confirmButton = {
                 TextButton(
@@ -364,12 +384,12 @@ fun ProjectPreparationScreen(
                         onDeleteProject()
                     }
                 ) {
-                    Text("Supprimer", color = CinemaCrimson)
+                    Text(stringResource(R.string.project_action_delete), color = CinemaCrimson)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) {
-                    Text("Annuler")
+                    Text(stringResource(R.string.project_action_cancel))
                 }
             }
         )
@@ -417,9 +437,9 @@ fun ProjectPreparationScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (activeShot.isCaptured) {
-                                    "Refilmer %02d".format(activeIdx + 1)
+                                    stringResource(R.string.project_prep_reshoot, activeIdx + 1)
                                 } else {
-                                    "Filmer %02d/%02d".format(activeIdx + 1, project.totalShotsCount)
+                                    stringResource(R.string.project_prep_shoot_fraction, activeIdx + 1, project.totalShotsCount)
                                 },
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
@@ -448,7 +468,15 @@ fun ProjectPreparationScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (allCaptured) "Générer le film" else "Montage (${project.completedShotsCount}/${project.totalShotsCount})",
+                                    text = if (allCaptured) {
+                                        stringResource(R.string.project_prep_generate_film)
+                                    } else {
+                                        stringResource(
+                                            R.string.project_prep_edit_fraction,
+                                            project.completedShotsCount,
+                                            project.totalShotsCount
+                                        )
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false
@@ -467,7 +495,7 @@ fun ProjectPreparationScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Chargement de la feuille de tournage...")
+                Text(stringResource(R.string.project_prep_loading))
             }
             return@Scaffold
         }
@@ -493,12 +521,16 @@ fun ProjectPreparationScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.project_cd_back))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(project.title, style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            text = "${project.experienceMode.labelFr} · Format ${project.aspectRatio.code} · Sauvegarde locale active",
+                            text = stringResource(
+                                R.string.project_prep_subtitle,
+                                project.experienceMode.labelFr,
+                                project.aspectRatio.code
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = CinemaTeal
                         )
@@ -506,7 +538,7 @@ fun ProjectPreparationScreen(
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Supprimer ce projet",
+                            contentDescription = stringResource(R.string.project_cd_delete_project),
                             tint = CinemaCrimson
                         )
                     }
@@ -538,11 +570,15 @@ fun ProjectPreparationScreen(
                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = CinemaGold)
                         Column {
                             Text(
-                                text = "${spec.musicTitle} · ${spec.targetDurationSec}s",
+                                text = stringResource(R.string.project_music_duration, spec.musicTitle, spec.targetDurationSec),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "${spec.colorGrading.labelFr} · ${spec.defaultTransition.labelFr}",
+                                text = stringResource(
+                                    R.string.project_grading_transition,
+                                    spec.colorGrading.labelFr,
+                                    spec.defaultTransition.labelFr
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -555,7 +591,7 @@ fun ProjectPreparationScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(if (isPlayingAudio) "Stop" else "Bande-son")
+                        Text(stringResource(if (isPlayingAudio) R.string.project_audio_stop else R.string.project_audio_soundtrack))
                     }
                 }
             }
@@ -583,14 +619,14 @@ fun ProjectPreparationScreen(
                                     tint = CinemaGold
                                 )
                                 Text(
-                                    text = "Export précédent interrompu (${interruptedJob.progressPercent}%)",
+                                    text = stringResource(R.string.project_interrupted_export_title, interruptedJob.progressPercent),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = CinemaGold
                                 )
                             }
                             Text(
                                 text = interruptedJob.errorMessage
-                                    ?: "Le rendu a été interrompu avant sa fin. Relancez l'export en un clic sans perte de prises.",
+                                    ?: stringResource(R.string.project_interrupted_export_fallback),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -607,7 +643,7 @@ fun ProjectPreparationScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Relancer l'export", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.project_interrupted_export_retry), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -628,12 +664,16 @@ fun ProjectPreparationScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "✓ Tournage complet (${project.completedShotsCount}/${project.totalShotsCount} plans)",
+                                text = stringResource(
+                                    R.string.project_complete_banner_title,
+                                    project.completedShotsCount,
+                                    project.totalShotsCount
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = CinemaSuccess
                             )
                             Text(
-                                text = "Toutes les séquences sont prêtes ! Appuyez sur « Générer le film » pour prévisualiser et exporter en MP4 1080p.",
+                                text = stringResource(R.string.project_complete_banner_subtitle),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -645,7 +685,11 @@ fun ProjectPreparationScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Sélecteur de plan (${project.completedShotsCount}/${project.totalShotsCount} capturés)",
+                        text = stringResource(
+                            R.string.project_shot_selector_title,
+                            project.completedShotsCount,
+                            project.totalShotsCount
+                        ),
                         style = MaterialTheme.typography.titleMedium
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -671,9 +715,9 @@ fun ProjectPreparationScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
                                         text = if (pShot.isCaptured) {
-                                            "✓ PLAN %02d".format(idx + 1)
+                                            stringResource(R.string.project_shot_chip_captured, idx + 1)
                                         } else {
-                                            "PLAN %02d".format(idx + 1)
+                                            stringResource(R.string.project_shot_chip_pending, idx + 1)
                                         },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = when {
@@ -684,7 +728,7 @@ fun ProjectPreparationScreen(
                                     )
                                     Text(
                                         text = if (pShot.takes.isNotEmpty()) {
-                                            "${pShot.takes.size} prise(s)"
+                                            stringResource(R.string.project_shot_takes_count, pShot.takes.size)
                                         } else {
                                             pShot.templateShot.shotType.labelFr
                                         },
@@ -732,7 +776,7 @@ fun ProjectPreparationScreen(
                         )
 
                         Text(
-                            text = "Plan %02d — %s".format(activeIndex + 1, activeTemplateShot.title),
+                            text = stringResource(R.string.project_shot_heading, activeIndex + 1, activeTemplateShot.title),
                             style = MaterialTheme.typography.headlineMedium
                         )
 
@@ -762,12 +806,18 @@ fun ProjectPreparationScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CinemaBadge(
-                                text = "Durée conseillée : ${DurationFormatters.formatMillisAsSeconds(activeTemplateShot.minSourceDurationMs)}",
+                                text = stringResource(
+                                    R.string.project_recommended_duration,
+                                    DurationFormatters.formatMillisAsSeconds(activeTemplateShot.minSourceDurationMs)
+                                ),
                                 containerColor = CinemaGold.copy(alpha = 0.18f),
                                 contentColor = CinemaGold
                             )
                             CinemaBadge(
-                                text = "Objectif montage : ${DurationFormatters.formatMillisAsSeconds(activeTemplateShot.effectiveDurationMs(spec))}",
+                                text = stringResource(
+                                    R.string.project_edited_duration_goal,
+                                    DurationFormatters.formatMillisAsSeconds(activeTemplateShot.effectiveDurationMs(spec))
+                                ),
                                 containerColor = CinemaTeal.copy(alpha = 0.18f),
                                 contentColor = CinemaTeal
                             )
@@ -794,11 +844,9 @@ fun ProjectPreparationScreen(
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isImportingTake) {
-                                    "Importation et analyse en cours..."
-                                } else {
-                                    "Importer une vidéo depuis la galerie"
-                                },
+                                text = stringResource(
+                                    if (isImportingTake) R.string.project_importing_progress else R.string.project_import_gallery_button
+                                ),
                                 maxLines = 1
                             )
                         }
@@ -814,14 +862,18 @@ fun ProjectPreparationScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Prise retenue : Take ${chosenTake.takeNumber} (${DurationFormatters.formatMillisAsSeconds(chosenTake.durationMs)})",
+                                    text = stringResource(
+                                        R.string.project_selected_take_summary,
+                                        chosenTake.takeNumber,
+                                        DurationFormatters.formatMillisAsSeconds(chosenTake.durationMs)
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = CinemaSuccess,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 chosenTake.qualityScore?.let { qs ->
                                     CinemaBadge(
-                                        text = "Qualité ${qs.toInt()}%",
+                                        text = stringResource(R.string.project_selected_take_quality, qs.toInt()),
                                         containerColor = CinemaSuccess.copy(alpha = 0.22f),
                                         contentColor = CinemaSuccess
                                     )

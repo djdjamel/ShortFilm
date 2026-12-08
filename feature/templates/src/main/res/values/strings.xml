@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="templates_catalog_title">Bibliothèque de Templates</string>
+    <string name="templates_catalog_subtitle">Chaque modèle définit une narration complète, les cadrages et la recette de montage.</string>
+    <string name="templates_filter_all">Tous</string>
+    <string name="templates_packs_title">Packs téléchargeables (WorkManager)</string>
+    <string name="templates_pack_sync_downloading">Synchronisation en cours (%1$s)…</string>
+    <string name="templates_pack_sync_completed">Dernier pack installé (%1$d modèle)</string>
+    <string name="templates_pack_sync_failed">Erreur : %1$s</string>
+    <string name="templates_pack_sync_idle">Installez des scénarios additionnels localement.</string>
+    <string name="templates_pack_count">%1$d template(s)</string>
+    <string name="templates_pack_source_offline">Hors ligne</string>
+    <string name="templates_pack_source_https">HTTPS</string>
+    <string name="templates_pack_installed">Installé</string>
+    <string name="templates_pack_syncing">Sync…</string>
+    <string name="templates_pack_download">Télécharger</string>
+    <string name="templates_cd_thumbnail">Miniature %1$s</string>
+    <string name="templates_badge_duration_profile">%1$ds · %2$s</string>
+    <string name="templates_badge_scenes_shots">%1$d scènes · %2$d plans</string>
+    <string name="templates_creating_project">Création du projet…</string>
+    <string name="templates_prepare_film">Préparer ce film (%1$d plans)</string>
+    <string name="templates_loading">Chargement du template…</string>
+    <string name="templates_cd_back">Retour</string>
+    <string name="templates_detail_meta">%1$s · %2$d scènes · %3$d plans</string>
+    <string name="templates_section_render_profile">1. Univers &amp; Profil de rendu</string>
+    <string name="templates_badge_duration">Durée : %1$ds</string>
+    <string name="templates_badge_lut">LUT : %1$s</string>
+    <string name="templates_audio_stop">Stop</string>
+    <string name="templates_audio_listen">Écouter</string>
+    <string name="templates_section_experience_mode">2. Niveau d\'accompagnement</string>
+    <string name="templates_section_aspect_ratio">3. Format du cadre</string>
+    <string name="templates_conditions_title">Conditions recommandées</string>
+    <string name="templates_breakdown_title">Découpage narratif (Film → Scènes → Plans)</string>
+    <string name="templates_shot_title_fmt">Plan %1$02d · %2$s</string>
+    <string name="templates_shot_type_movement">%1$s · %2$s</string>
+    <string name="templates_shot_edited_duration">Monté : %1$s</string>
+    <string name="templates_shot_min_record">Filmer ≥ %1$s</string>
+    <string name="templates_preview_cd">Aperçu du template</string>
+    <string name="templates_preview_offline_placeholder">Aperçu vidéo hors ligne</string>
+    <string name="templates_preview_offline_badge">DÉMO HORS LIGNE</string>
+    <string name="templates_preview_play">Lire</string>
+    <string name="templates_preview_pause">Pause</string>
+    <string name="templates_preview_unmute">Activer le son</string>
+    <string name="templates_preview_mute">Couper le son</string>
+</resources>

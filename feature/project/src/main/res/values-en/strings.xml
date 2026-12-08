@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="project_delete_title">Delete this project?</string>
+    <string name="project_delete_draft_message">The draft \"%1$s\" and its associated takes will be removed from local storage.</string>
+    <string name="project_delete_full_message">The project \"%1$s\" and its associated takes will be removed from local storage.</string>
+    <string name="project_action_delete">Delete</string>
+    <string name="project_action_cancel">Cancel</string>
+    <string name="project_my_films_title">My Films</string>
+    <string name="project_my_films_subtitle">Your shoots are saved automatically offline and can be resumed at any time.</string>
+    <string name="project_empty_title">No active shoots</string>
+    <string name="project_empty_subtitle">Select a template from the library to prepare your first guided film.</string>
+    <string name="project_browse_templates">Browse templates</string>
+    <string name="project_active_shot_progress">%1$s · Active shot %2$d / %3$d</string>
+    <string name="project_captured_shots_fraction">%1$d / %2$d shots captured</string>
+    <string name="project_open_studio">Open studio</string>
+    <string name="project_prep_reshoot">Reshoot %1$02d</string>
+    <string name="project_prep_shoot_fraction">Shoot %1$02d/%2$02d</string>
+    <string name="project_prep_generate_film">Generate film</string>
+    <string name="project_prep_edit_fraction">Edit (%1$d/%2$d)</string>
+    <string name="project_prep_loading">Loading shot list…</string>
+    <string name="project_cd_back">Back</string>
+    <string name="project_prep_subtitle">%1$s · Aspect %2$s · Local auto-save active</string>
+    <string name="project_cd_delete_project">Delete this project</string>
+    <string name="project_music_duration">%1$s · %2$ds</string>
+    <string name="project_grading_transition">%1$s · %2$s</string>
+    <string name="project_audio_stop">Stop</string>
+    <string name="project_audio_soundtrack">Soundtrack</string>
+    <string name="project_interrupted_export_title">Previous export interrupted (%1$d%%)</string>
+    <string name="project_interrupted_export_fallback">Rendering was interrupted before completion. Resume export in one tap without losing any takes.</string>
+    <string name="project_interrupted_export_retry">Resume export</string>
+    <string name="project_complete_banner_title">✓ Shooting complete (%1$d/%2$d shots)</string>
+    <string name="project_complete_banner_subtitle">All sequences are ready! Tap \"Generate film\" to preview and export in 1080p MP4.</string>
+    <string name="project_shot_selector_title">Shot selector (%1$d/%2$d captured)</string>
+    <string name="project_shot_chip_captured">✓ SHOT %1$02d</string>
+    <string name="project_shot_chip_pending">SHOT %1$02d</string>
+    <string name="project_shot_takes_count">%1$d take(s)</string>
+    <string name="project_shot_heading">Shot %1$02d — %2$s</string>
+    <string name="project_recommended_duration">Target duration: %1$s</string>
+    <string name="project_edited_duration_goal">Edit goal: %1$s</string>
+    <string name="project_importing_progress">Importing and analyzing video…</string>
+    <string name="project_import_gallery_button">Import video from gallery</string>
+    <string name="project_import_success_snackbar">Video imported: Take %1$d (%2$d%%)</string>
+    <string name="project_selected_take_summary">Selected take: Take %1$d (%2$s)</string>
+    <string name="project_selected_take_quality">Quality %1$d%%</string>
+</resources>

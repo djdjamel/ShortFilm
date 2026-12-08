@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="settings_title">Profile &amp; Preferences</string>
+    <string name="settings_subtitle">Default settings and camera capabilities detected on this device.</string>
+    <string name="settings_hardware_title">Hardware Diagnostics · %1$s</string>
+    <string name="settings_profile_tier">%1$s Profile</string>
+    <string name="settings_free_storage_gb">%1$d GB free</string>
+    <string name="settings_4k_yes">4K UHD: Yes</string>
+    <string name="settings_4k_no">4K UHD: No</string>
+    <string name="settings_fps_4k60">60 fps: 1080p &amp; 4K verified</string>
+    <string name="settings_fps_1080p60">60 fps: 1080p verified</string>
+    <string name="settings_fps_yes">60 fps: Yes</string>
+    <string name="settings_fps_fallback">60 fps: 30 fps fallback</string>
+    <string name="settings_stab_hw">Stabilization: Active</string>
+    <string name="settings_stab_sw">Stabilization: Software</string>
+    <string name="settings_zoom_presets">Zoom: %1$s</string>
+    <string name="settings_experience_mode_title">Default experience mode</string>
+    <string name="settings_render_profile_title">Preferred render profile</string>
+    <string name="settings_aspect_ratio_title">Default framing aspect ratio</string>
+    <string name="settings_storage_title">Local storage &amp; Multiple takes</string>
+    <string name="settings_keep_takes_title">Keep all takes</string>
+    <string name="settings_keep_takes_subtitle">Lets you compare and replace a shot after filming.</string>
+    <string name="settings_clear_cache_button">Clean cache and temporary renders</string>
+    <string name="settings_packs_title">Downloadable packs (%1$d/%2$d installed)</string>
+    <string name="settings_pack_installed">Installed locally</string>
+    <string name="settings_pack_ready">Ready to download</string>
+    <string name="settings_pack_status_ok">OK</string>
+    <string name="settings_pack_status_sync">Syncing…</string>
+    <string name="settings_pack_action_install">Install</string>
+    <string name="settings_privacy_title">Getting started &amp; Privacy</string>
+    <string name="settings_privacy_summary">Version %1$s · 100%% local processing: your video takes, edits, and exports stay on your device and are never sent to any server.</string>
+    <string name="settings_replay_onboarding_button">Replay onboarding guide</string>
+</resources>

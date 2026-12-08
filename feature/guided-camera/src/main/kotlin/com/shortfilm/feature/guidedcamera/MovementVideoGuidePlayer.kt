@@ -3,6 +3,7 @@ package com.shortfilm.feature.guidedcamera
 import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
+import androidx.core.net.toUri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -73,7 +75,7 @@ object MovementGuideAssetCatalog {
         "guides/movements/${movement.id}.mp4"
 
     fun assetUriFor(movement: CameraMovement): Uri =
-        Uri.parse("asset:///${assetPathFor(movement)}")
+        "asset:///${assetPathFor(movement)}".toUri()
 
     fun allAssetPaths(): Map<CameraMovement, String> =
         CameraMovement.entries.associateWith(::assetPathFor)
@@ -315,7 +317,7 @@ fun MovementVideoGuidePlayer(
             ) {
                 Icon(
                     imageVector = Icons.Default.Replay,
-                    contentDescription = "Rejouer la démonstration",
+                    contentDescription = stringResource(R.string.camera_guide_replay_cd),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp)
                 )
@@ -344,7 +346,7 @@ private fun ExpandGuideCornerBadge(modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = Icons.Default.OpenInFull,
-            contentDescription = "Agrandir la démonstration",
+            contentDescription = stringResource(R.string.camera_guide_expand_cd),
             tint = Color.White,
             modifier = Modifier.size(12.dp)
         )
@@ -387,7 +389,7 @@ fun MovementVideoPreviewDialog(
                         color = Color.White
                     )
                     Text(
-                        text = "${movement.labelFr} · ${framingGuide.labelFr}",
+                        text = stringResource(R.string.camera_guide_dialog_subtitle, movement.labelFr, framingGuide.labelFr),
                         style = MaterialTheme.typography.labelMedium,
                         color = accentColor
                     )
@@ -395,7 +397,7 @@ fun MovementVideoPreviewDialog(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Fermer l'aperçu",
+                        contentDescription = stringResource(R.string.camera_guide_close_cd),
                         tint = Color.White
                     )
                 }
@@ -422,10 +424,10 @@ fun MovementVideoPreviewDialog(
                 FilterChip(
                     selected = showFramingOverlay,
                     onClick = { showFramingOverlay = !showFramingOverlay },
-                    label = { Text("Grille de cadrage") }
+                    label = { Text(stringResource(R.string.camera_guide_framing_grid_chip)) }
                 )
                 Text(
-                    text = "Format 1:1 · Lecture unique + Rejouer",
+                    text = stringResource(R.string.camera_guide_format_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = CinemaTeal
                 )

@@ -289,3 +289,39 @@ Exécutés via [RealRenderPipelineQualificationAndroidTest.kt](file:///c:/Users/
 ### 9.4. Actifs vidéo restants
 - **10 vidéos de démonstration des mouvements (`app/src/main/assets/guides/movements/{id}.mp4`)** : `à générer` (repli vectoriel `CameraMovementGuideCanvas` actif par défaut).
 - **18 vidéos d'aperçus de modèles (`app/src/main/assets/previews/*_preview.mp4`)** : placeholders synthétiques `320×180` (3s) embarqués et validés techniquement (catalogue complet de `28` chemins attendus contrôlé par `BundledVideoAssetsValidationAndroidTest`), en attente des médias photoréalistes définitifs.
+
+---
+
+## 10. Campagne d'enrichissement Phases 1 à 6 & qualification finale `v1.0.0-rc1`
+
+### 10.1. Qualification logicielle statique, unitaires et packaging Release R8
+
+- **Tests unitaires JVM** (`lint` + tests `:data` + ensemble des modules JVM/Android) : `46` fichiers XML, **`191` tests exécutés, `0` échec, `0` erreur, `0` ignoré**.
+- **Android Lint (`lintDebug` avec [lint.xml](file:///c:/Users/acer/claude/ShortFilm/lint.xml))** : **`15` rapports XML, `0` erreur, `0` avertissement**.
+- **Internationalisation FR / EN** : **`297` clés** paritaires entre `values/strings.xml` (`tools:locale="fr"`) et `values-en/strings.xml` (`tools:locale="en"`) sur **`8` modules** (`app`: `5`, `feature:home`: `34`, `feature:settings`: `30`, `feature:export`: `35`, `feature:templates`: `42`, `feature:project`: `42`, `feature:guided-camera`: `48`, `feature:editor`: `61`).
+- **Actifs multimédias embarqués (Phase 5)** :
+  - `10` pistes audio stéréo `44,1 kHz` AAC `.m4a` (`4,28 MiB` total, cible `-14 LUFS`, 23,3–28,6 s) validées par `AudioAssetValidator`.
+  - `28/28` actifs vidéo H.264 photoréalistes (`20,30 MiB <= 25 MiB` budget) : `10` guides mouvement `512×512` (`4,52 MiB`) + `18` aperçus `960×540` (`15,78 MiB`) + `18` vignettes PNG.
+- **Builds Release R8 (`:app:assembleRelease :app:bundleRelease --no-parallel`)** :
+  - `app/build/outputs/apk/release/app-release-unsigned.apk` : **`67 605 507` octets (`64,47 MiB`)** — conforme au seuil CI `<= 68 157 440` octets (`65 MiB`).
+  - `app/build/outputs/bundle/release/app-release.aab` : **`57 302 545` octets (`54,65 MiB`)** — conforme au seuil CI `<= 57 671 680` octets (`55 MiB`).
+  - ABIs embarquées : `['arm64-v8a', 'armeabi-v7a']` (`10` bibliothèques `.so`), **aucune bibliothèque native `face_detector` embarquée** (`[]`, modèle dégroupé Play Services).
+- **CI GitHub Actions (`.github/workflows/android-ci.yml`)** : ajout de `bundleRelease`, des garde-fous de taille APK (`65 MiB`) / AAB (`55 MiB`), et du job `instrumented-emulator-tests` (émulateur API 34). *(Workflow vérifié localement sur les commandes équivalentes ; non encore déclenché sur les runners GitHub Actions distants.)*
+
+### 10.2. Exécution matérielle finale sur Xiaomi 13 Ultra (`0xSZA10SECKILL`)
+
+Exécutée après toutes les modifications de code/XML de la Phase 6 avec `app-debug.apk` et `app-debug-androidTest.apk` fraîchement installés :
+
+| Suite exécutée (`adb shell am instrument`) | Résultat | Durée |
+|---|---|---|
+| `BundledVideoAssetsValidationAndroidTest` | **`OK (1 test)`** | `11.349s` |
+| `OnboardingPersistenceAndroidTest` | **`OK (1 test)`** | `0.113s` |
+| `GalleryVideoImportIntegrationAndroidTest` | **`OK (1 test)`** | `7.236s` |
+| `EditorPreviewAndTitlesQualificationAndroidTest` | **`OK (1 test)`** | `17.67s` |
+| `AudioTransitionContinuityAndroidTest` | **`OK (3 tests)`** | `47.872s` |
+| `ExpandedTransitionsAndEffectsAndroidTest` | **`OK (2 tests)`** | `39.257s` |
+| `FullExportLifecycleIntegrationAndroidTest` | **`OK (4 tests)`** | `60.841s` |
+| **Total (7 suites ciblées)** | **`13` tests, `0` échec (`EXIT_CODE=0`)** | **`3m 04s` env.** |
+
+### 10.3. Périmètre non ré-exécuté dans cette passe headless Phase 6
+- Les tests nécessitant une session UI écran déverrouillé/caméra active (`Camera60FpsHardwareQualificationAndroidTest`, `GuidedCameraHudStabilityAndroidTest`) ainsi que les suites unitaires/render complémentaires (`MovementVideoGuideAndAssetValidatorAndroidTest`, `RealRenderPipelineQualificationAndroidTest`, `VideoFrameSamplerRealMp4AndroidTest`, `VisualTransitionQualificationAndroidTest`) qualifiées lors des lots précédents n'ont pas été relancés lors de cette passe headless Phase 6.

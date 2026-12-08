@@ -2,6 +2,7 @@ package com.shortfilm.engine.effects
 
 import android.graphics.Bitmap
 import android.media.MediaCodec
+import androidx.core.graphics.scale
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -316,7 +317,7 @@ class GlTransitionRenderer(
         )
         val scaledW = (raw.width * scale).roundToInt().coerceAtLeast(targetWidth)
         val scaledH = (raw.height * scale).roundToInt().coerceAtLeast(targetHeight)
-        val scaled = Bitmap.createScaledBitmap(raw, scaledW, scaledH, true)
+        val scaled = raw.scale(scaledW, scaledH)
         if (scaled !== raw) raw.recycle()
         val cropX = ((scaledW - targetWidth) / 2).coerceAtLeast(0)
         val cropY = ((scaledH - targetHeight) / 2).coerceAtLeast(0)

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="home_delete_project_title">Supprimer ce projet ?</string>
+    <string name="home_delete_project_message">Le projet en cours « %1$s » et ses prises locales seront définitivement supprimés.</string>
+    <string name="home_action_delete">Supprimer</string>
+    <string name="home_action_cancel">Annuler</string>
+    <string name="home_explore_by_category">Explorer par univers</string>
+    <string name="home_featured_stories_title">Histoires prêtes à tourner</string>
+    <string name="home_featured_stories_subtitle">Tournage guidé plan par plan · Montage déterministe</string>
+    <string name="home_hero_eyebrow">SHORT FILM MAKER · GUIDED STUDIO</string>
+    <string name="home_hero_title">Créez un vrai mini-film avec votre smartphone</string>
+    <string name="home_hero_subtitle">Choisissez une histoire : nous guidons chaque mouvement de caméra pendant la prise de vue puis assemblons votre film localement.</string>
+    <string name="home_hero_start_film">Commencer un film</string>
+    <string name="home_hero_catalog">Catalogue</string>
+    <string name="home_project_in_progress_badge">PROJET EN COURS · %1$s</string>
+    <string name="home_shots_fraction">%1$d / %2$d plans</string>
+    <string name="home_project_mode_render">%1$s · Rendu %2$s (%3$s)</string>
+    <string name="home_cd_delete_project">Supprimer le projet</string>
+    <string name="home_action_resume">Reprendre</string>
+    <string name="home_template_duration_profile">%1$s (%2$s)</string>
+    <string name="home_template_shots_count">%1$d plans</string>
+
+    <string name="onboarding_brand_title">Short Film Maker</string>
+    <string name="onboarding_skip">Passer</string>
+    <string name="onboarding_step1_label">ÉTAPE 1 · SCÉNARIO</string>
+    <string name="onboarding_step1_title">Choisis ton scénario guidé</string>
+    <string name="onboarding_step1_desc">18 modèles prêts à tourner (Voyage, Lifestyle, Souvenirs, Commercial, Sports, Cinéma) avec plans, mouvements et musique adaptés.</string>
+    <string name="onboarding_step2_label">ÉTAPE 2 · TOURNAGE</string>
+    <string name="onboarding_step2_title">Filme plan par plan sans effort</string>
+    <string name="onboarding_step2_desc">Suis les repères visuels de cadrage et les guides de mouvement en direct, ou importe un clip existant depuis ta galerie.</string>
+    <string name="onboarding_step3_label">ÉTAPE 3 · MONTAGE AUTO</string>
+    <string name="onboarding_step3_title">Montage auto &amp; vie privée garantie</string>
+    <string name="onboarding_step3_desc">Sélection des meilleurs moments, étalonnage LUT 3D, transitions GPU et musique synchronisée. Traitement 100 % local : aucune vidéo envoyée en ligne.</string>
+    <string name="onboarding_permissions_ready">Caméra et micro prêts</string>
+    <string name="onboarding_permissions_prepare">Préparer Caméra &amp; Micro</string>
+    <string name="onboarding_finish">Commencer</string>
+    <string name="onboarding_next">Suivant</string>
+</resources>

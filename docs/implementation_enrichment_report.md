@@ -218,4 +218,29 @@ Conformément aux limites du périmètre produit :
 4. **`3a8fe9d`** — `feat(catalog): enrich existing templates and add 5 guided video scenarios with full catalog validation` *(Lot 3)*
 5. **`c1a3e81`** — `docs(enrichment): add comprehensive implementation, catalog, and validation report` *(Lot 4)*
 6. **`6267304`** — `fix(effects-gl): prevent 24fps film grain temporal aliasing and anchor light leak top-right`
-7. **Commit 7 (courant)** — `docs(qualification): record Xiaomi 13 Ultra hardware test results and GLSL fixes`
+7. **`1e17be7`** — `docs(qualification): record Xiaomi 13 Ultra hardware test results and GLSL fixes`
+8. **`6efa30f`** — `feat(import): allow importing gallery videos per shot with real offline quality analysis` *(Phase 1)*
+9. **`f4d56e0`** — `feat(editor): add real GPU ExoPlayer preview, 540p draft preview, and editable opening/closing titles` *(Phase 2)*
+10. **`7ecd721`** — `feat(onboarding): add 3-step persisted onboarding, privacy card, and resilient camera permission settings flow` *(Phase 3)*
+11. **`53a35dc`** — `perf(release): switch ML Kit face detection to unbundled Play Services, enable AAB splits, and configure release signing` *(Phase 4)*
+12. **`d7acfcc`** — `feat(media): add FFmpeg ingestion pipeline, stereo M4A music masters, and 28 photorealistic video assets` *(Phase 5)*
+13. **Commit 13 (courant)** — `chore(quality): externalize FR/EN UI strings, clear code lint warnings, upgrade CI, and record final qualification` *(Phase 6)*
+
+---
+
+## 16. Synthèse des Phases 1 à 6 (`1.0.0-rc1`)
+
+Les six phases du plan d'implémentation sans simulation (`zero-mock`) ont été réalisées et vérifiées sur le dépôt et sur matériel Xiaomi 13 Ultra (`0xSZA10SECKILL`) :
+
+- **Phase 1 (`6efa30f`)** : import de rushs vidéo depuis la galerie pour chaque plan et analyse qualité hors ligne réelle (`SourceAnalyzer.evaluateTakeQuality`).
+- **Phase 2 (`f4d56e0`)** : aperçu temps réel GPU dans l'éditeur via `ExoPlayer.setVideoEffects`, génération à la demande d'un brouillon `540p` MP4, et titres d'ouverture/clôture éditables.
+- **Phase 3 (`7ecd721`)** : onboarding persisté en 3 étapes, carte de confidentialité locale-first et gestion résiliente des permissions caméra (`ON_RESUME` + raccourci Paramètres).
+- **Phase 4 (`53a35dc`)** : passage à ML Kit Face Detection dégroupé (Google Play Services) avec repli défensif (`Level3SubjectDetector.kt`, `MlKitSubjectFramingDetector.kt`), filtres ABI `arm64-v8a` / `armeabi-v7a`, découpage AAB et signature release configurable.
+- **Phase 5 (`d7acfcc`)** : pipeline FFmpeg réel (`tools/ingest_media_assets.py`), `10` pistes audio stéréo 44,1 kHz AAC `.m4a` (`4,28 MiB`, `-14 LUFS`, `tools/generate_music_masters.py`), validation multi-codec (`AudioAssetValidator`), et `28` vidéos H.264 photoréalistes (`10` guides `512×512` = `4,52 MiB` + `18` aperçus `960×540` = `15,78 MiB`, total `20,30 MiB <= 25 MiB`, avec `18` vignettes PNG, `tools/render_photoreal_assets.py`).
+- **Phase 6 (`chore(quality)`)** :
+  - Externalisation i18n FR/EN (`values/strings.xml` + `values-en/strings.xml`) : `297` clés paritaires réparties sur `8` modules (`app`, `feature:home`, `feature:settings`, `feature:export`, `feature:templates`, `feature:project`, `feature:guided-camera`, `feature:editor`).
+  - Politique `lint.xml` racine branchée sur les sous-projets Android et correction des avertissements de code : `lintDebug` à `0` erreur et `0` avertissement sur `15` rapports XML.
+  - Tests unitaires JVM : `46` XMLs / `191` tests / `0` échec / `0` erreur / `0` ignoré.
+  - CI `.github/workflows/android-ci.yml` enrichie (`bundleRelease`, seuils APK `<= 65 MiB` et AAB `<= 55 MiB`, job `instrumented-emulator-tests` API 34).
+  - Artefacts Release R8 (`assembleRelease` + `bundleRelease`) vérifiés : `app-release-unsigned.apk` = `67 605 507` octets (`64,47 MiB`), `app-release.aab` = `57 302 545` octets (`54,65 MiB`), `face_detector` natif absent (`[]`) pour `arm64-v8a` et `armeabi-v7a`.
+  - Qualification matérielle Xiaomi 13 Ultra (`0xSZA10SECKILL`) : `7` suites headless / `13` tests / `0` échec (`BundledVideoAssetsValidationAndroidTest`, `OnboardingPersistenceAndroidTest`, `GalleryVideoImportIntegrationAndroidTest`, `EditorPreviewAndTitlesQualificationAndroidTest`, `AudioTransitionContinuityAndroidTest`, `ExpandedTransitionsAndEffectsAndroidTest`, `FullExportLifecycleIntegrationAndroidTest`).

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="export_preparing_title">Analyzing best sequences…</string>
+    <string name="export_preparing_subtitle">Deterministic time selection, speed curves, and music alignment in progress.</string>
+    <string name="export_version_badge">Version %1$d/%2$d · %3$s</string>
+    <string name="export_percent">%1$d%%</string>
+    <string name="export_rendering_title">Rendering \"%1$s\"</string>
+    <string name="export_badge_resolution">%1$dx%2$d</string>
+    <string name="export_badge_codecs">H.264 + AAC</string>
+    <string name="export_badge_lut">3D LUT %1$s</string>
+    <string name="export_thermal_1080p_and_fx">High temperature: export capped at 1080p and GPU grain/halation disabled before pass</string>
+    <string name="export_thermal_1080p">High temperature: export adjusted to 1080p to protect the device</string>
+    <string name="export_thermal_fx">High temperature: GPU grain/halation disabled (3D LUT and vignette preserved)</string>
+    <string name="export_thermal_warning">High temperature: ongoing pass kept without changes</string>
+    <string name="export_local_encoding_note">Local hardware encoding via Media3 Transformer. Your project is preserved if cancelled.</string>
+    <string name="export_action_cancel">Cancel render</string>
+    <string name="export_publishing_title">Publishing to Gallery…</string>
+    <string name="export_publishing_subtitle">Validating MP4 container and copying safely to Movies/ShortFilmMaker.</string>
+    <string name="export_interrupted_title">Export interrupted</string>
+    <string name="export_no_takes_lost">No takes were lost.</string>
+    <string name="export_back_to_editor">Back to editor</string>
+    <string name="export_retry_export">Retry export</string>
+    <string name="export_share_chooser_title">Share your film</string>
+    <string name="export_failed_title">Export failed</string>
+    <string name="export_retry">Retry</string>
+    <string name="export_cancelled_title">Export cancelled</string>
+    <string name="export_return_to_editor">Return to editor</string>
+    <string name="export_ready_multi">Your %1$d editions are ready!</string>
+    <string name="export_ready_single">Your film is ready!</string>
+    <string name="export_size_mb">%1$.1f MB</string>
+    <string name="export_completed_thermal_1080p_fx">Resolution adapted to 1080p and heavy GPU effects (grain/halation) disabled due to thermal rise.</string>
+    <string name="export_completed_thermal_1080p">Resolution adapted to 1080p due to device thermal rise.</string>
+    <string name="export_completed_thermal_fx">GPU grain/halation disabled before encoding due to high temperature (3D LUT and vignette preserved).</string>
+    <string name="export_saved_gallery">Saved to Gallery: Movies/ShortFilmMaker</string>
+    <string name="export_saved_local">Saved locally in the project secure storage</string>
+    <string name="export_action_home">Home</string>
+    <string name="export_action_share">Share</string>
+</resources>

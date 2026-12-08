@@ -3,8 +3,8 @@ package com.shortfilm.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import android.net.Uri
 import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.shortfilm.core.common.AppResult
 import com.shortfilm.core.common.Dispatcher
 import com.shortfilm.core.common.SfDispatchers
@@ -314,7 +314,7 @@ class OfflineFirstProjectRepository @Inject constructor(
         val projectShot = project.shots.firstOrNull { it.id == projectShotId }
             ?: return@withContext AppResult.Error("Plan introuvable pour l'importation.")
 
-        val parsedUri = runCatching { Uri.parse(contentUri) }.getOrNull()
+        val parsedUri = runCatching { contentUri.toUri() }.getOrNull()
             ?: return@withContext AppResult.Error("URI vidéo invalide.")
         val targetFile = File(prepareNextTakeFilePath(projectId, projectShotId))
 

@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -101,9 +102,9 @@ fun HomeScreen(
     projectPendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { projectPendingDelete = null },
-            title = { Text("Supprimer ce projet ?") },
+            title = { Text(stringResource(R.string.home_delete_project_title)) },
             text = {
-                Text("Le projet en cours « ${target.title} » et ses prises locales seront définitivement supprimés.")
+                Text(stringResource(R.string.home_delete_project_message, target.title))
             },
             confirmButton = {
                 TextButton(
@@ -112,12 +113,12 @@ fun HomeScreen(
                         projectPendingDelete = null
                     }
                 ) {
-                    Text("Supprimer", color = CinemaCrimson)
+                    Text(stringResource(R.string.home_action_delete), color = CinemaCrimson)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { projectPendingDelete = null }) {
-                    Text("Annuler")
+                    Text(stringResource(R.string.home_action_cancel))
                 }
             }
         )
@@ -153,7 +154,7 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Explorer par univers",
+                    text = stringResource(R.string.home_explore_by_category),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
@@ -181,11 +182,11 @@ fun HomeScreen(
             ) {
                 Column {
                     Text(
-                        text = "Histoires prêtes à tourner",
+                        text = stringResource(R.string.home_featured_stories_title),
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "Tournage guidé plan par plan · Montage déterministe",
+                        text = stringResource(R.string.home_featured_stories_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -238,17 +239,17 @@ private fun HeroBanner(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "SHORT FILM MAKER · GUIDED STUDIO",
+                    text = stringResource(R.string.home_hero_eyebrow),
                     style = MaterialTheme.typography.labelMedium,
                     color = CinemaGold
                 )
             }
             Text(
-                text = "Créez un vrai mini-film avec votre smartphone",
+                text = stringResource(R.string.home_hero_title),
                 style = MaterialTheme.typography.headlineMedium
             )
             Text(
-                text = "Choisissez une histoire : nous guidons chaque mouvement de caméra pendant la prise de vue puis assemblons votre film localement.",
+                text = stringResource(R.string.home_hero_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -270,7 +271,7 @@ private fun HeroBanner(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Commencer un film",
+                        text = stringResource(R.string.home_hero_start_film),
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -281,7 +282,7 @@ private fun HeroBanner(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Text(
-                        text = "Catalogue",
+                        text = stringResource(R.string.home_hero_catalog),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -318,12 +319,12 @@ private fun ResumeProjectCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CinemaBadge(
-                    text = "PROJET EN COURS · ${project.status.labelFr.uppercase()}",
+                    text = stringResource(R.string.home_project_in_progress_badge, project.status.labelFr.uppercase()),
                     containerColor = CinemaTeal.copy(alpha = 0.2f),
                     contentColor = CinemaTeal
                 )
                 Text(
-                    text = "${project.completedShotsCount} / ${project.totalShotsCount} plans",
+                    text = stringResource(R.string.home_shots_fraction, project.completedShotsCount, project.totalShotsCount),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -333,7 +334,12 @@ private fun ResumeProjectCard(
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                text = "${project.experienceMode.labelFr} · Rendu ${project.renderProfile.labelFr} (${project.aspectRatio.code})",
+                text = stringResource(
+                    R.string.home_project_mode_render,
+                    project.experienceMode.labelFr,
+                    project.renderProfile.labelFr,
+                    project.aspectRatio.code
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -357,13 +363,13 @@ private fun ResumeProjectCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Supprimer le projet",
+                        contentDescription = stringResource(R.string.home_cd_delete_project),
                         tint = CinemaCrimson,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Supprimer",
+                        text = stringResource(R.string.home_action_delete),
                         color = CinemaCrimson,
                         maxLines = 1,
                         softWrap = false
@@ -376,7 +382,7 @@ private fun ResumeProjectCard(
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "Reprendre",
+                        text = stringResource(R.string.home_action_resume),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -491,11 +497,15 @@ private fun FeaturedTemplateCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CinemaBadge(
-                        text = "${DurationFormatters.formatSecondsCompact(durationSec)} (${preferredProfile.labelFr})",
+                        text = stringResource(
+                            R.string.home_template_duration_profile,
+                            DurationFormatters.formatSecondsCompact(durationSec),
+                            preferredProfile.labelFr
+                        ),
                         containerColor = CinemaSurfaceVariant
                     )
                     CinemaBadge(
-                        text = "${template.totalShots} plans",
+                        text = stringResource(R.string.home_template_shots_count, template.totalShots),
                         containerColor = CinemaSurfaceVariant
                     )
                 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.ViewGroup
+import androidx.core.net.toUri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -64,10 +66,10 @@ import java.io.File
 internal fun resolvePreviewAndroidUri(uriOrPath: String?): Uri? {
     if (uriOrPath.isNullOrBlank()) return null
     return when {
-        uriOrPath.startsWith("asset:///") -> Uri.parse(uriOrPath)
-        uriOrPath.startsWith("file://") -> Uri.parse(uriOrPath)
+        uriOrPath.startsWith("asset:///") -> uriOrPath.toUri()
+        uriOrPath.startsWith("file://") -> uriOrPath.toUri()
         uriOrPath.startsWith("/") -> Uri.fromFile(File(uriOrPath))
-        else -> Uri.parse("asset:///${uriOrPath.trimStart('/')}")
+        else -> "asset:///${uriOrPath.trimStart('/')}".toUri()
     }
 }
 
@@ -87,7 +89,7 @@ private fun decodeThumbnailBitmap(context: Context, uriOrPath: String?): ImageBi
     return runCatching {
         val bytes = when {
             uriOrPath.startsWith("file://") -> {
-                val path = Uri.parse(uriOrPath).path ?: return@runCatching null
+                val path = uriOrPath.toUri().path ?: return@runCatching null
                 File(path).takeIf { it.isFile }?.readBytes() ?: return@runCatching null
             }
             uriOrPath.startsWith("/") -> {
@@ -192,7 +194,7 @@ internal fun TemplateVideoPreviewPlayer(
         if (thumbnail != null) {
             Image(
                 bitmap = thumbnail,
-                contentDescription = "Aperçu du template",
+                contentDescription = stringResource(R.string.templates_preview_cd),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -204,7 +206,7 @@ internal fun TemplateVideoPreviewPlayer(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Aperçu vidéo hors ligne",
+                    text = stringResource(R.string.templates_preview_offline_placeholder),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -243,7 +245,7 @@ internal fun TemplateVideoPreviewPlayer(
             }
 
             CinemaBadge(
-                text = "DÉMO HORS LIGNE",
+                text = stringResource(R.string.templates_preview_offline_badge),
                 containerColor = Color.Black.copy(alpha = 0.65f),
                 contentColor = accentColor,
                 modifier = Modifier
@@ -271,7 +273,9 @@ internal fun TemplateVideoPreviewPlayer(
                 ) {
                     Icon(
                         imageVector = if (isPausedByUser) Icons.Default.PlayArrow else Icons.Default.Pause,
-                        contentDescription = if (isPausedByUser) "Lire" else "Pause",
+                        contentDescription = stringResource(
+                            if (isPausedByUser) R.string.templates_preview_play else R.string.templates_preview_pause
+                        ),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -288,7 +292,9 @@ internal fun TemplateVideoPreviewPlayer(
                 ) {
                     Icon(
                         imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = if (isMuted) "Activer le son" else "Couper le son",
+                        contentDescription = stringResource(
+                            if (isMuted) R.string.templates_preview_unmute else R.string.templates_preview_mute
+                        ),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )

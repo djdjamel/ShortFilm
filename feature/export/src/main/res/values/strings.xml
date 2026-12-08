@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="export_preparing_title">Analyse des meilleures séquences…</string>
+    <string name="export_preparing_subtitle">Sélection temporelle déterministe, courbes de vitesse et alignement musical en cours.</string>
+    <string name="export_version_badge">Version %1$d/%2$d · %3$s</string>
+    <string name="export_percent">%1$d%%</string>
+    <string name="export_rendering_title">Rendu de « %1$s »</string>
+    <string name="export_badge_resolution">%1$dx%2$d</string>
+    <string name="export_badge_codecs">H.264 + AAC</string>
+    <string name="export_badge_lut">LUT 3D %1$s</string>
+    <string name="export_thermal_1080p_and_fx">Température élevée : export 1080p et grain/halo GPU désactivés avant la passe</string>
+    <string name="export_thermal_1080p">Température élevée : export ajusté en 1080p pour protéger l\'appareil</string>
+    <string name="export_thermal_fx">Température élevée : grain/halo GPU désactivés (LUT 3D et vignette conservés)</string>
+    <string name="export_thermal_warning">Température élevée : passe en cours maintenue sans modification</string>
+    <string name="export_local_encoding_note">Encodage matériel local via Media3 Transformer. Votre projet est préservé en cas d\'annulation.</string>
+    <string name="export_action_cancel">Annuler le rendu</string>
+    <string name="export_publishing_title">Publication dans la Galerie…</string>
+    <string name="export_publishing_subtitle">Validation du conteneur MP4 et copie vérifiée vers Movies/ShortFilmMaker.</string>
+    <string name="export_interrupted_title">Export interrompu</string>
+    <string name="export_no_takes_lost">Aucune prise n\'a été perdue.</string>
+    <string name="export_back_to_editor">Retour à l\'éditeur</string>
+    <string name="export_retry_export">Relancer l\'export</string>
+    <string name="export_share_chooser_title">Partager votre film</string>
+    <string name="export_failed_title">Échec de l\'export</string>
+    <string name="export_retry">Réessayer</string>
+    <string name="export_cancelled_title">Export annulé</string>
+    <string name="export_return_to_editor">Retourner à l\'éditeur</string>
+    <string name="export_ready_multi">Vos %1$d éditions sont prêtes !</string>
+    <string name="export_ready_single">Votre film est prêt !</string>
+    <string name="export_size_mb">%1$.1f Mo</string>
+    <string name="export_completed_thermal_1080p_fx">Résolution adaptée en 1080p et effets GPU lourds (grain/halo) désactivés suite à une montée thermique.</string>
+    <string name="export_completed_thermal_1080p">Résolution adaptée en 1080p suite à une montée thermique de l\'appareil.</string>
+    <string name="export_completed_thermal_fx">Grain/halo GPU désactivés avant l\'encodage suite à une température élevée (LUT 3D et vignette conservés).</string>
+    <string name="export_saved_gallery">Enregistré dans la Galerie : Movies/ShortFilmMaker</string>
+    <string name="export_saved_local">Enregistré localement dans l\'espace sécurisé du projet</string>
+    <string name="export_action_home">Accueil</string>
+    <string name="export_action_share">Partager</string>
+</resources>

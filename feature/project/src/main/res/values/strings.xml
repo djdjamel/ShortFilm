@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="project_delete_title">Supprimer ce projet ?</string>
+    <string name="project_delete_draft_message">Le brouillon « %1$s » et ses prises associées seront supprimés du stockage local.</string>
+    <string name="project_delete_full_message">Le projet « %1$s » et ses prises associées seront supprimés du stockage local.</string>
+    <string name="project_action_delete">Supprimer</string>
+    <string name="project_action_cancel">Annuler</string>
+    <string name="project_my_films_title">Mes Films</string>
+    <string name="project_my_films_subtitle">Vos tournages sont sauvegardés automatiquement hors-ligne et peuvent être repris à tout instant.</string>
+    <string name="project_empty_title">Aucun tournage en cours</string>
+    <string name="project_empty_subtitle">Sélectionnez un template dans la bibliothèque pour préparer votre premier film guidé.</string>
+    <string name="project_browse_templates">Parcourir les templates</string>
+    <string name="project_active_shot_progress">%1$s · Plan actif %2$d / %3$d</string>
+    <string name="project_captured_shots_fraction">%1$d / %2$d plans capturés</string>
+    <string name="project_open_studio">Ouvrir le plateau</string>
+    <string name="project_prep_reshoot">Refilmer %1$02d</string>
+    <string name="project_prep_shoot_fraction">Filmer %1$02d/%2$02d</string>
+    <string name="project_prep_generate_film">Générer le film</string>
+    <string name="project_prep_edit_fraction">Montage (%1$d/%2$d)</string>
+    <string name="project_prep_loading">Chargement de la feuille de tournage…</string>
+    <string name="project_cd_back">Retour</string>
+    <string name="project_prep_subtitle">%1$s · Format %2$s · Sauvegarde locale active</string>
+    <string name="project_cd_delete_project">Supprimer ce projet</string>
+    <string name="project_music_duration">%1$s · %2$ds</string>
+    <string name="project_grading_transition">%1$s · %2$s</string>
+    <string name="project_audio_stop">Stop</string>
+    <string name="project_audio_soundtrack">Bande-son</string>
+    <string name="project_interrupted_export_title">Export précédent interrompu (%1$d%%)</string>
+    <string name="project_interrupted_export_fallback">Le rendu a été interrompu avant sa fin. Relancez l\'export en un clic sans perte de prises.</string>
+    <string name="project_interrupted_export_retry">Relancer l\'export</string>
+    <string name="project_complete_banner_title">✓ Tournage complet (%1$d/%2$d plans)</string>
+    <string name="project_complete_banner_subtitle">Toutes les séquences sont prêtes ! Appuyez sur « Générer le film » pour prévisualiser et exporter en MP4 1080p.</string>
+    <string name="project_shot_selector_title">Sélecteur de plan (%1$d/%2$d capturés)</string>
+    <string name="project_shot_chip_captured">✓ PLAN %1$02d</string>
+    <string name="project_shot_chip_pending">PLAN %1$02d</string>
+    <string name="project_shot_takes_count">%1$d prise(s)</string>
+    <string name="project_shot_heading">Plan %1$02d — %2$s</string>
+    <string name="project_recommended_duration">Durée conseillée : %1$s</string>
+    <string name="project_edited_duration_goal">Objectif montage : %1$s</string>
+    <string name="project_importing_progress">Importation et analyse en cours…</string>
+    <string name="project_import_gallery_button">Importer une vidéo depuis la galerie</string>
+    <string name="project_import_success_snackbar">Vidéo importée : Take %1$d (%2$d%%)</string>
+    <string name="project_selected_take_summary">Prise retenue : Take %1$d (%2$s)</string>
+    <string name="project_selected_take_quality">Qualité %1$d%%</string>
+</resources>

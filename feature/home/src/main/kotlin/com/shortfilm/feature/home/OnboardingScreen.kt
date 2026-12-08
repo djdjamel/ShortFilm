@@ -46,8 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,32 +63,32 @@ import com.shortfilm.core.designsystem.theme.CinemaTeal
 import kotlinx.coroutines.launch
 
 private data class OnboardingPage(
-    val stepLabel: String,
-    val title: String,
-    val description: String,
+    @StringRes val stepLabelRes: Int,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
     val accent: Color,
     val icon: ImageVector
 )
 
 private val onboardingPages = listOf(
     OnboardingPage(
-        stepLabel = "ÉTAPE 1 · SCÉNARIO",
-        title = "Choisis ton scénario guidé",
-        description = "18 modèles prêts à tourner (Voyage, Lifestyle, Souvenirs, Commercial, Sports, Cinéma) avec plans, mouvements et musique adaptés.",
+        stepLabelRes = R.string.onboarding_step1_label,
+        titleRes = R.string.onboarding_step1_title,
+        descriptionRes = R.string.onboarding_step1_desc,
         accent = CinemaGold,
         icon = Icons.Default.AutoAwesomeMotion
     ),
     OnboardingPage(
-        stepLabel = "ÉTAPE 2 · TOURNAGE",
-        title = "Filme plan par plan sans effort",
-        description = "Suis les repères visuels de cadrage et les guides de mouvement en direct, ou importe un clip existant depuis ta galerie.",
+        stepLabelRes = R.string.onboarding_step2_label,
+        titleRes = R.string.onboarding_step2_title,
+        descriptionRes = R.string.onboarding_step2_desc,
         accent = CinemaTeal,
         icon = Icons.Default.Videocam
     ),
     OnboardingPage(
-        stepLabel = "ÉTAPE 3 · MONTAGE AUTO",
-        title = "Montage auto & vie privée garantie",
-        description = "Sélection des meilleurs moments, étalonnage LUT 3D, transitions GPU et musique synchronisée. Traitement 100 % local : aucune vidéo envoyée en ligne.",
+        stepLabelRes = R.string.onboarding_step3_label,
+        titleRes = R.string.onboarding_step3_title,
+        descriptionRes = R.string.onboarding_step3_desc,
         accent = CinemaGold,
         icon = Icons.Default.MovieCreation
     )
@@ -132,7 +134,7 @@ fun OnboardingScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Short Film Maker",
+                text = stringResource(R.string.onboarding_brand_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = CinemaGold,
                 fontWeight = FontWeight.Bold
@@ -141,7 +143,7 @@ fun OnboardingScreen(
                 onClick = onComplete,
                 modifier = Modifier.testTag("onboarding_skip_button")
             ) {
-                Text("Passer", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.onboarding_skip), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -178,7 +180,7 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(28.dp))
 
                 Text(
-                    text = page.stepLabel,
+                    text = stringResource(page.stepLabelRes),
                     style = MaterialTheme.typography.labelMedium,
                     color = page.accent
                 )
@@ -186,7 +188,7 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(10.dp))
 
                 Text(
-                    text = page.title,
+                    text = stringResource(page.titleRes),
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center
                 )
@@ -194,7 +196,7 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(14.dp))
 
                 Text(
-                    text = page.description,
+                    text = stringResource(page.descriptionRes),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -219,7 +221,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Caméra et micro prêts",
+                                text = stringResource(R.string.onboarding_permissions_ready),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = CinemaSuccess
                             )
@@ -243,7 +245,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Préparer Caméra & Micro")
+                            Text(stringResource(R.string.onboarding_permissions_prepare))
                         }
                     }
                 }
@@ -287,7 +289,7 @@ fun OnboardingScreen(
                     .testTag(if (isLastPage) "onboarding_finish_button" else "onboarding_next_button")
             ) {
                 Text(
-                    text = if (isLastPage) "Commencer" else "Suivant",
+                    text = stringResource(if (isLastPage) R.string.onboarding_finish else R.string.onboarding_next),
                     fontWeight = FontWeight.Bold
                 )
             }

@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -101,20 +102,20 @@ fun TakeVideoPlayerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Take ${take.takeNumber}",
+                        text = stringResource(R.string.camera_take_dialog_title, take.takeNumber),
                         style = MaterialTheme.typography.titleLarge
                     )
                     CinemaBadge(DurationFormatters.formatMillisAsSeconds(take.durationMs))
                     take.qualityScore?.let { score ->
                         CinemaBadge(
-                            text = "Qualité ${score.toInt()}%",
+                            text = stringResource(R.string.camera_take_dialog_quality, score.toInt()),
                             containerColor = CinemaTeal.copy(alpha = 0.2f),
                             contentColor = CinemaTeal
                         )
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Fermer")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.camera_take_dialog_close_cd))
                 }
             }
 
@@ -157,7 +158,7 @@ fun TakeVideoPlayerDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Supprimer", color = CinemaCrimson)
+                    Text(stringResource(R.string.camera_take_dialog_delete), color = CinemaCrimson)
                 }
 
                 Button(
@@ -172,7 +173,9 @@ fun TakeVideoPlayerDialog(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (isCurrentlySelected) "Prise retenue" else "Retenir cette prise",
+                        text = stringResource(
+                            if (isCurrentlySelected) R.string.camera_take_dialog_selected else R.string.camera_take_dialog_select
+                        ),
                         fontWeight = FontWeight.Bold
                     )
                 }

@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -214,11 +215,21 @@ fun FilmEditorScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (timeline != null && timeline.clips.isNotEmpty()) {
-                val resTag = if (state.controls.selectedResolution == ExportResolution.UHD_4K) "4K" else "1080p"
+                val resTag = stringResource(
+                    if (state.controls.selectedResolution == ExportResolution.UHD_4K) {
+                        R.string.editor_res_4k
+                    } else {
+                        R.string.editor_res_1080p
+                    }
+                )
                 val ctaLabel = if (state.controls.multiVersionExport) {
-                    "Exporter Multi-Version $resTag (2 films)"
+                    stringResource(R.string.editor_export_multi_version, resTag)
                 } else {
-                    "Exporter $resTag (${DurationFormatters.formatMillisAsSeconds(timeline.totalDurationMs)})"
+                    stringResource(
+                        R.string.editor_export_single_cta,
+                        resTag,
+                        DurationFormatters.formatMillisAsSeconds(timeline.totalDurationMs)
+                    )
                 }
                 Box(
                     modifier = Modifier
@@ -255,7 +266,7 @@ fun FilmEditorScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Analyse et construction de la timeline...")
+                Text(stringResource(R.string.editor_loading_timeline))
             }
             return@Scaffold
         }
@@ -281,7 +292,7 @@ fun FilmEditorScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.editor_cd_back))
                         }
                         Column {
                             Text(
@@ -291,7 +302,12 @@ fun FilmEditorScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${timeline.clips.size} plans montés · ${timeline.outputWidth}x${timeline.outputHeight}",
+                                text = stringResource(
+                                    R.string.editor_header_stats,
+                                    timeline.clips.size,
+                                    timeline.outputWidth,
+                                    timeline.outputHeight
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = CinemaTeal
                             )
@@ -313,7 +329,7 @@ fun FilmEditorScreen(
                             )
                         },
                         label = {
-                            Text(if (isCreatorMode) "Creator" else "Quick Cinema")
+                            Text(stringResource(if (isCreatorMode) R.string.editor_mode_creator else R.string.editor_mode_quick))
                         }
                     )
                 }
@@ -349,7 +365,7 @@ fun FilmEditorScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Profil de montage & Export", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.editor_section_profile_export), style = MaterialTheme.typography.titleMedium)
                         RenderProfileSelector(
                             selectedProfile = project.renderProfile,
                             onProfileSelected = onSwitchProfile
@@ -358,11 +374,11 @@ fun FilmEditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            CinemaBadge("LUT 3D : ${timeline.colorGrading.labelFr}")
-                            CinemaBadge("Musique : ${timeline.musicTitle}")
+                            CinemaBadge(stringResource(R.string.editor_badge_lut, timeline.colorGrading.labelFr))
+                            CinemaBadge(stringResource(R.string.editor_badge_music, timeline.musicTitle))
                             if (timeline.beatSyncApplied && timeline.musicBpm > 0) {
                                 CinemaBadge(
-                                    text = "Sync ${timeline.musicBpm} BPM",
+                                    text = stringResource(R.string.editor_badge_bpm, timeline.musicBpm),
                                     containerColor = CinemaGold.copy(alpha = 0.2f),
                                     contentColor = CinemaGold
                                 )
@@ -370,7 +386,7 @@ fun FilmEditorScreen(
                             val slowCount = timeline.clips.count { it.speedProfile != SpeedProfile.NORMAL }
                             if (slowCount > 0) {
                                 CinemaBadge(
-                                    text = "$slowCount plan(s) ralenti/ramp",
+                                    text = stringResource(R.string.editor_badge_slow_shots, slowCount),
                                     containerColor = CinemaTeal.copy(alpha = 0.2f),
                                     contentColor = CinemaTeal
                                 )
@@ -391,7 +407,7 @@ fun FilmEditorScreen(
                                     label = {
                                         Text(
                                             if (res == ExportResolution.UHD_4K && !supports4K) {
-                                                "4K (Indisponible)"
+                                                stringResource(R.string.editor_res_4k_unavailable)
                                             } else {
                                                 res.labelFr
                                             }
@@ -408,11 +424,11 @@ fun FilmEditorScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Multi-Version Film",
+                                    text = stringResource(R.string.editor_multi_version_title),
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = "Génère à la fois Cinema Edition (16:9) et Social Edition (9:16)",
+                                    text = stringResource(R.string.editor_multi_version_subtitle),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -468,11 +484,9 @@ fun FilmEditorScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = if (isCreatorMode) {
-                            "Timeline interactive (touchez un plan pour découper ou régler la vitesse)"
-                        } else {
-                            "Séquences sélectionnées automatiquement"
-                        },
+                        text = stringResource(
+                            if (isCreatorMode) R.string.editor_timeline_creator_title else R.string.editor_timeline_quick_title
+                        ),
                         style = MaterialTheme.typography.titleMedium
                     )
 
@@ -727,7 +741,7 @@ private fun TimelinePreviewPlayerCard(
         if (timeline.clips.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = "Aucune prise enregistrée pour ce projet.",
+                    text = stringResource(R.string.editor_no_clips),
                     color = Color.White
                 )
             }
@@ -763,11 +777,13 @@ private fun TimelinePreviewPlayerCard(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = when {
-                        isDraftMode -> "Aperçu complet 540p · transitions, speed ramp et mix audio réels"
-                        isGpuEffectsActive -> "Aperçu GPU réel (LUT 3D + effets) · Aperçu 540p pour transitions & speed ramp"
-                        else -> "Aperçu indicatif (repli) · rendu GPU exact à l'export MP4"
-                    },
+                    text = stringResource(
+                        when {
+                            isDraftMode -> R.string.editor_preview_badge_draft
+                            isGpuEffectsActive -> R.string.editor_preview_badge_gpu
+                            else -> R.string.editor_preview_badge_fallback
+                        }
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDraftMode) CinemaGold else Color.White.copy(alpha = 0.88f)
                 )
@@ -853,7 +869,7 @@ private fun DraftPreviewActionBar(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Aperçu complet rapide (540p)")
+                Text(stringResource(R.string.editor_draft_generate_button))
             }
         }
         is DraftPreviewState.Rendering -> {
@@ -872,12 +888,12 @@ private fun DraftPreviewActionBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Rendu aperçu 540p… ${draftState.progressPercent}%",
+                        text = stringResource(R.string.editor_draft_rendering_progress, draftState.progressPercent),
                         style = MaterialTheme.typography.labelMedium,
                         color = CinemaGold
                     )
                     TextButton(onClick = onCancelOrDismissDraft) {
-                        Text("Annuler", color = CinemaCrimson)
+                        Text(stringResource(R.string.editor_draft_cancel), color = CinemaCrimson)
                     }
                 }
                 LinearProgressIndicator(
@@ -900,7 +916,7 @@ private fun DraftPreviewActionBar(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Revenir à l'aperçu direct")
+                Text(stringResource(R.string.editor_draft_dismiss_button))
             }
         }
         is DraftPreviewState.Error -> {
@@ -922,7 +938,7 @@ private fun DraftPreviewActionBar(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Réessayer l'aperçu complet (540p)")
+                    Text(stringResource(R.string.editor_draft_retry_button))
                 }
             }
         }
@@ -1153,11 +1169,11 @@ private fun CreatorGradingAndAudioPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Filtres & LUT 3D (Creator Mode)", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.editor_creator_lut_title), style = MaterialTheme.typography.titleMedium)
                 FilterChip(
                     selected = selectedGrading == null && !isLutIntensityManual,
                     onClick = onResetColorAndIntensityToAuto,
-                    label = { Text("Auto (Modèle)") }
+                    label = { Text(stringResource(R.string.editor_auto_template_chip)) }
                 )
             }
 
@@ -1180,9 +1196,9 @@ private fun CreatorGradingAndAudioPanel(
                 ) {
                     Text(
                         text = if (isLutIntensityManual) {
-                            "Intensité du filtre (Manuel)"
+                            stringResource(R.string.editor_lut_intensity_manual)
                         } else {
-                            "Intensité du filtre (Modèle ${(templateLutIntensity * 100f).roundToInt()}%)"
+                            stringResource(R.string.editor_lut_intensity_auto, (templateLutIntensity * 100f).roundToInt())
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = CinemaGold
@@ -1195,10 +1211,14 @@ private fun CreatorGradingAndAudioPanel(
                             FilterChip(
                                 selected = false,
                                 onClick = onResetLutIntensityToAuto,
-                                label = { Text("Auto (${(templateLutIntensity * 100f).roundToInt()}%)") }
+                                label = { Text(stringResource(R.string.editor_auto_pct_chip, (templateLutIntensity * 100f).roundToInt())) }
                             )
                         }
-                        Text("${(lutIntensity * 100f).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = CinemaTeal)
+                        Text(
+                            stringResource(R.string.editor_percent, (lutIntensity * 100f).roundToInt()),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CinemaTeal
+                        )
                     }
                 }
                 Slider(
@@ -1208,7 +1228,7 @@ private fun CreatorGradingAndAudioPanel(
             }
 
             Text(
-                text = "Aperçu lecteur indicatif : la LUT 3D et les shaders GLSL complets s'appliquent lors de l'export MP4.",
+                text = stringResource(R.string.editor_preview_note_lut),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1218,11 +1238,11 @@ private fun CreatorGradingAndAudioPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Effets visuels cinéma (GPU)", style = MaterialTheme.typography.titleSmall, color = CinemaGold)
+                Text(stringResource(R.string.editor_vfx_title), style = MaterialTheme.typography.titleSmall, color = CinemaGold)
                 FilterChip(
                     selected = !isVisualEffectsManual,
                     onClick = onResetVisualEffectsToAuto,
-                    label = { Text("Auto (Modèle)") }
+                    label = { Text(stringResource(R.string.editor_auto_template_chip)) }
                 )
             }
             VisualEffectType.entries.forEach { effectType ->
@@ -1266,7 +1286,7 @@ private fun CreatorGradingAndAudioPanel(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "${((currentIntensity ?: 0.55f) * 100f).roundToInt()}%",
+                                text = stringResource(R.string.editor_percent, ((currentIntensity ?: 0.55f) * 100f).roundToInt()),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = CinemaTeal
                             )
@@ -1280,7 +1300,7 @@ private fun CreatorGradingAndAudioPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Titre cinématographique d'ouverture", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.editor_opening_title_toggle), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = showOpeningTitle, onCheckedChange = onToggleTitle)
             }
 
@@ -1288,7 +1308,7 @@ private fun CreatorGradingAndAudioPanel(
                 OutlinedTextField(
                     value = customOpeningTitle,
                     onValueChange = onSetOpeningTitle,
-                    label = { Text("Titre d'ouverture") },
+                    label = { Text(stringResource(R.string.editor_opening_title_label)) },
                     placeholder = { Text(projectTitle) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1296,7 +1316,7 @@ private fun CreatorGradingAndAudioPanel(
                 OutlinedTextField(
                     value = customOpeningSubtitle,
                     onValueChange = onSetOpeningSubtitle,
-                    label = { Text("Sous-titre d'ouverture") },
+                    label = { Text(stringResource(R.string.editor_opening_subtitle_label)) },
                     placeholder = { Text(defaultSubtitle) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1308,7 +1328,7 @@ private fun CreatorGradingAndAudioPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Carton de fin discret", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.editor_closing_title_toggle), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = showClosingTitle, onCheckedChange = onToggleClosingTitle)
             }
 
@@ -1316,7 +1336,7 @@ private fun CreatorGradingAndAudioPanel(
                 OutlinedTextField(
                     value = customClosingTitle,
                     onValueChange = onSetClosingTitle,
-                    label = { Text("Titre de fin") },
+                    label = { Text(stringResource(R.string.editor_closing_title_label)) },
                     placeholder = { Text(projectTitle) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1324,8 +1344,8 @@ private fun CreatorGradingAndAudioPanel(
                 OutlinedTextField(
                     value = customClosingSubtitle,
                     onValueChange = onSetClosingSubtitle,
-                    label = { Text("Signature / Sous-titre de fin") },
-                    placeholder = { Text("Réalisé avec Short Film Maker") },
+                    label = { Text(stringResource(R.string.editor_closing_subtitle_label)) },
+                    placeholder = { Text(stringResource(R.string.editor_closing_subtitle_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1337,9 +1357,9 @@ private fun CreatorGradingAndAudioPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Mixer le son d'ambiance caméra", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.editor_keep_audio_title), style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = "Combine le son original des prises avec la musique",
+                        text = stringResource(R.string.editor_keep_audio_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1375,18 +1395,20 @@ private fun TimelineClipPill(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "PLAN %02d".format(clip.shotOrderIndex + 1),
+                text = stringResource(R.string.editor_clip_pill_label, clip.shotOrderIndex + 1),
                 style = MaterialTheme.typography.labelMedium,
                 color = CinemaGold
             )
             Text(
-                text = when {
-                    clip.speedProfile == SpeedProfile.SLOW_MO -> "0.5x"
-                    clip.speedProfile == SpeedProfile.SPEED_RAMP -> "Ramp"
-                    clip.isManualTrim -> "Manuel"
-                    clip.analysisConfidence == AnalysisConfidence.INSUFFICIENT_DATA -> "Centré"
-                    else -> "Auto IA"
-                },
+                text = stringResource(
+                    when {
+                        clip.speedProfile == SpeedProfile.SLOW_MO -> R.string.editor_clip_tag_slow
+                        clip.speedProfile == SpeedProfile.SPEED_RAMP -> R.string.editor_clip_tag_ramp
+                        clip.isManualTrim -> R.string.editor_clip_tag_manual
+                        clip.analysisConfidence == AnalysisConfidence.INSUFFICIENT_DATA -> R.string.editor_clip_tag_centered
+                        else -> R.string.editor_clip_tag_auto
+                    }
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = if (clip.speedProfile != SpeedProfile.NORMAL || clip.isManualTrim) {
                     CinemaTeal
@@ -1402,7 +1424,11 @@ private fun TimelineClipPill(
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = "${DurationFormatters.formatMillisAsSeconds(clip.outputDurationMs)} (T${clip.takeNumber})",
+            text = stringResource(
+                R.string.editor_clip_pill_duration,
+                DurationFormatters.formatMillisAsSeconds(clip.outputDurationMs),
+                clip.takeNumber
+            ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1449,7 +1475,7 @@ private fun CreatorClipTrimCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Plan %02d · %s".format(clip.shotOrderIndex + 1, clip.shotTitle),
+                    text = stringResource(R.string.editor_clip_card_heading, clip.shotOrderIndex + 1, clip.shotTitle),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1468,7 +1494,7 @@ private fun CreatorClipTrimCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Recalibrer",
+                            text = stringResource(R.string.editor_clip_recalibrate),
                             color = CinemaGold,
                             maxLines = 1,
                             softWrap = false
@@ -1479,7 +1505,7 @@ private fun CreatorClipTrimCard(
 
             if (!clip.isManualTrim && clip.analysisConfidence == AnalysisConfidence.INSUFFICIENT_DATA) {
                 CinemaBadge(
-                    text = "Découpe centrée · analyse limitée",
+                    text = stringResource(R.string.editor_clip_centered_warning),
                     containerColor = CinemaTeal.copy(alpha = 0.16f),
                     contentColor = CinemaTeal
                 )
@@ -1490,14 +1516,14 @@ private fun CreatorClipTrimCard(
                         FilterChip(
                             selected = take.id == clip.takeId,
                             onClick = { onSelectTake(take.id) },
-                            label = { Text("Take ${take.takeNumber}") }
+                            label = { Text(stringResource(R.string.editor_clip_take_chip, take.takeNumber)) }
                         )
                     }
                 }
             }
 
             Text(
-                text = "Vitesse & Effets temporels (${clip.transitionOut.labelFr})",
+                text = stringResource(R.string.editor_clip_speed_heading, clip.transitionOut.labelFr),
                 style = MaterialTheme.typography.labelMedium,
                 color = CinemaGold
             )
@@ -1516,7 +1542,7 @@ private fun CreatorClipTrimCard(
 
             if (!isLastClip) {
                 Text(
-                    text = "Transition vers le plan suivant (${clip.transitionOut.labelFr})",
+                    text = stringResource(R.string.editor_clip_transition_heading, clip.transitionOut.labelFr),
                     style = MaterialTheme.typography.labelMedium,
                     color = CinemaGold
                 )
@@ -1525,7 +1551,7 @@ private fun CreatorClipTrimCard(
                         FilterChip(
                             selected = manualTransitionOverride == null,
                             onClick = { onSelectTransition(null) },
-                            label = { Text("Auto (Modèle)") }
+                            label = { Text(stringResource(R.string.editor_auto_template_chip)) }
                         )
                     }
                     items(TransitionType.entries) { trType ->
@@ -1544,7 +1570,7 @@ private fun CreatorClipTrimCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Durée transition",
+                            text = stringResource(R.string.editor_clip_transition_duration_label),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1555,7 +1581,7 @@ private fun CreatorClipTrimCard(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${activeDurMs}ms",
+                            text = stringResource(R.string.editor_clip_transition_duration_ms, activeDurMs),
                             style = MaterialTheme.typography.labelMedium,
                             color = CinemaTeal
                         )
@@ -1564,7 +1590,8 @@ private fun CreatorClipTrimCard(
             }
 
             Text(
-                text = "Source : %.1fs → %.1fs (durée finale : %s)".format(
+                text = stringResource(
+                    R.string.editor_clip_trim_range,
                     sliderRange.start,
                     sliderRange.endInclusive,
                     DurationFormatters.formatMillisAsSeconds(clip.outputDurationMs)

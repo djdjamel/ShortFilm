@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="camera_permission_title">Camera &amp; Mic Permission Required</string>
+    <string name="camera_permission_rationale">Short Film Maker uses CameraX locally to guide your framing and record each take directly on your phone.</string>
+    <string name="camera_permission_settings_hint">If permission was previously denied, open the app\'s Android settings to enable the camera.</string>
+    <string name="camera_action_back">Back</string>
+    <string name="camera_action_allow">Allow Camera</string>
+    <string name="camera_action_open_settings">Open Settings</string>
+    <string name="camera_init_error">Unable to initialize camera: %1$s</string>
+    <string name="camera_preparing_viewfinder">Preparing viewfinder…</string>
+    <string name="camera_shot_heading_short">%1$02d · %2$s (%3$s)</string>
+    <string name="camera_takes_count">%1$d take(s)</string>
+    <string name="camera_importing_short">Importing…</string>
+    <string name="camera_import_gallery_chip">Gallery</string>
+    <string name="camera_action_next">Next</string>
+    <string name="camera_action_finish">Finish</string>
+    <string name="camera_cd_back_to_studio">Back to studio</string>
+    <string name="camera_cd_previous_shot">Previous shot</string>
+    <string name="camera_shot_counter">SHOT %1$02d / %2$02d</string>
+    <string name="camera_cd_next_shot">Next shot</string>
+    <string name="camera_cd_toggle_guide">Show/Hide guide</string>
+    <string name="camera_cd_switch_lens">Switch camera</string>
+    <string name="camera_coaching_ready">Framing ready · keep movement steady</string>
+    <string name="camera_subject_default">Subject</string>
+    <string name="camera_score_percent">%1$d%%</string>
+    <string name="camera_rec_valid_take">✓ Valid take (%1$s)</string>
+    <string name="camera_rec_timer">REC %1$s / %2$s</string>
+    <string name="camera_rec_target_hint">Recommended: %1$s · Edit: %2$s</string>
+    <string name="camera_take_badge_cd">Take %1$d</string>
+    <string name="camera_take_pill_label">T%1$d · %2$s</string>
+    <string name="camera_take_selected_cd">Selected</string>
+    <string name="camera_recommendation_limited">Limited analysis</string>
+    <string name="camera_recommendation_assistant">Smart Shot Assistant · %1$s</string>
+    <string name="camera_recommendation_ok">Got it</string>
+
+    <string name="camera_guide_replay_cd">Replay demonstration</string>
+    <string name="camera_guide_expand_cd">Expand demonstration</string>
+    <string name="camera_guide_dialog_subtitle">%1$s · %2$s</string>
+    <string name="camera_guide_close_cd">Close preview</string>
+    <string name="camera_guide_framing_grid_chip">Framing grid</string>
+    <string name="camera_guide_format_hint">1:1 Format · Play once + Replay</string>
+
+    <string name="camera_take_dialog_title">Take %1$d</string>
+    <string name="camera_take_dialog_quality">Quality %1$d%%</string>
+    <string name="camera_take_dialog_close_cd">Close</string>
+    <string name="camera_take_dialog_delete">Delete</string>
+    <string name="camera_take_dialog_selected">Selected take</string>
+    <string name="camera_take_dialog_select">Select this take</string>
+
+    <string name="camera_status_recorded">Take %1$d recorded (%2$d%% · %3$s)</string>
+    <string name="camera_status_imported">Video imported: Take %1$d (%2$d%%)</string>
+    <string name="camera_status_preferred">Take %1$d set as preferred take</string>
+    <string name="camera_status_deleted">Take %1$d deleted</string>
+</resources>

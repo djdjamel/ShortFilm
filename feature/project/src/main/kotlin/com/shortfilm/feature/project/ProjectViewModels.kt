@@ -24,6 +24,11 @@ data class MyFilmsUiState(
     val projects: List<FilmProject> = emptyList()
 )
 
+sealed interface ImportStatusMessage {
+    data class Imported(val takeNumber: Int, val scorePct: Int) : ImportStatusMessage
+    data class Error(val detail: String) : ImportStatusMessage
+}
+
 @HiltViewModel
 class MyFilmsViewModel @Inject constructor(
     private val projectRepository: ProjectRepository
@@ -71,8 +76,8 @@ class ProjectPreparationViewModel @Inject constructor(
     private val _isImportingTake = MutableStateFlow(false)
     val isImportingTake: StateFlow<Boolean> = _isImportingTake.asStateFlow()
 
-    private val _importStatusMessage = MutableStateFlow<String?>(null)
-    val importStatusMessage: StateFlow<String?> = _importStatusMessage.asStateFlow()
+    private val _importStatusMessage = MutableStateFlow<ImportStatusMessage?>(null)
+    val importStatusMessage: StateFlow<ImportStatusMessage?> = _importStatusMessage.asStateFlow()
 
     fun clearImportStatusMessage() {
         _importStatusMessage.value = null
@@ -86,10 +91,13 @@ class ProjectPreparationViewModel @Inject constructor(
                 when (val result = projectRepository.importTakeFromContentUri(projectId, projectShotId, contentUri)) {
                     is AppResult.Success -> {
                         val scoreInt = result.data.qualityScore?.toInt() ?: 0
-                        _importStatusMessage.value = "Vidéo importée : Take ${result.data.takeNumber} (${scoreInt}%)"
+                        _importStatusMessage.value = ImportStatusMessage.Imported(
+                            takeNumber = result.data.takeNumber,
+                            scorePct = scoreInt
+                        )
                     }
                     is AppResult.Error -> {
-                        _importStatusMessage.value = result.message
+                        _importStatusMessage.value = ImportStatusMessage.Error(result.message)
                     }
                 }
             } finally {

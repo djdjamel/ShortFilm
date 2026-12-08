@@ -21,12 +21,20 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
+sealed interface CameraStatusMessage {
+    data class Recorded(val takeNumber: Int, val scorePct: Int, val recommendationLabel: String) : CameraStatusMessage
+    data class Imported(val takeNumber: Int, val scorePct: Int) : CameraStatusMessage
+    data class PreferredSelected(val takeNumber: Int) : CameraStatusMessage
+    data class Deleted(val takeNumber: Int) : CameraStatusMessage
+    data class RawError(val message: String) : CameraStatusMessage
+}
+
 data class GuidedCameraUiState(
     val project: FilmProject? = null,
     val activeShotIndex: Int = 0,
     val capabilities: DeviceCapabilities? = null,
     val previewingTake: VideoTake? = null,
-    val statusMessage: String? = null,
+    val statusMessage: CameraStatusMessage? = null,
     val lastTakeRecommendation: ShotRecommendation? = null,
     val isImportingTake: Boolean = false
 ) {
@@ -48,7 +56,7 @@ class GuidedCameraViewModel @Inject constructor(
 
     private val capabilitiesFlow = MutableStateFlow<DeviceCapabilities?>(null)
     private val previewingTakeFlow = MutableStateFlow<VideoTake?>(null)
-    private val statusMessageFlow = MutableStateFlow<String?>(null)
+    private val statusMessageFlow = MutableStateFlow<CameraStatusMessage?>(null)
     private val recommendationFlow = MutableStateFlow<ShotRecommendation?>(null)
     private val isImportingFlow = MutableStateFlow(false)
 
@@ -113,10 +121,14 @@ class GuidedCameraViewModel @Inject constructor(
                 is AppResult.Success -> {
                     val takeNum = res.data.takeNumber
                     recommendationFlow.value = recommendation
-                    statusMessageFlow.value = "Take $takeNum enregistrée (${qualityScore.toInt()}% · ${recommendation.labelFr})"
+                    statusMessageFlow.value = CameraStatusMessage.Recorded(
+                        takeNumber = takeNum,
+                        scorePct = qualityScore.toInt(),
+                        recommendationLabel = recommendation.labelFr
+                    )
                 }
                 is AppResult.Error -> {
-                    statusMessageFlow.value = res.message
+                    statusMessageFlow.value = CameraStatusMessage.RawError(res.message)
                 }
             }
         }
@@ -127,7 +139,7 @@ class GuidedCameraViewModel @Inject constructor(
     }
 
     fun onRecordingError(message: String) {
-        statusMessageFlow.value = message
+        statusMessageFlow.value = CameraStatusMessage.RawError(message)
     }
 
     fun importVideoForCurrentShot(contentUri: String) {
@@ -143,10 +155,13 @@ class GuidedCameraViewModel @Inject constructor(
                     is AppResult.Success -> {
                         val scoreInt = res.data.qualityScore?.toInt() ?: 0
                         recommendationFlow.value = null
-                        statusMessageFlow.value = "Vidéo importée : Take ${res.data.takeNumber} (${scoreInt}%)"
+                        statusMessageFlow.value = CameraStatusMessage.Imported(
+                            takeNumber = res.data.takeNumber,
+                            scorePct = scoreInt
+                        )
                     }
                     is AppResult.Error -> {
-                        statusMessageFlow.value = res.message
+                        statusMessageFlow.value = CameraStatusMessage.RawError(res.message)
                     }
                 }
             } finally {
@@ -188,7 +203,7 @@ class GuidedCameraViewModel @Inject constructor(
         val project = uiState.value.project ?: return
         viewModelScope.launch {
             projectRepository.selectPreferredTake(project.id, take.projectShotId, take.id)
-            statusMessageFlow.value = "Take ${take.takeNumber} définie comme prise retenue"
+            statusMessageFlow.value = CameraStatusMessage.PreferredSelected(take.takeNumber)
         }
     }
 
@@ -199,7 +214,7 @@ class GuidedCameraViewModel @Inject constructor(
                 previewingTakeFlow.value = null
             }
             projectRepository.deleteTake(project.id, take.projectShotId, take.id)
-            statusMessageFlow.value = "Take ${take.takeNumber} supprimée"
+            statusMessageFlow.value = CameraStatusMessage.Deleted(take.takeNumber)
         }
     }
 }

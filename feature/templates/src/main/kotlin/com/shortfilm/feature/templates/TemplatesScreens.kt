@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -107,11 +108,11 @@ fun TemplatesCatalogScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Bibliothèque de Templates",
+                    text = stringResource(R.string.templates_catalog_title),
                     style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
-                    text = "Chaque modèle définit une narration complète, les cadrages et la recette de montage.",
+                    text = stringResource(R.string.templates_catalog_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -131,7 +132,7 @@ fun TemplatesCatalogScreen(
                     FilterChip(
                         selected = state.selectedCategory == null,
                         onClick = { onSelectCategory(null) },
-                        label = { Text("Tous") }
+                        label = { Text(stringResource(R.string.templates_filter_all)) }
                     )
                 }
                 items(TemplateCategory.entries) { category ->
@@ -156,14 +157,14 @@ fun TemplatesCatalogScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Packs téléchargeables (WorkManager)",
+                        text = stringResource(R.string.templates_packs_title),
                         style = MaterialTheme.typography.titleLarge
                     )
                     val syncStatus = when (val s = state.packSyncState) {
-                        is TemplatePackSyncState.Downloading -> "Synchronisation en cours (${s.packId})..."
-                        is TemplatePackSyncState.Completed -> "Dernier pack installé (${s.installedTemplatesCount} modèle)"
-                        is TemplatePackSyncState.Failed -> "Erreur : ${s.message}"
-                        TemplatePackSyncState.Idle -> "Installez des scénarios additionnels localement."
+                        is TemplatePackSyncState.Downloading -> stringResource(R.string.templates_pack_sync_downloading, s.packId)
+                        is TemplatePackSyncState.Completed -> stringResource(R.string.templates_pack_sync_completed, s.installedTemplatesCount)
+                        is TemplatePackSyncState.Failed -> stringResource(R.string.templates_pack_sync_failed, s.message)
+                        TemplatePackSyncState.Idle -> stringResource(R.string.templates_pack_sync_idle)
                     }
                     Text(
                         text = syncStatus,
@@ -209,15 +210,17 @@ private fun DownloadablePackCard(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CinemaBadge(
-                        text = "${pack.templateCount} template(s)",
+                        text = stringResource(R.string.templates_pack_count, pack.templateCount),
                         containerColor = accent.copy(alpha = 0.2f),
                         contentColor = accent
                     )
                     CinemaBadge(
-                        text = when (pack.source) {
-                            PackSource.BundledAsset -> "Hors ligne"
-                            is PackSource.RemoteHttps -> "HTTPS"
-                        }
+                        text = stringResource(
+                            when (pack.source) {
+                                PackSource.BundledAsset -> R.string.templates_pack_source_offline
+                                is PackSource.RemoteHttps -> R.string.templates_pack_source_https
+                            }
+                        )
                     )
                 }
                 Text(pack.title, style = MaterialTheme.typography.titleMedium)
@@ -236,11 +239,13 @@ private fun DownloadablePackCard(
                 )
             ) {
                 Text(
-                    text = when {
-                        pack.isInstalled -> "Installé"
-                        pack.isDownloading -> "Sync..."
-                        else -> "Télécharger"
-                    },
+                    text = stringResource(
+                        when {
+                            pack.isInstalled -> R.string.templates_pack_installed
+                            pack.isDownloading -> R.string.templates_pack_syncing
+                            else -> R.string.templates_pack_download
+                        }
+                    ),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -279,7 +284,7 @@ private fun CatalogTemplateCard(
                 if (thumbnail != null) {
                     Image(
                         bitmap = thumbnail,
-                        contentDescription = "Miniature ${template.name}",
+                        contentDescription = stringResource(R.string.templates_cd_thumbnail, template.name),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(width = 112.dp, height = 72.dp)
@@ -320,9 +325,9 @@ private fun CatalogTemplateCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                CinemaBadge("${spec.targetDurationSec}s · ${previewProfile.labelFr}")
+                CinemaBadge(stringResource(R.string.templates_badge_duration_profile, spec.targetDurationSec, previewProfile.labelFr))
                 CinemaBadge(template.defaultAspectRatio.code)
-                CinemaBadge("${template.scenes.size} scènes · ${template.totalShots} plans")
+                CinemaBadge(stringResource(R.string.templates_badge_scenes_shots, template.scenes.size, template.totalShots))
                 CinemaBadge(spec.colorGrading.labelFr)
             }
         }
@@ -388,9 +393,9 @@ fun TemplateDetailScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = if (state.isCreatingProject) {
-                                "Création du projet..."
+                                stringResource(R.string.templates_creating_project)
                             } else {
-                                "Préparer ce film (${template.totalShots} plans)"
+                                stringResource(R.string.templates_prepare_film, template.totalShots)
                             },
                             fontWeight = FontWeight.Bold
                         )
@@ -406,7 +411,7 @@ fun TemplateDetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Chargement du template...")
+                Text(stringResource(R.string.templates_loading))
             }
             return@Scaffold
         }
@@ -428,12 +433,17 @@ fun TemplateDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.templates_cd_back))
                     }
                     Column {
                         Text(template.name, style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            text = "${template.category.labelFr} · ${template.scenes.size} scènes · ${template.totalShots} plans",
+                            text = stringResource(
+                                R.string.templates_detail_meta,
+                                template.category.labelFr,
+                                template.scenes.size,
+                                template.totalShots
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = accent
                         )
@@ -469,7 +479,7 @@ fun TemplateDetailScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("1. Univers & Profil de rendu", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.templates_section_render_profile), style = MaterialTheme.typography.titleMedium)
                         RenderProfileSelector(
                             selectedProfile = state.selectedProfile,
                             onProfileSelected = onSelectProfile
@@ -484,8 +494,8 @@ fun TemplateDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            CinemaBadge("Durée : ${spec.targetDurationSec}s")
-                            CinemaBadge("LUT : ${spec.colorGrading.labelFr}")
+                            CinemaBadge(stringResource(R.string.templates_badge_duration, spec.targetDurationSec))
+                            CinemaBadge(stringResource(R.string.templates_badge_lut, spec.colorGrading.labelFr))
                             CinemaBadge(spec.defaultTransition.labelFr)
                         }
 
@@ -520,11 +530,11 @@ fun TemplateDetailScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
-                                Text(if (isPlayingMusic) "Stop" else "Écouter")
+                                Text(stringResource(if (isPlayingMusic) R.string.templates_audio_stop else R.string.templates_audio_listen))
                             }
                         }
 
-                        Text("2. Niveau d'accompagnement", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.templates_section_experience_mode), style = MaterialTheme.typography.titleMedium)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExperienceMode.entries.forEach { mode ->
                                 val selected = mode == state.selectedMode
@@ -560,7 +570,7 @@ fun TemplateDetailScreen(
                             }
                         }
 
-                        Text("3. Format du cadre", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.templates_section_aspect_ratio), style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             spec.supportedRatios.forEach { ratio ->
                                 FilterChip(
@@ -577,7 +587,7 @@ fun TemplateDetailScreen(
             if (template.shootingConditions.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Conditions recommandées", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.templates_conditions_title), style = MaterialTheme.typography.titleMedium)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(template.shootingConditions) { condition ->
                                 CinemaBadge(
@@ -593,7 +603,7 @@ fun TemplateDetailScreen(
 
             item {
                 Text(
-                    text = "Découpage narratif (Film → Scènes → Plans)",
+                    text = stringResource(R.string.templates_breakdown_title),
                     style = MaterialTheme.typography.titleLarge
                 )
             }
@@ -669,11 +679,11 @@ private fun ShotPreviewRow(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "Plan %02d · %s".format(shot.orderIndex + 1, shot.title),
+                text = stringResource(R.string.templates_shot_title_fmt, shot.orderIndex + 1, shot.title),
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = "${shot.shotType.labelFr} · ${shot.cameraMovement.labelFr}",
+                text = stringResource(R.string.templates_shot_type_movement, shot.shotType.labelFr, shot.cameraMovement.labelFr),
                 style = MaterialTheme.typography.labelMedium,
                 color = accentColor
             )
@@ -684,11 +694,17 @@ private fun ShotPreviewRow(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CinemaBadge(
-                    text = "Monté : ${DurationFormatters.formatMillisAsSeconds(effectiveMs)}",
+                    text = stringResource(
+                        R.string.templates_shot_edited_duration,
+                        DurationFormatters.formatMillisAsSeconds(effectiveMs)
+                    ),
                     containerColor = CinemaSurface
                 )
                 CinemaBadge(
-                    text = "Filmer ≥ ${DurationFormatters.formatMillisAsSeconds(shot.minSourceDurationMs)}",
+                    text = stringResource(
+                        R.string.templates_shot_min_record,
+                        DurationFormatters.formatMillisAsSeconds(shot.minSourceDurationMs)
+                    ),
                     containerColor = CinemaSurface
                 )
             }
