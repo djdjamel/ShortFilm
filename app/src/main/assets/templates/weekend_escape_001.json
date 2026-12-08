@@ -29,7 +29,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Solaire & contemplatif",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Serif Voyage",
       "supportedRatios": [
         "16:9",
@@ -44,12 +44,15 @@
       "defaultTransition": "whip_pan",
       "rhythmStyle": "dynamic_alternating",
       "visualEffects": [
-        { "type": "light_leak", "intensity": 0.35 }
+        {
+          "type": "light_leak",
+          "intensity": 0.35
+        }
       ],
       "musicTrackId": "indie_pop_01",
       "musicTitle": "Golden Road",
       "musicMood": "Dynamique & entraînant",
-      "musicAssetPath": "audio/indie_pop_01.wav",
+      "musicAssetPath": "audio/indie_pop_01.m4a",
       "titleTypography": "Bold Story",
       "supportedRatios": [
         "9:16",

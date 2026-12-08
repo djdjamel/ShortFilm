@@ -27,16 +27,25 @@
       "lutIntensity": 0.95,
       "defaultTransition": "fade_black",
       "visualEffects": [
-        { "type": "film_grain", "intensity": 0.42 },
-        { "type": "vignette", "intensity": 0.65 },
-        { "type": "flicker", "intensity": 0.25 }
+        {
+          "type": "film_grain",
+          "intensity": 0.42
+        },
+        {
+          "type": "vignette",
+          "intensity": 0.65
+        },
+        {
+          "type": "flicker",
+          "intensity": 0.25
+        }
       ],
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Sombre, tendu & atmosphérique",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
-      "sfxVolume": 0.30,
+      "sfxVolume": 0.3,
       "titleTypography": "Noir Classique",
       "supportedRatios": [
         "16:9",
@@ -51,7 +60,7 @@
       "musicTrackId": "commercial_pulse_01",
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Suspense rythmé",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/commercial_pulse_01.m4a",
       "titleTypography": "Tension Reel",
       "supportedRatios": [
         "9:16"

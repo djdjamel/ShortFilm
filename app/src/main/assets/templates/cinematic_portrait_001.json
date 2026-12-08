@@ -28,7 +28,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Intemporel & cinématographique",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Cinéma Auteur",
       "supportedRatios": [
         "16:9",
@@ -43,7 +43,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Esthétique & poétique",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Minimal Reel",
       "supportedRatios": [
         "9:16"

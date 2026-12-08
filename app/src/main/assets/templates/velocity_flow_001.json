@@ -28,7 +28,10 @@
       "defaultTransition": "zoom_blur",
       "rhythmStyle": "beat_locked",
       "visualEffects": [
-        { "type": "vignette", "intensity": 0.35 }
+        {
+          "type": "vignette",
+          "intensity": 0.35
+        }
       ],
       "shotSpeedProfiles": {
         "shot_02": "ramp_slow_in",
@@ -38,7 +41,7 @@
       "musicTrackId": "hype_trap_01",
       "musicTitle": "Midnight Drive",
       "musicMood": "Cadencé & nerveux",
-      "musicAssetPath": "audio/hype_trap_01.wav",
+      "musicAssetPath": "audio/hype_trap_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_whoosh.wav",
       "sfxVolume": 0.36,
       "titleTypography": "Bold Impact",
@@ -55,7 +58,10 @@
       "defaultTransition": "zoom_blur",
       "rhythmStyle": "beat_locked",
       "visualEffects": [
-        { "type": "vignette", "intensity": 0.4 }
+        {
+          "type": "vignette",
+          "intensity": 0.4
+        }
       ],
       "shotSpeedProfiles": {
         "shot_02": "ramp_slow_in",
@@ -65,7 +71,7 @@
       "musicTrackId": "hype_trap_01",
       "musicTitle": "Midnight Drive",
       "musicMood": "Explosif & rapide",
-      "musicAssetPath": "audio/hype_trap_01.wav",
+      "musicAssetPath": "audio/hype_trap_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_whoosh.wav",
       "sfxVolume": 0.4,
       "titleTypography": "Bold Kinetic",

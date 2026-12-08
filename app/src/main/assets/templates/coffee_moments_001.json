@@ -29,7 +29,7 @@
       "musicTrackId": "coffee_acoustic_01",
       "musicTitle": "Morning Warmth",
       "musicMood": "Lo-Fi chaleureux",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/coffee_acoustic_01.m4a",
       "titleTypography": "Éditorial Minimal",
       "supportedRatios": [
         "9:16",
@@ -44,7 +44,7 @@
       "musicTrackId": "coffee_acoustic_01",
       "musicTitle": "Morning Warmth",
       "musicMood": "Rythme cosy",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/coffee_acoustic_01.m4a",
       "titleTypography": "Clean Reel",
       "supportedRatios": [
         "9:16",

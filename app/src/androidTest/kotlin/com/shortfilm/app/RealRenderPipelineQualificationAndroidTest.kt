@@ -275,7 +275,7 @@ class RealRenderPipelineQualificationAndroidTest {
                 colorGrading = ColorGradingProfile.WARM_CINEMA,
                 keepOriginalAudio = true,
                 showOpeningTitle = true,
-                musicAssetPath = "audio/travel_ambient_01.wav",
+                musicAssetPath = "audio/travel_ambient_01.m4a",
                 musicTitle = "Travel Ambient",
                 clips = listOf(
                     TimelineClip(

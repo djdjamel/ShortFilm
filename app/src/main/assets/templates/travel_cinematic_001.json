@@ -29,7 +29,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Ambiant & orchestral",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Serif Cinéma Espacé",
       "supportedRatios": [
         "16:9",
@@ -44,7 +44,7 @@
       "musicTrackId": "commercial_pulse_01",
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Rythmé & percutant",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/commercial_pulse_01.m4a",
       "titleTypography": "Sans-Serif Animé",
       "supportedRatios": [
         "9:16",

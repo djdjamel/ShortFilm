@@ -24,90 +24,120 @@
       "title": "Horizon Drift (Synth Cinematic)",
       "mood": "Ambiant, aérien & contemplatif",
       "bpm": 78,
-      "durationMs": 5000,
-      "assetPath": "audio/travel_ambient_01.wav",
-      "isPremium": false
+      "durationMs": 24700,
+      "assetPath": "audio/travel_ambient_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "coffee_acoustic_01",
       "title": "Morning Warmth (Lo-Fi Harmonic)",
       "mood": "Doux, chaleureux & intimiste",
       "bpm": 92,
-      "durationMs": 5000,
-      "assetPath": "audio/coffee_acoustic_01.wav",
-      "isPremium": false
+      "durationMs": 26100,
+      "assetPath": "audio/coffee_acoustic_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "commercial_pulse_01",
       "title": "Kinetic Pulse (Modern Beat)",
       "mood": "Dynamique, percutant & moderne",
       "bpm": 118,
-      "durationMs": 5000,
-      "assetPath": "audio/commercial_pulse_01.wav",
-      "isPremium": false
+      "durationMs": 24500,
+      "assetPath": "audio/commercial_pulse_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "piano_romantic_01",
       "title": "Tendresse Piano",
       "mood": "Doux, émotionnel & romantique",
       "bpm": 72,
-      "durationMs": 8000,
-      "assetPath": "audio/piano_romantic_01.wav",
-      "isPremium": false
+      "durationMs": 26700,
+      "assetPath": "audio/piano_romantic_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "lofi_chill_01",
       "title": "Sunset Lo-Fi",
       "mood": "Posé, chaleureux & quotidien",
       "bpm": 84,
-      "durationMs": 8000,
-      "assetPath": "audio/lofi_chill_01.wav",
-      "isPremium": false
+      "durationMs": 28600,
+      "assetPath": "audio/lofi_chill_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "hype_trap_01",
       "title": "Midnight Drive (Trap)",
       "mood": "Énergique, nerveux & percutant",
       "bpm": 140,
-      "durationMs": 8000,
-      "assetPath": "audio/hype_trap_01.wav",
-      "isPremium": false
+      "durationMs": 27500,
+      "assetPath": "audio/hype_trap_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "indie_pop_01",
       "title": "Golden Road (Indie Pop)",
       "mood": "Lumineux, optimiste & évasion",
       "bpm": 110,
-      "durationMs": 8000,
-      "assetPath": "audio/indie_pop_01.wav",
-      "isPremium": false
+      "durationMs": 26200,
+      "assetPath": "audio/indie_pop_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "festive_celebration_01",
       "title": "Sparkle Joy (Festive)",
       "mood": "Joyeux, pétillant & célébration",
       "bpm": 124,
-      "durationMs": 8000,
-      "assetPath": "audio/festive_celebration_01.wav",
-      "isPremium": false
+      "durationMs": 23300,
+      "assetPath": "audio/festive_celebration_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "trailer_orchestral_01",
       "title": "Rise of Shadows (Trailer)",
       "mood": "Épique, cinématique & montée dramatique",
       "bpm": 96,
-      "durationMs": 8000,
-      "assetPath": "audio/trailer_orchestral_01.wav",
-      "isPremium": false
+      "durationMs": 25000,
+      "assetPath": "audio/trailer_orchestral_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     },
     {
       "id": "jazz_funk_01",
       "title": "Neon Groove (Jazz Funk)",
       "mood": "Groovy, urbain & stylé",
       "bpm": 106,
-      "durationMs": 8000,
-      "assetPath": "audio/jazz_funk_01.wav",
-      "isPremium": false
+      "durationMs": 27200,
+      "assetPath": "audio/jazz_funk_01.m4a",
+      "isPremium": false,
+      "sourceType": "synthesized_master",
+      "licenseRef": "ShortFilm Built-in Royalty-Free",
+      "author": "Short Film Maker Studio"
     }
   ]
 }

@@ -28,7 +28,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Grand air & contemplation",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Cinéma Large",
       "supportedRatios": [
         "16:9",
@@ -43,7 +43,7 @@
       "musicTrackId": "travel_ambient_01",
       "musicTitle": "Horizon Drift",
       "musicMood": "Aventure dynamique",
-      "musicAssetPath": "audio/travel_ambient_01.wav",
+      "musicAssetPath": "audio/travel_ambient_01.m4a",
       "titleTypography": "Travel Reel",
       "supportedRatios": [
         "9:16"

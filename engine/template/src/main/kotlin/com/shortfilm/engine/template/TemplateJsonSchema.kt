@@ -17,7 +17,10 @@ data class MusicTrackJsonDto(
     val bpm: Int,
     val durationMs: Long,
     val assetPath: String,
-    val isPremium: Boolean = false
+    val isPremium: Boolean = false,
+    val sourceType: String = "synthesized_master",
+    val licenseRef: String = "ShortFilm Built-in Royalty-Free",
+    val author: String = "Short Film Maker Studio"
 )
 
 @Serializable

@@ -29,8 +29,14 @@
       "transitionDurationMs": 480,
       "rhythmStyle": "steady",
       "visualEffects": [
-        { "type": "glow_halation", "intensity": 0.4 },
-        { "type": "light_leak", "intensity": 0.3 }
+        {
+          "type": "glow_halation",
+          "intensity": 0.4
+        },
+        {
+          "type": "light_leak",
+          "intensity": 0.3
+        }
       ],
       "shotSpeedProfiles": {
         "shot_02": "ramp_slow_in",
@@ -39,7 +45,7 @@
       "musicTrackId": "piano_romantic_01",
       "musicTitle": "Tendresse Piano",
       "musicMood": "Doux & romantique",
-      "musicAssetPath": "audio/piano_romantic_01.wav",
+      "musicAssetPath": "audio/piano_romantic_01.m4a",
       "titleTypography": "Souvenir Classique",
       "supportedRatios": [
         "16:9",
@@ -55,8 +61,14 @@
       "transitionDurationMs": 360,
       "rhythmStyle": "steady",
       "visualEffects": [
-        { "type": "glow_halation", "intensity": 0.45 },
-        { "type": "vignette", "intensity": 0.3 }
+        {
+          "type": "glow_halation",
+          "intensity": 0.45
+        },
+        {
+          "type": "vignette",
+          "intensity": 0.3
+        }
       ],
       "shotSpeedProfiles": {
         "shot_04": "ramp_slow_in"
@@ -64,7 +76,7 @@
       "musicTrackId": "piano_romantic_01",
       "musicTitle": "Tendresse Piano",
       "musicMood": "Émotionnel",
-      "musicAssetPath": "audio/piano_romantic_01.wav",
+      "musicAssetPath": "audio/piano_romantic_01.m4a",
       "titleTypography": "Editorial Doux",
       "supportedRatios": [
         "9:16"

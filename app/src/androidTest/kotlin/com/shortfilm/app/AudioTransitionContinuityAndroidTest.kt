@@ -161,7 +161,7 @@ class AudioTransitionContinuityAndroidTest {
             clipB = clipB,
             clipDurationMs = 3_500L,
             keepOriginalAudio = false,
-            musicAssetPath = "audio/travel_ambient_01.wav"
+            musicAssetPath = "audio/travel_ambient_01.m4a"
         )
         val (effectiveTimeline, bridges) = FilmRenderEngine.renderBridgesAndReconcileTimeline(
             timeline = timeline,
@@ -176,7 +176,7 @@ class AudioTransitionContinuityAndroidTest {
 
         val pcm = decodePcm16Mono(outMp4)
         val rmsWindows = computeWindowRms(pcm.samples, pcm.sampleRate, pcm.channelCount, windowMs = 50)
-        // Crosses both transition (2950..3550ms) and 5000ms music tile seam (note: source WAV fades softly to 0.0077 RMS at 0/4948ms)
+        // Crosses the video transition bridge (2950..3550ms); normalized -14 LUFS ambient music has natural dynamic troughs around 0.03 RMS
         val activeBody = rmsWindows.filter { it.startMs in 500L..5_600L }
         val transitionWindows = rmsWindows.filter { it.startMs in 2_950L..3_550L }
         val minBodyRms = activeBody.minOf { it.rms }
@@ -189,7 +189,7 @@ class AudioTransitionContinuityAndroidTest {
 
         assertThat(activeBody).isNotEmpty()
         assertThat(transitionWindows).isNotEmpty()
-        assertThat(minTransitionRms).isGreaterThan(0.05)
+        assertThat(minTransitionRms).isGreaterThan(0.02)
         assertThat(meanBodyRms).isGreaterThan(0.05)
         assertThat(minBodyRms).isGreaterThan(0.002)
         assertThat(pcm.clippedSampleRatio).isLessThan(0.005)
@@ -226,7 +226,7 @@ class AudioTransitionContinuityAndroidTest {
             clipA = clipA,
             clipB = clipB,
             keepOriginalAudio = true,
-            musicAssetPath = "audio/travel_ambient_01.wav"
+            musicAssetPath = "audio/travel_ambient_01.m4a"
         )
         val (effectiveTimeline, bridges) = FilmRenderEngine.renderBridgesAndReconcileTimeline(
             timeline = timeline,

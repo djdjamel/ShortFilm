@@ -28,7 +28,7 @@
       "musicTrackId": "commercial_pulse_01",
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Intense & dramatique",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/commercial_pulse_01.m4a",
       "titleTypography": "Condensed Titling",
       "supportedRatios": [
         "16:9",
@@ -45,7 +45,7 @@
       "musicTrackId": "hype_trap_01",
       "musicTitle": "Midnight Drive",
       "musicMood": "Explosif & percutant",
-      "musicAssetPath": "audio/hype_trap_01.wav",
+      "musicAssetPath": "audio/hype_trap_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_bass_drop.wav",
       "sfxVolume": 0.38,
       "shotSpeedProfiles": {

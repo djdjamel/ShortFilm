@@ -469,8 +469,25 @@ object Media3CompositionFactory {
         return (overlapOutputMs * ratio).roundToLong().coerceAtLeast(50L)
     }
 
-    fun materializeMusicAsset(context: Context, assetPath: String): File? =
-        materializeAssetFile(context, assetPath, "audio_tracks")
+    fun resolveAudioAssetPath(context: Context, requestedPath: String): String? {
+        if (requestedPath.isBlank()) return null
+        if (assetExists(context, requestedPath)) return requestedPath
+        val basePath = requestedPath.substringBeforeLast('.', requestedPath)
+        val candidates = listOf("$basePath.m4a", "$basePath.ogg", "$basePath.wav")
+        return candidates.firstOrNull { candidate ->
+            candidate != requestedPath && assetExists(context, candidate)
+        }
+    }
+
+    private fun assetExists(context: Context, assetPath: String): Boolean =
+        runCatching {
+            context.assets.open(assetPath).use { true }
+        }.getOrDefault(false)
+
+    fun materializeMusicAsset(context: Context, assetPath: String): File? {
+        val resolvedPath = resolveAudioAssetPath(context, assetPath) ?: return null
+        return materializeAssetFile(context, resolvedPath, "audio_tracks")
+    }
 
     fun materializeAssetFile(context: Context, assetPath: String, cacheSubDir: String): File? {
         if (assetPath.isBlank()) return null
@@ -478,7 +495,13 @@ object Media3CompositionFactory {
             val cacheDir = File(context.cacheDir, cacheSubDir).apply { mkdirs() }
             val safeName = assetPath.substringAfterLast('/')
             val outFile = File(cacheDir, safeName)
-            if (!outFile.exists() || outFile.length() == 0L) {
+            val expectedBytes = runCatching {
+                context.assets.openFd(assetPath).use { afd -> afd.length }
+            }.getOrNull()?.takeIf { it > 0L }
+            val needsCopy = !outFile.exists() ||
+                outFile.length() == 0L ||
+                (expectedBytes != null && outFile.length() != expectedBytes)
+            if (needsCopy) {
                 context.assets.open(assetPath).use { input ->
                     FileOutputStream(outFile).use { output ->
                         input.copyTo(output)

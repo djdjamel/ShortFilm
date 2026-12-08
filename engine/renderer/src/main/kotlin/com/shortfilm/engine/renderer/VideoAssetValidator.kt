@@ -121,7 +121,7 @@ object VideoAssetValidator {
         aspectRatioTolerance = 0.08f,
         minDurationMs = 2_500L,
         maxDurationMs = 5_000L,
-        minShortEdgePx = 240,
+        minShortEdgePx = 360,
         requireNoAudio = true
     )
 
@@ -130,9 +130,9 @@ object VideoAssetValidator {
         role = VideoAssetRole.TEMPLATE_PREVIEW,
         expectedAspectRatio = 16f / 9f,
         aspectRatioTolerance = 0.08f,
-        minDurationMs = 2_500L,
+        minDurationMs = 4_000L,
         maxDurationMs = 12_000L,
-        minShortEdgePx = 180,
+        minShortEdgePx = 360,
         requireNoAudio = false
     )
 

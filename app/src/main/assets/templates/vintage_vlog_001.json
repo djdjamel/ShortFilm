@@ -30,15 +30,27 @@
       "transitionDurationMs": 420,
       "rhythmStyle": "steady",
       "visualEffects": [
-        { "type": "film_grain", "intensity": 0.42 },
-        { "type": "flicker", "intensity": 0.25 },
-        { "type": "light_leak", "intensity": 0.4 },
-        { "type": "vignette", "intensity": 0.45 }
+        {
+          "type": "film_grain",
+          "intensity": 0.42
+        },
+        {
+          "type": "flicker",
+          "intensity": 0.25
+        },
+        {
+          "type": "light_leak",
+          "intensity": 0.4
+        },
+        {
+          "type": "vignette",
+          "intensity": 0.45
+        }
       ],
       "musicTrackId": "lofi_chill_01",
       "musicTitle": "Sunset Lo-Fi",
       "musicMood": "Analogique & nostalgique",
-      "musicAssetPath": "audio/lofi_chill_01.wav",
+      "musicAssetPath": "audio/lofi_chill_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
       "sfxVolume": 0.28,
       "titleTypography": "Serif Voyage",
@@ -56,14 +68,23 @@
       "transitionDurationMs": 300,
       "rhythmStyle": "steady",
       "visualEffects": [
-        { "type": "film_grain", "intensity": 0.35 },
-        { "type": "light_leak", "intensity": 0.45 },
-        { "type": "vignette", "intensity": 0.4 }
+        {
+          "type": "film_grain",
+          "intensity": 0.35
+        },
+        {
+          "type": "light_leak",
+          "intensity": 0.45
+        },
+        {
+          "type": "vignette",
+          "intensity": 0.4
+        }
       ],
       "musicTrackId": "lofi_chill_01",
       "musicTitle": "Sunset Lo-Fi",
       "musicMood": "Rétro doux",
-      "musicAssetPath": "audio/lofi_chill_01.wav",
+      "musicAssetPath": "audio/lofi_chill_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_projector.wav",
       "sfxVolume": 0.25,
       "titleTypography": "Journal Cinéma",

@@ -29,7 +29,7 @@
       "musicTrackId": "coffee_acoustic_01",
       "musicTitle": "Morning Warmth",
       "musicMood": "Gourmand & raffiné",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/coffee_acoustic_01.m4a",
       "titleTypography": "Bistro Serif",
       "supportedRatios": [
         "16:9",
@@ -44,7 +44,7 @@
       "musicTrackId": "jazz_funk_01",
       "musicTitle": "Neon Groove",
       "musicMood": "Appétissant & groovy",
-      "musicAssetPath": "audio/jazz_funk_01.wav",
+      "musicAssetPath": "audio/jazz_funk_01.m4a",
       "titleTypography": "Gastro Bold",
       "supportedRatios": [
         "9:16",

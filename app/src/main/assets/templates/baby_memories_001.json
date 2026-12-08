@@ -28,7 +28,7 @@
       "musicTrackId": "coffee_acoustic_01",
       "musicTitle": "Morning Warmth",
       "musicMood": "Tendre & lumineux",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/coffee_acoustic_01.m4a",
       "titleTypography": "Album Douceur",
       "supportedRatios": [
         "16:9",
@@ -43,7 +43,7 @@
       "musicTrackId": "coffee_acoustic_01",
       "musicTitle": "Morning Warmth",
       "musicMood": "Doux & familial",
-      "musicAssetPath": "audio/coffee_acoustic_01.wav",
+      "musicAssetPath": "audio/coffee_acoustic_01.m4a",
       "titleTypography": "Story Tendresse",
       "supportedRatios": [
         "9:16",

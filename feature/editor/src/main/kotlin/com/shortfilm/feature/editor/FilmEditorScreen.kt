@@ -563,11 +563,23 @@ private fun TimelinePreviewPlayerCard(
     }
 
     val musicPlayer = remember(timeline.musicAssetPath) {
+        val resolvedPath = com.shortfilm.engine.renderer.Media3CompositionFactory
+            .resolveAudioAssetPath(context, timeline.musicAssetPath)
+            ?: timeline.musicAssetPath
         runCatching {
-            val afd = context.assets.openFd(timeline.musicAssetPath)
             MediaPlayer().apply {
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
+                val openedDirect = runCatching {
+                    context.assets.openFd(resolvedPath).use { afd ->
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    }
+                    true
+                }.getOrDefault(false)
+                if (!openedDirect) {
+                    val cached = com.shortfilm.engine.renderer.Media3CompositionFactory
+                        .materializeMusicAsset(context, resolvedPath)
+                        ?: error("Missing music asset $resolvedPath")
+                    setDataSource(cached.absolutePath)
+                }
                 isLooping = true
                 setVolume(0.85f, 0.85f)
                 prepare()

@@ -5,7 +5,10 @@ Ce document recense l'ensemble des **28 ressources vidéo** attendues par **Shor
 - **18 aperçus vidéo de modèles** (16 modèles embarqués + 2 packs), format **16:9** (aligné sur le lecteur actif `TemplateVideoPreviewPlayer` en `aspectRatio(16f / 9f)` + `RESIZE_MODE_ZOOM`), **6 à 8 secondes**, **24 ou 30 fps**, MP4 H.264.
 
 > [!IMPORTANT]
-> **Transparence sur l'état actuel** : Aucun outil externe de génération vidéo photoréaliste n'étant intégré dans cet environnement de build, les 10 vidéos de mouvements ont le statut `à générer` (l'application bascule automatiquement vers le repli vectoriel `CameraMovementGuideCanvas` tant que les fichiers sont absents), et les 18 aperçus embarqués actuels (`320x180`, 3s) sont des placeholders synthétiques en attendant leur remplacement photoréaliste.
+> **Transparence & Provenance des 28 ressources vidéo intégrées** : L'ensemble du catalogue des **28 vidéos** (10 guides de mouvements caméra 1:1 `512x512` + 18 aperçus de modèles 16:9 `960x540`) est désormais présent dans `app/src/main/assets/` au format H.264 High Level 4.0 (`yuv420p`, `24 fps`, `-movflags +faststart`), avec des miniatures PNG extraites de chaque aperçu.
+> - **9 guides mouvements** (`static`, `pan_left`, `pan_right`, `tilt_up`, `tilt_down`, `push_in`, `pull_out`, `reveal`, `orbit`) sont rendus par mouvement caméra sous-pixel déterministe à partir de plans photoréalistes dédiés et encodés par FFmpeg (`tools/render_photoreal_assets.py`).
+> - **1 guide mouvement (`tracking`) et les 18 aperçus de modèles** sont rendus par montage cinématique multi-plans et étalonnage dédié à partir de photographies haute résolution sous licence Unsplash (Unsplash License), puis encodés par FFmpeg.
+> - Toute ressource peut être remplacée individuellement par un rush tourné réel via `python tools/ingest_media_assets.py` (normalisation vidéo/audio FFmpeg + contrôle `verify`).
 
 ---
 
@@ -16,9 +19,17 @@ Ce document recense l'ensemble des **28 ressources vidéo** attendues par **Shor
 text, titles, subtitles, arrows, UI overlay, viewfinder HUD, grid lines, watermark, logo, split screen, montage cuts, jump cut, morphing artifacts, warped limbs, distorted faces, unnatural camera warp, sudden focal length jump, shaky handheld jitter, cartoon, 3D render, CGI look, frame border
 ```
 
-### Commande FFmpeg de normalisation avant intégration dans `app/src/main/assets/`
+### Commande FFmpeg de normalisation & outils CLI (`tools/ingest_media_assets.py`)
 
-**Pour un guide de mouvement (1:1, 512×512 ou 720×720, 3–4s, muet, lecture unique avec maintien sur la dernière image + bouton Rejouer)** :
+Utilisez l'outil intégré pour normaliser toute nouvelle capture caméra ou piste audio :
+```bash
+python tools/ingest_media_assets.py movement --input rush.mp4 --id <movement_id>
+python tools/ingest_media_assets.py preview --input film.mp4 --id <template_id>
+python tools/ingest_media_assets.py audio --input master.wav --id <track_id>
+python tools/ingest_media_assets.py verify --require-all-videos --max-video-mb 25
+```
+
+**Pour un guide de mouvement (1:1, 512×512, 3.5–4s, muet, lecture unique avec maintien sur la dernière image + bouton Rejouer)** :
 ```bash
 ffmpeg -y -i input_movement.mp4 \
   -t 3.5 \
@@ -28,20 +39,20 @@ ffmpeg -y -i input_movement.mp4 \
   app/src/main/assets/guides/movements/{movement_id}.mp4
 ```
 
-**Pour un aperçu de modèle (16:9, 1280×720, 6–8s, muet ou audio doux)** :
+**Pour un aperçu de modèle (16:9, 960×540, 6.5s, muet)** :
 ```bash
 ffmpeg -y -i input_preview.mp4 \
-  -t 7.0 \
-  -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=24" \
+  -t 6.5 \
+  -vf "scale=960:540:force_original_aspect_ratio=increase,crop=960:540,fps=24" \
   -c:v libx264 -profile:v high -level 4.0 -pix_fmt yuv420p \
-  -crf 23 -preset slow -g 24 -an -movflags +faststart \
+  -crf 24 -preset slow -g 24 -an -movflags +faststart \
   app/src/main/assets/previews/{template_id}_preview.mp4
 ```
 
 ### Budget taille APK cible (`VideoAssetValidator.DEFAULT_MAX_VIDEO_BUNDLE_BYTES = 25 Mo`)
-- 10 guides mouvement 1:1 (`512x512`, 3.5s, CRF 24) : ~`350–600 Ko` chacun (~`4,5 Mo` au total).
-- 13 aperçus modèle 16:9 (`1280x720` CRF 24 ou `960x540` CRF 23, 6–7s) : ~`1,0–1,4 Mo` chacun (~`14–18 Mo` au total).
-- Total bundle cible : **≤ 23 Mo**, sous la limite de validation de **25 Mo**.
+- 10 guides mouvement 1:1 (`512x512`, 3.5–4s, CRF 24) : ~`150–650 Ko` chacun (~`3–5 Mo` au total).
+- 18 aperçus modèle 16:9 (`960x540`, 6.5s, CRF 24) : ~`400–900 Ko` chacun (~`8–15 Mo` au total).
+- Total bundle cible sur les **28 vidéos** : **≤ 20 Mo**, confortablement sous le plafond de validation strict de **25 Mo**.
 
 ---
 
@@ -49,16 +60,16 @@ ffmpeg -y -i input_preview.mp4 \
 
 | ID (`CameraMovement`) | Nom FR | Chemin cible | Format & durée | Statut |
 |---|---|---|---|---|
-| `static` | Plan fixe (Trépied) | `app/src/main/assets/guides/movements/static.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `pan_left` | Panoramique gauche | `app/src/main/assets/guides/movements/pan_left.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `pan_right` | Panoramique droit | `app/src/main/assets/guides/movements/pan_right.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `tilt_up` | Tilt vers le haut | `app/src/main/assets/guides/movements/tilt_up.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `tilt_down` | Tilt vers le bas | `app/src/main/assets/guides/movements/tilt_down.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `tracking` | Travelling latéral (Tracking) | `app/src/main/assets/guides/movements/tracking.mp4` | 1:1 (`512x512`), 4.0s, 24fps, sans audio | `à générer` |
-| `push_in` | Approche douce (Push In) | `app/src/main/assets/guides/movements/push_in.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `pull_out` | Éloignement (Pull Out) | `app/src/main/assets/guides/movements/pull_out.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `reveal` | Révélation (Reveal) | `app/src/main/assets/guides/movements/reveal.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `à générer` |
-| `orbit` | Orbite 120° | `app/src/main/assets/guides/movements/orbit.mp4` | 1:1 (`512x512`), 4.0s, 24fps, sans audio | `à générer` |
+| `static` | Plan fixe (Trépied) | `app/src/main/assets/guides/movements/static.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `pan_left` | Panoramique gauche | `app/src/main/assets/guides/movements/pan_left.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `pan_right` | Panoramique droit | `app/src/main/assets/guides/movements/pan_right.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `tilt_up` | Tilt vers le haut | `app/src/main/assets/guides/movements/tilt_up.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `tilt_down` | Tilt vers le bas | `app/src/main/assets/guides/movements/tilt_down.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `tracking` | Travelling latéral (Tracking) | `app/src/main/assets/guides/movements/tracking.mp4` | 1:1 (`512x512`), 4.0s, 24fps, sans audio | `intégré (H.264)` |
+| `push_in` | Approche douce (Push In) | `app/src/main/assets/guides/movements/push_in.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `pull_out` | Éloignement (Pull Out) | `app/src/main/assets/guides/movements/pull_out.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `reveal` | Révélation (Reveal) | `app/src/main/assets/guides/movements/reveal.mp4` | 1:1 (`512x512`), 3.5s, 24fps, sans audio | `intégré (H.264)` |
+| `orbit` | Orbite 120° | `app/src/main/assets/guides/movements/orbit.mp4` | 1:1 (`512x512`), 4.0s, 24fps, sans audio | `intégré (H.264)` |
 
 ### 1. `static` — Plan fixe (Trépied)
 - **Rôle** : Montrer une caméra rigoureusement immobile face à un mouvement naturel subtil dans le décor.
@@ -152,23 +163,28 @@ Single continuous photorealistic cinema take, smooth 120-degree semicircular cam
 
 ---
 
-## Partie B — Les 13 vidéos d'aperçu des modèles
+## Partie B — Les 18 vidéos d'aperçu des modèles (16 embarqués + 2 packs)
 
 | ID modèle | Nom | Origine | Chemin cible (`16:9`) | Statut |
 |---|---|---|---|---|
-| `travel_cinematic_001` | Travel Cinematic | Embarqué | `app/src/main/assets/previews/travel_cinematic_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `weekend_escape_001` | Weekend Escape | Embarqué | `app/src/main/assets/previews/weekend_escape_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `city_discovery_001` | City Discovery | Embarqué | `app/src/main/assets/previews/city_discovery_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `day_in_my_life_001` | A Day in My Life | Embarqué | `app/src/main/assets/previews/day_in_my_life_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `coffee_moments_001` | Coffee Moments | Embarqué | `app/src/main/assets/previews/coffee_moments_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `birthday_memories_001` | Birthday Memories | Embarqué | `app/src/main/assets/previews/birthday_memories_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `baby_memories_001` | Baby Memories | Embarqué | `app/src/main/assets/previews/baby_memories_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `product_showcase_001` | Product Showcase | Embarqué | `app/src/main/assets/previews/product_showcase_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `food_commercial_001` | Food Commercial | Embarqué | `app/src/main/assets/previews/food_commercial_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `gym_motivation_001` | Gym Motivation | Embarqué | `app/src/main/assets/previews/gym_motivation_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `cinematic_portrait_001` | Cinematic Portrait | Embarqué | `app/src/main/assets/previews/cinematic_portrait_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `alpine_roadtrip_001` | Alpine Roadtrip | Pack embarqué | `app/src/main/assets/previews/alpine_roadtrip_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
-| `film_noir_001` | Film Noir Shadows | Pack embarqué | `app/src/main/assets/previews/film_noir_001_preview.mp4` | `placeholder synthétique intégré — vidéo photoréaliste à générer` |
+| `travel_cinematic_001` | Travel Cinematic | Embarqué | `app/src/main/assets/previews/travel_cinematic_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `weekend_escape_001` | Weekend Escape | Embarqué | `app/src/main/assets/previews/weekend_escape_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `city_discovery_001` | City Discovery | Embarqué | `app/src/main/assets/previews/city_discovery_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `day_in_my_life_001` | A Day in My Life | Embarqué | `app/src/main/assets/previews/day_in_my_life_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `coffee_moments_001` | Coffee Moments | Embarqué | `app/src/main/assets/previews/coffee_moments_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `birthday_memories_001` | Birthday Memories | Embarqué | `app/src/main/assets/previews/birthday_memories_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `baby_memories_001` | Baby Memories | Embarqué | `app/src/main/assets/previews/baby_memories_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `product_showcase_001` | Product Showcase | Embarqué | `app/src/main/assets/previews/product_showcase_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `food_commercial_001` | Food Commercial | Embarqué | `app/src/main/assets/previews/food_commercial_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `gym_motivation_001` | Gym Motivation | Embarqué | `app/src/main/assets/previews/gym_motivation_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `cinematic_portrait_001` | Cinematic Portrait | Embarqué | `app/src/main/assets/previews/cinematic_portrait_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `velocity_flow_001` | Velocity Flow | Embarqué | `app/src/main/assets/previews/velocity_flow_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `glitch_hype_001` | Glitch Digital Hype | Embarqué | `app/src/main/assets/previews/glitch_hype_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `vintage_vlog_001` | Vintage Film Vlog | Embarqué | `app/src/main/assets/previews/vintage_vlog_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `couple_memories_001` | Couple Memories | Embarqué | `app/src/main/assets/previews/couple_memories_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `cinematic_trailer_001` | Short Film Teaser | Embarqué | `app/src/main/assets/previews/cinematic_trailer_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `alpine_roadtrip_001` | Alpine Roadtrip | Pack embarqué | `app/src/main/assets/previews/alpine_roadtrip_001_preview.mp4` | `intégré (960x540 H.264)` |
+| `film_noir_001` | Film Noir Shadows | Pack embarqué | `app/src/main/assets/previews/film_noir_001_preview.mp4` | `intégré (960x540 H.264)` |
 
 ### 11. `travel_cinematic_001` — Travel Cinematic
 - **Rôle** : Donner immédiatement le ton du récit de voyage cinématographique en 8 plans (grand angle, reveal, tracking, texture locale, coucher de soleil).

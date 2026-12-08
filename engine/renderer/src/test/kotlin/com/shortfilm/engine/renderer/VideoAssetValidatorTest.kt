@@ -103,6 +103,27 @@ class VideoAssetValidatorTest {
     }
 
     @Test
+    fun rejectsLowResShortPlaceholderTemplatePreview() {
+        val spec = VideoAssetValidator.templatePreviewSpecFor("travel_cinematic_001")
+        val report = VideoAssetValidator.evaluateMetadata(
+            spec = spec,
+            metadata = VideoAssetMetadata(
+                exists = true,
+                decodable = true,
+                videoCodecMime = "video/avc",
+                width = 320,
+                height = 180,
+                durationMs = 3_000L,
+                hasAudioTrack = false,
+                hasValidStartAndEndFrames = true,
+                fileSizeBytes = 25_000L
+            )
+        )
+        assertThat(report.isValid).isFalse()
+        assertThat(report.issues.size).isAtLeast(2)
+    }
+
+    @Test
     fun `complete catalog validation is false while any of the 23 assets is missing`() {
         val allSpecs = VideoAssetValidator.allExpectedSpecs()
         val presentPreviewsOnly = allSpecs.map { spec ->
@@ -113,12 +134,12 @@ class VideoAssetValidatorTest {
                     exists = exists,
                     decodable = exists,
                     videoCodecMime = if (exists) "video/avc" else null,
-                    width = if (exists) 640 else 0,
-                    height = if (exists) 360 else 0,
-                    durationMs = if (exists) 3_000L else 0L,
+                    width = if (exists) 960 else 0,
+                    height = if (exists) 540 else 0,
+                    durationMs = if (exists) 6_000L else 0L,
                     hasAudioTrack = false,
                     hasValidStartAndEndFrames = exists,
-                    fileSizeBytes = if (exists) 150_000L else 0L
+                    fileSizeBytes = if (exists) 450_000L else 0L
                 )
             )
         }
@@ -139,9 +160,9 @@ class VideoAssetValidatorTest {
                     exists = true,
                     decodable = true,
                     videoCodecMime = "video/avc",
-                    width = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 1280,
-                    height = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 720,
-                    durationMs = 3_500L,
+                    width = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 960,
+                    height = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 512 else 540,
+                    durationMs = if (spec.role == VideoAssetRole.MOVEMENT_GUIDE) 3_500L else 6_500L,
                     hasAudioTrack = false,
                     hasValidStartAndEndFrames = true,
                     fileSizeBytes = 500_000L

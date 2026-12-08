@@ -29,13 +29,19 @@
       "transitionDurationMs": 300,
       "rhythmStyle": "dynamic_alternating",
       "visualEffects": [
-        { "type": "rgb_split", "intensity": 0.35 },
-        { "type": "vignette", "intensity": 0.45 }
+        {
+          "type": "rgb_split",
+          "intensity": 0.35
+        },
+        {
+          "type": "vignette",
+          "intensity": 0.45
+        }
       ],
       "musicTrackId": "commercial_pulse_01",
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Électro nocturne",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/commercial_pulse_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
       "sfxVolume": 0.32,
       "titleTypography": "Bold Kinetic",
@@ -53,13 +59,19 @@
       "transitionDurationMs": 260,
       "rhythmStyle": "dynamic_alternating",
       "visualEffects": [
-        { "type": "rgb_split", "intensity": 0.45 },
-        { "type": "camera_shake", "intensity": 0.3 }
+        {
+          "type": "rgb_split",
+          "intensity": 0.45
+        },
+        {
+          "type": "camera_shake",
+          "intensity": 0.3
+        }
       ],
       "musicTrackId": "commercial_pulse_01",
       "musicTitle": "Kinetic Pulse",
       "musicMood": "Digital & percutant",
-      "musicAssetPath": "audio/commercial_pulse_01.wav",
+      "musicAssetPath": "audio/commercial_pulse_01.m4a",
       "transitionSfxAssetPath": "audio/sfx/sfx_impact.wav",
       "sfxVolume": 0.36,
       "titleTypography": "Street Impact",
