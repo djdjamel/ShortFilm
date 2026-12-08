@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,6 +9,26 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val releaseKeystorePropsFile = rootProject.file("keystore.properties")
+val releaseKeystoreProps = Properties().apply {
+    if (releaseKeystorePropsFile.isFile) {
+        releaseKeystorePropsFile.inputStream().use(::load)
+    }
+}
+val releaseStorePath: String? = (releaseKeystoreProps.getProperty("storeFile")
+    ?: System.getenv("KEYSTORE_FILE"))?.takeIf { it.isNotBlank() }
+val releaseStorePassword: String? = releaseKeystoreProps.getProperty("storePassword")
+    ?: System.getenv("KEYSTORE_PASSWORD")
+val releaseKeyAlias: String? = releaseKeystoreProps.getProperty("keyAlias")
+    ?: System.getenv("KEY_ALIAS")
+val releaseKeyPassword: String? = releaseKeystoreProps.getProperty("keyPassword")
+    ?: System.getenv("KEY_PASSWORD")
+val hasReleaseSigning = releaseStorePath != null &&
+    file(releaseStorePath).isFile &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.shortfilm.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -15,15 +37,44 @@ android {
         applicationId = "com.shortfilm.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0-mvp"
+        versionCode = 2
+        versionName = "1.0.0-rc1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(checkNotNull(releaseStorePath))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+        density {
+            enableSplit = true
+        }
+        language {
+            enableSplit = true
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

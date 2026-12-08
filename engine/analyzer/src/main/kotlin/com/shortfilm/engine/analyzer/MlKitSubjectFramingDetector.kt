@@ -45,13 +45,13 @@ internal object MlKitSubjectFramingDetector {
         val h = bitmap.height.coerceAtLeast(1)
         val input = InputImage.fromBitmap(bitmap, 0)
 
-        val faces = Tasks.await(faceDetector.process(input), 180, TimeUnit.MILLISECONDS)
-        val primaryRect = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.boundingBox
-            ?: run {
-                val objects = Tasks.await(objectDetector.process(input), 180, TimeUnit.MILLISECONDS)
-                objects.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.boundingBox
-            }
-            ?: return@runCatching null
+        val primaryRect = runCatching {
+            val faces = Tasks.await(faceDetector.process(input), 180, TimeUnit.MILLISECONDS)
+            faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.boundingBox
+        }.getOrNull() ?: runCatching {
+            val objects = Tasks.await(objectDetector.process(input), 180, TimeUnit.MILLISECONDS)
+            objects.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }?.boundingBox
+        }.getOrNull() ?: return@runCatching null
 
         NormalizedBoundingBox(
             left = (primaryRect.left.toFloat() / w).coerceIn(0f, 1f),

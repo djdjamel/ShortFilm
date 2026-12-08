@@ -26,8 +26,9 @@ sealed interface SubjectDetectionOutcome {
 }
 
 /**
- * Détecteur de sujet embarqué Niveau 3 (ML Kit local Face + Object Detection)
- * sans accès réseau, optimisé pour une cadence 5 fps en aperçu CameraX.
+ * Détecteur de sujet embarqué Niveau 3 (Face Detection via Google Play Services ML Kit
+ * dégroupé avec repli automatique vers Object Detection ML Kit local) sans accès réseau
+ * applicatif, optimisé pour une cadence 5 fps en aperçu CameraX.
  */
 class Level3SubjectDetector {
 
@@ -74,26 +75,30 @@ class Level3SubjectDetector {
             val uprightHeight = if (rotationDegrees == 90 || rotationDegrees == 270) image.width else image.height
             val inputImage = InputImage.fromMediaImage(mediaImage, rotationDegrees)
 
-            faceDetector.process(inputImage)
-                .addOnCompleteListener { task ->
-                    if (task.isCanceled) {
-                        finish(SubjectDetectionOutcome.ErrorOrInterrupted("Détection visage annulée"))
-                        return@addOnCompleteListener
-                    }
-                    if (task.isSuccessful) {
-                        val faces = task.result
-                        val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
-                        if (primaryFace != null && (shotType == ShotType.CLOSE_UP || shotType == ShotType.MEDIUM || faces.size == 1)) {
-                            val norm = normalizeRect(primaryFace.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
-                            if (norm != null) {
-                                finish(SubjectDetectionOutcome.SubjectFound(DetectedSubject(norm, "Visage")))
-                                return@addOnCompleteListener
+            try {
+                faceDetector.process(inputImage)
+                    .addOnCompleteListener { task ->
+                        if (task.isCanceled) {
+                            finish(SubjectDetectionOutcome.ErrorOrInterrupted("Détection visage annulée"))
+                            return@addOnCompleteListener
+                        }
+                        if (task.isSuccessful) {
+                            val faces = task.result
+                            val primaryFace = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+                            if (primaryFace != null && (shotType == ShotType.CLOSE_UP || shotType == ShotType.MEDIUM || faces.size == 1)) {
+                                val norm = normalizeRect(primaryFace.boundingBox, uprightWidth, uprightHeight, isFrontCamera)
+                                if (norm != null) {
+                                    finish(SubjectDetectionOutcome.SubjectFound(DetectedSubject(norm, "Visage")))
+                                    return@addOnCompleteListener
+                                }
                             }
                         }
+                        val faceFailed = !task.isSuccessful
+                        runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, faceFailed, ::finish)
                     }
-                    val faceFailed = !task.isSuccessful
-                    runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, faceFailed, ::finish)
-                }
+            } catch (_: Exception) {
+                runObjectDetection(inputImage, uprightWidth, uprightHeight, isFrontCamera, faceFailed = true, ::finish)
+            }
         } catch (e: Exception) {
             finish(SubjectDetectionOutcome.ErrorOrInterrupted(e.message ?: "Erreur ML Kit"))
         }

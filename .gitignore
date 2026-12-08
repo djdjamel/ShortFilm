@@ -17,3 +17,6 @@ Thumbs.db
 *.dex
 *.hprof
 ~$*.docx
+keystore.properties
+*.jks
+*.keystore

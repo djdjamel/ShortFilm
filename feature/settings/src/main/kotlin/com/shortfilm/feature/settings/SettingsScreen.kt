@@ -22,8 +22,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -256,9 +258,15 @@ fun SettingsScreen(
         }
 
         item {
+            val context = LocalContext.current
+            val versionName = remember(context) {
+                runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                }.getOrNull() ?: "1.0.0-rc1"
+            }
             SettingsCard(title = "Guide de démarrage & Confidentialité") {
                 Text(
-                    text = "Traitement 100 % local : vos prises vidéo, montages et exports restent sur votre appareil et ne sont envoyés vers aucun serveur.",
+                    text = "Version $versionName · Traitement 100 % local : vos prises vidéo, montages et exports restent sur votre appareil et ne sont envoyés vers aucun serveur.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
